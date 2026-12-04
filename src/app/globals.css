@@ -1,5 +1,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "../styles/pixel/ui.css";
+@import "../styles/pixel/sprites.css";
+@import "../styles/pixel/fx.css";
+@import "../styles/pixel/env.css";
 
 @custom-variant dark (&:is(.dark *));
 
