@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Gochi_Hand, Luckiest_Guy, Oswald } from "next/font/google";
+import { Geist, Geist_Mono, Gochi_Hand, Luckiest_Guy, Oswald, Pixelify_Sans, Press_Start_2P } from "next/font/google";
 import { Analytics } from "@vercel/analytics/react";
 import "./globals.css";
 import { BRAND_NAME } from "@/lib/constants";
@@ -31,6 +31,19 @@ const handFont = Gochi_Hand({
 const scoreFont = Oswald({
   variable: "--font-score",
   weight: ["500", "700"],
+  subsets: ["latin"],
+});
+
+// In-game pixel-art skin fonts (see .pixel in src/styles/pixel/ui.css)
+const pixelFont = Pixelify_Sans({
+  variable: "--font-pixel",
+  weight: ["400", "500", "700"],
+  subsets: ["latin"],
+});
+
+const pixelScoreFont = Press_Start_2P({
+  variable: "--font-pixel-score",
+  weight: "400",
   subsets: ["latin"],
 });
 
@@ -94,7 +107,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${displayFont.variable} ${handFont.variable} ${scoreFont.variable} dark h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${displayFont.variable} ${handFont.variable} ${scoreFont.variable} ${pixelFont.variable} ${pixelScoreFont.variable} dark h-full antialiased`}
     >
       {/* the whole app wears the cartoon game-show theme (see .stage in globals.css) */}
       <body className="stage stage-backdrop flex min-h-full flex-col">

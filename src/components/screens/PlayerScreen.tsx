@@ -93,7 +93,7 @@ function PlayerScreenInner({ code, player }: { code: string; player: PlayerSessi
   return (
     <MotionConfig reducedMotion="user">
       <main
-        className="stage stage-backdrop relative flex min-h-screen w-full flex-col overflow-hidden p-4"
+        className="stage pixel stage-backdrop relative flex min-h-screen w-full flex-col overflow-hidden p-4"
         style={{ ["--stage-bg" as string]: "#241d38" }}
       >
         {/* fill wide desktop viewports so the controller doesn't float in a void */}
@@ -170,7 +170,7 @@ function PlayerScreenInner({ code, player }: { code: string; player: PlayerSessi
 function PhoneShell({ children }: { children: React.ReactNode }) {
   return (
     <main
-      className="stage stage-backdrop relative flex min-h-screen flex-col items-center justify-center overflow-hidden p-6 text-center"
+      className="stage pixel stage-backdrop relative flex min-h-screen flex-col items-center justify-center overflow-hidden p-6 text-center"
       style={{ ["--stage-bg" as string]: "#241d38" }}
     >
       <StarField />

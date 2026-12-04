@@ -166,7 +166,7 @@ export function MainScreen({ code, isOwner }: { code: string; isOwner: boolean }
 
   return (
     <MotionConfig reducedMotion="user">
-      <main className="stage stage-backdrop relative flex min-h-screen flex-col overflow-hidden p-5 md:p-7">
+      <main className="stage pixel stage-backdrop relative flex min-h-screen flex-col overflow-hidden p-5 md:p-7">
         <SpotRays className="absolute left-0 top-0 h-full max-h-[100vh] w-[55vw]" />
         <SpotRays flip className="absolute right-0 top-0 h-full max-h-[100vh] w-[55vw]" />
         <StarField />
@@ -303,7 +303,7 @@ function MusicVolumeSlider() {
 
 function Centered({ children }: { children: React.ReactNode }) {
   return (
-    <main className="stage stage-backdrop flex min-h-screen flex-col items-center justify-center p-6 text-center">
+    <main className="stage pixel stage-backdrop flex min-h-screen flex-col items-center justify-center p-6 text-center">
       {children}
     </main>
   );

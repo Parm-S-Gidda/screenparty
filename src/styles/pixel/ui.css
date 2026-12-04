@@ -1,1 +1,700 @@
-/* pixel-art ui layer, see docs/PIXEL_ART.md */
+/* pixel-art ui layer, see docs/PIXEL_ART.md §1, §2, §5, §6, §7.
+   Everything is scoped under `.pixel.pixel` (doubled class = specificity
+   0,2,0) so it beats the cartoon rules in globals.css, which load after this
+   file and include `.stage X` selectors of the same weight. Unlayered, so it
+   also beats Tailwind utilities (rounded-*, tracking-*, shadow-*).
+
+   One art pixel = --px. Frames are drawn with stacked hard box-shadows:
+   four 1-art-px offsets of the box give an outline with notched corners,
+   inset shadows give the bevel, and the same outline shifted by --dd gives
+   the hard drop shadow. A component only sets the vars:
+     --frame (outline) --hi / --lo (bevel) --drop (shadow colour) --dd (drop) */
+
+/* outside .pixel: pixel-only / cartoon-only twins (components render both) */
+.px-only {
+  display: none;
+}
+.pixel .px-only {
+  display: revert-layer;
+}
+.pixel .cartoon-only {
+  display: none;
+}
+/* tilt for cartoon props; pixel art never rotates (it would anti-alias) */
+.tilt {
+  rotate: var(--tilt, 0deg);
+}
+
+.pixel.pixel {
+  /* ---- §2 palette ---- */
+  --p-ink-1: #5c5478;
+  --p-ink-2: #3f3858;
+  --p-ink-3: #2b2540;
+  --p-ink-4: #1a1626;
+  --p-ink-5: #0e0b16;
+  --p-cream-1: #fffaf0;
+  --p-cream-2: #f5ecd4;
+  --p-cream-3: #d9c9a3;
+  --p-cream-4: #a8946c;
+  --p-cream-5: #6b5a3e;
+  --p-mustard-1: #fff2a8;
+  --p-mustard-2: #f7c843;
+  --p-mustard-3: #f0b429;
+  --p-mustard-4: #c98a17;
+  --p-mustard-5: #8a5a12;
+  --p-tomato-1: #ffa08a;
+  --p-tomato-2: #f26b55;
+  --p-tomato-3: #e2493b;
+  --p-tomato-4: #a8302a;
+  --p-tomato-5: #6e1f22;
+  --p-teal-1: #9ff0e0;
+  --p-teal-2: #5fd0c2;
+  --p-teal-3: #2fa8a0;
+  --p-teal-4: #1d7470;
+  --p-teal-5: #134a4c;
+  --p-coral-1: #ffd0d6;
+  --p-coral-2: #ffa3b0;
+  --p-coral-3: #ee7c8e;
+  --p-coral-4: #b8506a;
+  --p-coral-5: #7a2e48;
+  --p-grape-1: #c9b6f0;
+  --p-grape-2: #a98fd6;
+  --p-grape-3: #6f5aa0;
+  --p-grape-4: #4a3b75;
+  --p-grape-5: #2e2450;
+  --p-leaf-1: #d8f59a;
+  --p-leaf-2: #b6e36a;
+  --p-leaf-3: #76b041;
+  --p-leaf-4: #4a7a2a;
+  --p-leaf-5: #2c4d1c;
+  --p-sky-1: #d4efff;
+  --p-sky-2: #a8dcff;
+  --p-sky-3: #5aa9e6;
+  --p-sky-4: #3570b0;
+  --p-sky-5: #24467a;
+  --p-night-0: #120f1c;
+  --p-night-1: #191624;
+  --p-night-2: #231e33;
+
+  /* ---- §1 art pixel: 2px phones, 3px tablets, 4px big screen ---- */
+  --px: 2px;
+  --px-half: 1px;
+
+  /* bevel tints that work on any fill colour */
+  --p-hi-a: color-mix(in srgb, var(--p-cream-1) 55%, transparent);
+  --p-lo-a: color-mix(in srgb, var(--p-ink-4) 24%, transparent);
+
+  /* cartoon tokens -> palette, so inline var(--ink) etc. re-skin */
+  --ink: var(--p-ink-4);
+  --ink-soft: var(--p-ink-2);
+  --cream: var(--p-cream-2);
+  --paper: var(--p-cream-3);
+  --mustard: var(--p-mustard-3);
+  --tomato: var(--p-tomato-3);
+  --teal: var(--p-teal-3);
+  --coral: var(--p-coral-3);
+  --grape: var(--p-grape-3);
+  --leaf: var(--p-leaf-3);
+  --sky: var(--p-sky-3);
+  --stage-bg: var(--p-night-1);
+  --ink-body: var(--p-ink-2);
+  --ink-label: var(--p-cream-5);
+  --cream-muted: var(--p-cream-3);
+  --card-white: var(--p-cream-1);
+  --curtain: var(--p-teal-5);
+  --error-red: var(--p-tomato-4);
+
+  /* shadcn tokens */
+  --background: var(--p-night-1);
+  --foreground: var(--p-cream-2);
+  --card: var(--p-cream-2);
+  --card-foreground: var(--p-ink-4);
+  --popover: var(--p-cream-2);
+  --popover-foreground: var(--p-ink-4);
+  --primary: var(--p-mustard-3);
+  --primary-foreground: var(--p-ink-4);
+  --secondary: var(--p-cream-3);
+  --secondary-foreground: var(--p-ink-4);
+  --muted: var(--p-cream-3);
+  --muted-foreground: var(--p-cream-3);
+  --accent: var(--p-teal-3);
+  --accent-foreground: var(--p-cream-1);
+  --destructive: var(--p-tomato-3);
+  --destructive-foreground: var(--p-cream-1);
+  --border: var(--p-ink-4);
+  --input: var(--p-ink-4);
+  --ring: var(--p-mustard-2);
+  --radius: 0px;
+
+  /* ---- §5 type ---- */
+  --font-display: var(--font-pixel);
+  --font-hand: var(--font-pixel);
+  --font-score: var(--font-pixel-score);
+  font-family: var(--font-pixel), ui-monospace, monospace;
+
+  /* hard text shadows: full art px for display/score, half for body */
+  --tsh: var(--px) var(--px) 0 var(--p-ink-5);
+  --tsh-sm: var(--px-half) var(--px-half) 0 var(--p-ink-5);
+  text-shadow: var(--tsh-sm);
+
+  /* stepped motion */
+  --ease-pop: steps(4, end);
+  --ease-out: steps(3, end);
+
+  /* ---- no curves anywhere ---- */
+  &,
+  & *,
+  & *::before,
+  & *::after {
+    border-radius: 0 !important;
+  }
+  & [class*="blur"] {
+    --tw-blur: ;
+    --tw-backdrop-blur: ;
+  }
+  & [class^="shadow-"],
+  & [class*=" shadow-"] {
+    --tw-shadow: var(--px) var(--px) 0 0 var(--p-ink-5);
+  }
+  & svg.px-svg,
+  & .px-svg svg {
+    shape-rendering: crispEdges;
+  }
+
+  & ::selection {
+    background: var(--p-mustard-2);
+    color: var(--p-ink-4);
+    text-shadow: none;
+  }
+
+  /* ---- §6 the frame recipe (one box-shadow formula, many skins) ---- */
+  & :is(
+      .panel,
+      .panel-paper,
+      .nameplate,
+      .chip,
+      .stamp,
+      .px-frame,
+      .px-badge,
+      [data-slot="card"],
+      [data-slot="badge"],
+      [data-slot="dialog-content"],
+      [data-slot="select-content"],
+      [data-slot="switch-thumb"]
+    ) {
+    --frame: var(--p-ink-4);
+    --hi: var(--p-hi-a);
+    --lo: var(--p-lo-a);
+    --drop: var(--p-ink-5);
+    --dd: var(--px);
+    border: 0;
+    box-shadow:
+      inset var(--px) var(--px) 0 0 var(--hi),
+      inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 0 var(--lo),
+      0 calc(-1 * var(--px)) 0 0 var(--frame),
+      0 var(--px) 0 0 var(--frame),
+      calc(-1 * var(--px)) 0 0 0 var(--frame),
+      var(--px) 0 0 0 var(--frame),
+      var(--dd) calc(var(--dd) - var(--px)) 0 0 var(--drop),
+      var(--dd) calc(var(--dd) + var(--px)) 0 0 var(--drop),
+      calc(var(--dd) - var(--px)) var(--dd) 0 0 var(--drop),
+      calc(var(--dd) + var(--px)) var(--dd) 0 0 var(--drop);
+  }
+
+  /* light surfaces: no text shadow on cream paper */
+  & :is(.panel, .panel-paper, .stamp, [data-slot="card"], [data-slot="dialog-content"], .px-light) {
+    --tsh: none;
+    --tsh-sm: none;
+    text-shadow: var(--tsh-sm);
+  }
+  /* dark surfaces inside light ones get it back */
+  & :is(.nameplate, .chip, .px-dark) {
+    --tsh: var(--px) var(--px) 0 var(--p-ink-5);
+    --tsh-sm: var(--px-half) var(--px-half) 0 var(--p-ink-5);
+    text-shadow: var(--tsh-sm);
+  }
+
+  /* ---- fonts (after the surfaces so --tsh overrides apply) ---- */
+  & .font-display {
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-shadow: var(--tsh);
+  }
+  & .font-hand {
+    font-weight: 500;
+  }
+  & .font-score {
+    font-weight: 400;
+    letter-spacing: 0.04em;
+    line-height: 1.25;
+    text-shadow: var(--tsh);
+  }
+
+  & .panel {
+    background: var(--p-cream-2);
+    color: var(--p-ink-4);
+    --dd: calc(var(--px) * 2);
+  }
+  & .panel-paper {
+    background: var(--p-cream-2);
+    color: var(--p-ink-4);
+  }
+  /* no grain: dithering is backdrop-only (§3) */
+  & .panel-grain::before {
+    display: none;
+  }
+  & [data-slot="card"] {
+    --dd: calc(var(--px) * 2);
+  }
+  & .tilt {
+    rotate: none;
+  }
+
+  & .nameplate {
+    background: var(--p-ink-3);
+    color: var(--p-cream-2);
+    --frame: var(--p-ink-5);
+    --hi: var(--p-ink-1);
+    --lo: var(--p-ink-4);
+  }
+  & .nameplate[data-team="red"] {
+    --frame: var(--p-tomato-3);
+  }
+  & .nameplate[data-team="blue"] {
+    --frame: var(--p-sky-3);
+  }
+
+  & .chip {
+    font-family: var(--font-pixel-score), monospace;
+    font-weight: 400;
+    font-size: 0.625rem;
+    letter-spacing: 0.06em;
+    line-height: 1.4;
+    background: var(--p-ink-4);
+    color: var(--p-cream-2);
+    padding: calc(var(--px) * 2) calc(var(--px) * 3);
+    --frame: var(--p-ink-5);
+    --hi: var(--p-ink-2);
+    --lo: var(--p-ink-5);
+    --dd: 0px;
+  }
+
+  /* badge: same notched frame, solid fills */
+  & [data-slot="badge"],
+  & .px-badge {
+    font-family: var(--font-pixel-score), monospace;
+    font-weight: 400;
+    letter-spacing: 0.04em;
+    --dd: 0px;
+    --tsh: none;
+    --tsh-sm: none;
+    text-shadow: none;
+  }
+
+  & .stamp {
+    font-family: var(--font-pixel), monospace;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    background: var(--p-cream-1);
+    padding: 0.3em 0.6em 0.25em;
+    transform: none;
+    --frame: currentColor;
+    --dd: calc(var(--px) * 2);
+    box-shadow:
+      inset 0 0 0 var(--px) var(--p-cream-1),
+      inset 0 0 0 calc(var(--px) * 2) currentColor,
+      0 calc(-1 * var(--px)) 0 0 var(--frame),
+      0 var(--px) 0 0 var(--frame),
+      calc(-1 * var(--px)) 0 0 0 var(--frame),
+      var(--px) 0 0 0 var(--frame),
+      var(--dd) calc(var(--dd) - var(--px)) 0 0 var(--p-ink-5),
+      var(--dd) calc(var(--dd) + var(--px)) 0 0 var(--p-ink-5),
+      calc(var(--dd) - var(--px)) var(--dd) 0 0 var(--p-ink-5),
+      calc(var(--dd) + var(--px)) var(--dd) 0 0 var(--p-ink-5);
+    animation: px-stamp-in 200ms steps(1, end) both;
+  }
+
+  /* ---- buttons: lip that vanishes on press, 1 art px hover lift ---- */
+  & :is(.btn-rough, [data-slot="button"]:not([data-variant="ghost"], [data-variant="link"]), .px-btn) {
+    --frame: var(--p-ink-4);
+    --lip: calc(var(--px) * 2);
+    border: 0;
+    font-family: var(--font-pixel), monospace;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-shadow: none;
+    transform: translateY(0);
+    transition:
+      transform 60ms steps(1, end),
+      box-shadow 60ms steps(1, end);
+    box-shadow:
+      inset var(--px) var(--px) 0 0 var(--p-hi-a),
+      inset 0 calc(-1 * var(--lip)) 0 0 var(--p-lo-a),
+      0 calc(-1 * var(--px)) 0 0 var(--frame),
+      calc(-1 * var(--px)) 0 0 0 var(--frame),
+      var(--px) 0 0 0 var(--frame),
+      0 calc(var(--lip) + var(--px)) 0 0 var(--frame),
+      calc(-1 * var(--px)) var(--lip) 0 0 var(--frame),
+      var(--px) var(--lip) 0 0 var(--frame);
+  }
+  & :is(.btn-rough, [data-slot="button"]:not([data-variant="ghost"], [data-variant="link"]), .px-btn):hover:not(:disabled) {
+    --lip: calc(var(--px) * 3);
+    transform: translateY(calc(-1 * var(--px)));
+    filter: brightness(1.08);
+  }
+  & :is(.btn-rough, [data-slot="button"]:not([data-variant="ghost"], [data-variant="link"]), .px-btn):active:not(:disabled) {
+    --lip: 0px;
+    transform: translateY(calc(var(--px) * 2));
+    filter: none;
+  }
+  & :is(.btn-rough, .px-btn):disabled,
+  & [data-slot="button"]:disabled {
+    background: var(--p-cream-3) !important;
+    color: var(--p-ink-1) !important;
+    --lip: var(--px);
+    --frame: var(--p-ink-2);
+    opacity: 1;
+  }
+  & .btn-rough {
+    background: var(--p-mustard-3);
+    color: var(--p-ink-4);
+  }
+  & [data-slot="button"] {
+    height: auto;
+    min-height: 2.5rem;
+  }
+  & [data-slot="button"][data-variant="outline"] {
+    background: var(--p-cream-2);
+    color: var(--p-ink-4);
+  }
+  & [data-slot="button"][data-variant="destructive"] {
+    background: var(--p-tomato-3);
+    color: var(--p-cream-1);
+  }
+
+  /* focus: 1 art px mustard ring outside the outline (square, no blur) */
+  & :is(button, a, summary, input, textarea, select, [role="button"], [tabindex], .game-card):focus-visible {
+    outline: var(--px) solid var(--p-mustard-2);
+    outline-offset: calc(var(--px) * 2);
+    --tw-ring-shadow: 0 0 #0000;
+  }
+  & :is(.btn-rough, [data-slot="button"], .px-btn):focus-visible {
+    outline-offset: calc(var(--px) * 2);
+  }
+
+  /* ---- inputs: inset frame (shadow top-left, highlight bottom-right) ---- */
+  & :is(input[data-slot="input"], textarea, [data-slot="select-trigger"], .px-input) {
+    background: var(--p-cream-2);
+    color: var(--p-ink-4);
+    border: 0;
+    text-shadow: none;
+    font-family: var(--font-pixel), monospace;
+    min-height: 2.5rem;
+    box-shadow:
+      inset var(--px) var(--px) 0 0 var(--p-cream-4),
+      inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 0 var(--p-cream-1),
+      0 calc(-1 * var(--px)) 0 0 var(--p-ink-4),
+      0 var(--px) 0 0 var(--p-ink-4),
+      calc(-1 * var(--px)) 0 0 0 var(--p-ink-4),
+      var(--px) 0 0 0 var(--p-ink-4);
+  }
+  & :is(input[data-slot="input"], textarea, .px-input)::placeholder {
+    color: var(--p-cream-5);
+  }
+
+  & [data-slot="label"] {
+    font-family: var(--font-pixel-score), monospace;
+    letter-spacing: 0.04em;
+    font-size: 0.625rem;
+  }
+  & [data-slot="card-title"] {
+    font-family: var(--font-pixel), monospace;
+    font-weight: 700;
+  }
+
+  & [data-slot="switch"] {
+    border: 0;
+    box-shadow:
+      inset var(--px) var(--px) 0 0 var(--p-lo-a),
+      0 calc(-1 * var(--px)) 0 0 var(--p-ink-4),
+      0 var(--px) 0 0 var(--p-ink-4),
+      calc(-1 * var(--px)) 0 0 0 var(--p-ink-4),
+      var(--px) 0 0 0 var(--p-ink-4);
+  }
+  & [data-slot="switch"][data-size] {
+    width: calc(var(--px) * 12);
+    height: calc(var(--px) * 7);
+    padding: calc(var(--px) * 1.5);
+  }
+  & [data-slot="switch-thumb"] {
+    --dd: 0px;
+    --frame: var(--p-ink-4);
+    width: calc(var(--px) * 4) !important;
+    height: calc(var(--px) * 4) !important;
+    background: var(--p-cream-1) !important;
+    transition: translate 60ms steps(1, end);
+  }
+  & [data-slot="switch-thumb"][data-state="checked"] {
+    translate: calc(var(--px) * 5) 0;
+  }
+  & [data-slot="dialog-overlay"] {
+    background: color-mix(in srgb, var(--p-night-0) 80%, transparent);
+  }
+  & [data-slot="dialog-content"] {
+    background: var(--p-cream-2);
+    color: var(--p-ink-4);
+    --dd: calc(var(--px) * 2);
+  }
+
+  /* ---- bands, tables, cards ---- */
+  & .band-curtain {
+    background-color: var(--p-teal-5);
+    background-image: repeating-linear-gradient(
+      90deg,
+      var(--p-teal-5) 0 calc(var(--px) * 14),
+      var(--p-teal-4) 0 calc(var(--px) * 16),
+      var(--p-teal-5) 0 calc(var(--px) * 30),
+      var(--p-ink-4) 0 calc(var(--px) * 32)
+    );
+    border-top: var(--px) solid var(--p-ink-5);
+    border-bottom: var(--px) solid var(--p-ink-5);
+    box-shadow:
+      inset 0 var(--px) 0 0 var(--p-teal-3),
+      inset 0 calc(-1 * var(--px)) 0 0 var(--p-ink-4);
+  }
+
+  & .paper-table {
+    color: var(--p-ink-4);
+    text-shadow: none;
+  }
+  & .paper-table :is(th, td) {
+    border-bottom: var(--px) solid var(--p-cream-3);
+  }
+  & .paper-table thead th {
+    border-bottom: calc(var(--px) * 2) solid var(--p-ink-4);
+  }
+
+  & .game-card {
+    transition:
+      transform 60ms steps(1, end),
+      box-shadow 60ms steps(1, end);
+  }
+  & .game-card:hover {
+    transform: translate(calc(-1 * var(--px)), calc(-1 * var(--px)));
+    box-shadow: calc(var(--px) * 3) calc(var(--px) * 3) 0 0 var(--p-ink-5);
+  }
+  & .game-card:active {
+    transform: translate(var(--px), var(--px));
+    box-shadow: var(--px) var(--px) 0 0 var(--p-ink-5);
+  }
+  & .game-card:hover .game-card-art {
+    animation: px-wiggle 320ms steps(1, end);
+  }
+
+  /* links: hard pixel underline */
+  & .link-label {
+    font-family: var(--font-pixel-score), monospace;
+    font-weight: 400;
+    font-size: 0.625rem;
+    letter-spacing: 0.06em;
+    text-decoration-thickness: var(--px);
+    text-underline-offset: calc(var(--px) * 2);
+    transition: none;
+  }
+
+  /* ---- sliders: square track, square thumb ---- */
+  & .music-slider {
+    height: calc(var(--px) * 2) !important;
+  }
+  & .music-slider::-webkit-slider-thumb {
+    width: calc(var(--px) * 4);
+    height: calc(var(--px) * 5);
+    border: 0;
+    background: var(--p-mustard-3);
+    box-shadow:
+      inset 0 calc(-1 * var(--px)) 0 0 var(--p-mustard-5),
+      0 0 0 var(--px) var(--p-ink-4);
+  }
+  & .music-slider::-moz-range-thumb {
+    width: calc(var(--px) * 4);
+    height: calc(var(--px) * 5);
+    border: 0;
+    background: var(--p-mustard-3);
+    box-shadow:
+      inset 0 calc(-1 * var(--px)) 0 0 var(--p-mustard-5),
+      0 0 0 var(--px) var(--p-ink-4);
+  }
+  & .relative:has(> .cap-slider:focus-visible) {
+    outline: var(--px) solid var(--p-mustard-2);
+  }
+
+  /* cartoon soft-light doodles have no place in the pixel world */
+  & .spot-rays {
+    display: none;
+  }
+
+  /* ---- §6 segmented bar (TimerBar, progress) ---- */
+  & .px-bar {
+    display: flex;
+    gap: var(--px);
+    padding: var(--px);
+    background: var(--p-ink-5);
+    box-shadow:
+      0 calc(-1 * var(--px)) 0 0 var(--p-ink-4),
+      0 var(--px) 0 0 var(--p-ink-4),
+      calc(-1 * var(--px)) 0 0 0 var(--p-ink-4),
+      var(--px) 0 0 0 var(--p-ink-4),
+      var(--px) calc(var(--px) * 2) 0 0 var(--p-ink-5),
+      calc(var(--px) * 2) var(--px) 0 0 var(--p-ink-5);
+  }
+  & .px-bar-seg {
+    flex: 1 1 0;
+    min-width: 0;
+    height: calc(var(--px) * 4);
+    background: var(--p-ink-3);
+  }
+  & .px-bar-seg[data-on] {
+    --seg: var(--p-mustard-3);
+    --seg-hi: var(--p-mustard-1);
+    --seg-lo: var(--p-mustard-4);
+    background: var(--seg);
+    box-shadow:
+      inset 0 var(--px) 0 0 var(--seg-hi),
+      inset 0 calc(-1 * var(--px)) 0 0 var(--seg-lo);
+  }
+  & .px-bar[data-tone="low"] .px-bar-seg[data-on] {
+    --seg: var(--p-tomato-3);
+    --seg-hi: var(--p-tomato-1);
+    --seg-lo: var(--p-tomato-4);
+  }
+  & .px-bar[data-tone="ok"] .px-bar-seg[data-on] {
+    --seg: var(--p-leaf-3);
+    --seg-hi: var(--p-leaf-1);
+    --seg-lo: var(--p-leaf-4);
+  }
+  /* last 5s: 2 Hz flash (stays under the 3 Hz limit) */
+  & .px-flash {
+    animation: px-flash 500ms steps(1, end) infinite;
+  }
+
+  /* ---- §7 anim-* retimed as stepped pixel motion ---- */
+  & .anim-bob {
+    animation: px-bob 1s steps(1, end) infinite;
+  }
+  & .anim-cheer {
+    animation: px-cheer 480ms steps(1, end) both;
+  }
+  & .anim-slump {
+    animation: px-slump 240ms steps(1, end) both;
+  }
+  & .anim-pop {
+    animation: px-pop 160ms steps(1, end) both;
+  }
+  & .anim-tick {
+    animation: px-tick 1s steps(1, end) infinite;
+  }
+  & .anim-shake {
+    animation: px-shake 200ms steps(1, end) both;
+  }
+  & .anim-wobble {
+    animation: px-wobble 1.6s steps(1, end) infinite;
+  }
+  & .anim-hero-bounce {
+    animation: px-hero-bounce 1.6s steps(1, end) infinite;
+  }
+}
+
+@media (min-width: 768px) {
+  .pixel.pixel {
+    --px: 3px;
+    --px-half: 1px;
+  }
+}
+@media (min-width: 1024px) {
+  .pixel.pixel {
+    --px: 4px;
+    --px-half: 2px;
+  }
+}
+
+@keyframes px-bob {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 calc(-1 * var(--px, 4px)); }
+}
+@keyframes px-cheer {
+  0% { translate: 0 0; }
+  17% { translate: 0 var(--px, 4px); }
+  34% { translate: 0 calc(-3 * var(--px, 4px)); }
+  67% { translate: 0 calc(-2 * var(--px, 4px)); }
+  84%, 100% { translate: 0 0; }
+}
+@keyframes px-slump {
+  0% { translate: 0 0; }
+  50% { translate: 0 var(--px, 4px); }
+  100% { translate: 0 calc(2 * var(--px, 4px)); }
+}
+@keyframes px-pop {
+  0% { scale: 0.25; }
+  25% { scale: 0.6; }
+  50% { scale: 1.12; }
+  75%, 100% { scale: 1; }
+}
+@keyframes px-stamp-in {
+  0% { scale: 2; opacity: 0; }
+  25% { scale: 1.5; opacity: 1; }
+  50% { scale: 0.92; }
+  75%, 100% { scale: 1; }
+}
+@keyframes px-tick {
+  0%, 100% { scale: 1; }
+  50% { scale: 1.06; }
+}
+@keyframes px-shake {
+  0%, 100% { translate: 0 0; }
+  20% { translate: calc(-2 * var(--px, 4px)) var(--px, 4px); }
+  40% { translate: calc(2 * var(--px, 4px)) calc(-1 * var(--px, 4px)); }
+  60% { translate: calc(-1 * var(--px, 4px)) 0; }
+  80% { translate: var(--px, 4px) 0; }
+}
+@keyframes px-wobble {
+  0%, 100% { translate: 0 0; }
+  50% { translate: var(--px, 4px) 0; }
+}
+@keyframes px-wiggle {
+  0%, 100% { translate: 0 0; }
+  33% { translate: calc(-1 * var(--px, 4px)) calc(-2 * var(--px, 4px)); }
+  66% { translate: var(--px, 4px) calc(-1 * var(--px, 4px)); }
+}
+@keyframes px-hero-bounce {
+  0%, 60%, 100% { translate: 0 0; }
+  10% { translate: 0 var(--px, 4px); }
+  20% { translate: 0 calc(-3 * var(--px, 4px)); }
+  35% { translate: 0 calc(-4 * var(--px, 4px)); }
+  50% { translate: 0 calc(-1 * var(--px, 4px)); }
+}
+@keyframes px-flash {
+  0% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pixel.pixel :is(.btn-rough, [data-slot="button"], .px-btn, .game-card):hover:not(:disabled) {
+    transform: none;
+  }
+  .pixel.pixel :is(.anim-bob, .anim-wobble, .anim-hero-bounce, .anim-tick, .px-flash) {
+    animation: none !important;
+  }
+}
+
+/* --tilt must not leak into nested props */
+@property --tilt {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+/* highlighted contestant: stepped mustard ring one art px out */
+.pixel.pixel .nameplate[class*="outline-"] {
+  outline: var(--px) solid var(--p-mustard-2);
+  outline-offset: calc(var(--px) * 2);
+}

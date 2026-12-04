@@ -30,8 +30,8 @@ export function PlayerStand({
 }) {
   return (
     <div
-      className={cn("group relative flex flex-col items-center", className)}
-      style={{ transform: tilt ? `rotate(${tilt}deg)` : undefined }}
+      className={cn("tilt group relative flex flex-col items-center", className)}
+      style={tilt ? ({ "--tilt": `${tilt}deg` } as React.CSSProperties) : undefined}
     >
       <Mascot avatarId={avatarId} expression={expression} size={size} animate={!highlight} />
       <div
@@ -39,6 +39,7 @@ export function PlayerStand({
           "nameplate mt-1.5 flex min-w-20 flex-col items-center px-3 py-1",
           highlight && "outline-4 outline-offset-2 outline-[var(--mustard)]"
         )}
+        data-team={team ?? undefined}
         style={
           team === "red"
             ? { borderColor: "#e2493b" }

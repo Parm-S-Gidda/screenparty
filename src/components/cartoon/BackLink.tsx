@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { IconArrowLeft } from "@/components/pixel/icons";
 
 // Small hand-drawn "back" escape hatch for screens that would otherwise
 // dead-end.
@@ -20,7 +21,8 @@ export function BackLink({
         className
       )}
     >
-      <svg viewBox="0 0 20 12" className="h-3 w-4" aria-hidden>
+      <IconArrowLeft size={16} className="px-only" />
+      <svg viewBox="0 0 20 12" className="cartoon-only h-3 w-4" aria-hidden>
         <path
           d="M18 6 L3 6 M8 1 L2.5 6 L8 11"
           fill="none"

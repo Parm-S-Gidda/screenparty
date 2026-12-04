@@ -7,12 +7,16 @@ import { AnimatePresence, motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { playSfx, type SfxName } from "@/lib/sfx";
 
+// pixel palette ramps (docs/PIXEL_ART.md §2), dark enough for AA on cream
 const STAMP_COLORS = {
-  green: "#3e8e2f",
-  red: "#c93a2c",
-  mustard: "#b07d0a",
-  ink: "#221f30",
+  green: "#4a7a2a",
+  red: "#a8302a",
+  mustard: "#8a5a12",
+  ink: "#1a1626",
 } as const;
+
+// framer-motion ease that moves in n hard steps (pixel animation, no tweening)
+const steps = (n: number) => (t: number) => (t >= 1 ? 1 : Math.floor(t * n) / n);
 
 export function Stamp({
   children,
@@ -66,27 +70,23 @@ export function StampPop({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0, scale: 1.15 }}
-          transition={{ duration: 0.2 }}
+          transition={{ duration: 0.16, ease: steps(2) }}
           className="pointer-events-none fixed inset-0 z-50 flex flex-col items-center justify-center"
         >
-          <motion.div
-            initial={{ scale: 2.8, rotate: 10 }}
-            animate={{ scale: 1, rotate: -5 }}
-            transition={{ type: "spring", stiffness: 420, damping: 17 }}
-            className="flex flex-col items-center gap-2"
-          >
-            <Stamp color={color} size="xl" className="text-7xl md:text-9xl">
+          {/* the slam itself is the .stamp CSS animation (stepped in .pixel) */}
+          <div className="flex flex-col items-center gap-2">
+            <Stamp color={color} size="xl" className="max-w-[90vw] text-center text-5xl md:text-7xl lg:text-8xl">
               {children}
             </Stamp>
             {subtitle && (
               <p
                 className="font-hand text-3xl"
-                style={{ color: "var(--cream)", textShadow: "2px 2px 0 #221f30" }}
+                style={{ color: "var(--cream)", textShadow: "var(--px, 3px) var(--px, 3px) 0 #0e0b16" }}
               >
                 {subtitle}
               </p>
             )}
-          </motion.div>
+          </div>
         </motion.div>
       )}
     </AnimatePresence>

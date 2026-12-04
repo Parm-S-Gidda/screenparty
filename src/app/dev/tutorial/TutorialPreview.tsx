@@ -11,7 +11,7 @@ export function TutorialPreview({ gameType, hostMode, settings }: { gameType: st
   const steps = getTutorial(gameType, hostMode, settings);
   return (
     <MotionConfig reducedMotion="user">
-      <main className="stage stage-backdrop flex min-h-screen flex-col items-center justify-center p-5 pb-40 md:p-7 md:pb-40">
+      <main className="stage pixel stage-backdrop flex min-h-screen flex-col items-center justify-center p-5 pb-40 md:p-7 md:pb-40">
         {!steps ? (
           <p className="font-hand text-2xl">No tutorial for “{gameType}” yet.</p>
         ) : run ? (

@@ -2,7 +2,7 @@
 
 import { motion } from "framer-motion";
 import { AvatarBadge } from "./AvatarBadge";
-import { DoodleStar } from "@/components/cartoon/Doodles";
+import { IconStar } from "@/components/pixel/icons";
 import type { RoomStatePlayer, RoomStateResponse } from "@/lib/game/types";
 import { cn } from "@/lib/utils";
 
@@ -48,9 +48,10 @@ export function rankPlayers(
   return ranked;
 }
 
-// Leaderboard as a stack of paper strips, each row a scrap of coloured paper
-// with a rank sticker, mascot, marker name, and big score.
-const ROW_TINTS = ["#f5ecd4", "#f1e3c2", "#f5ecd4", "#efe0be"];
+// Leaderboard as a stack of pixel strips: notched cream rows with a stepped
+// rank block, sprite, name, and big score. Palette ramps only.
+const ROW_TINTS = ["#f5ecd4", "#fffaf0"];
+const RANK_FILL: Record<number, string> = { 1: "#f7c843", 2: "#d4efff", 3: "#c98a17" };
 
 export function Scoreboard({
   players,
@@ -77,36 +78,33 @@ export function Scoreboard({
           )}
           style={{
             background: ROW_TINTS[i % ROW_TINTS.length],
-            outline: highlightPlayerId === p.id ? "3px dashed var(--mustard, #f0b429)" : undefined,
-            outlineOffset: 2,
+            outline: highlightPlayerId === p.id ? "var(--px, 3px) solid var(--p-mustard-2, #f7c843)" : undefined,
+            outlineOffset: "calc(var(--px, 3px) * 2)",
           }}
         >
-          {/* rank sticker */}
+          {/* stepped rank block */}
           <span
             className={cn(
-              "font-display flex shrink-0 items-center justify-center rounded-full border-[3px] border-[#221f30] pt-0.5",
-              compact ? "h-7 w-7 text-sm" : "h-9 w-9 text-lg"
+              "px-badge font-score flex shrink-0 items-center justify-center leading-none",
+              compact ? "h-7 w-7 text-xs" : "h-9 w-9 text-base"
             )}
-            style={{
-              background: p.place === 1 ? "#f0b429" : p.place === 2 ? "#c8cdd6" : p.place === 3 ? "#e0925a" : "#eaddbd",
-              color: "#221f30",
-              transform: "rotate(-6deg)",
-              boxShadow: "2px 2px 0 rgba(0,0,0,.35)",
-            }}
+            style={{ background: RANK_FILL[p.place] ?? "#d9c9a3", color: "#1a1626" }}
           >
             {p.place}
           </span>
           <AvatarBadge avatarId={p.avatarId} size={compact ? "sm" : "md"} />
           <span
             className={cn("font-display flex-1 truncate uppercase tracking-wide", compact ? "text-base" : "text-xl")}
-            style={{ color: "#221f30" }}
+            style={{ color: "#1a1626" }}
           >
             {p.username}
           </span>
-          {p.place === 1 && p.score > 0 && <DoodleStar size={compact ? 16 : 22} className="shrink-0 -rotate-12" />}
+          {p.place === 1 && p.score > 0 && (
+            <IconStar size={compact ? 16 : 32} outline="#1a1626" className="shrink-0" style={{ color: "#f7c843" }} />
+          )}
           <span
-            className={cn("font-score tabular-nums", compact ? "text-lg" : "text-2xl")}
-            style={{ color: "#221f30" }}
+            className={cn("font-score tabular-nums", compact ? "text-base" : "text-2xl")}
+            style={{ color: "#1a1626" }}
           >
             {p.score}
           </span>

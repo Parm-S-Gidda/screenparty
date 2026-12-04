@@ -3,11 +3,19 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Mascot } from "@/components/cartoon/Mascot";
-import { DoodleStar } from "@/components/cartoon/Doodles";
+import { IconStar } from "@/components/pixel/icons";
 import type { PodiumEntry, RoomStatePlayer } from "@/lib/game/types";
 
-// 3-place podium as stacked stage boxes (PRD §20). Ties cycle through the
+// 3-place podium as stacked pixel plinths (PRD §20). Ties cycle through the
 // tied players' names and mascots on a timer.
+
+// framer-motion ease that moves in n hard steps (pixel animation, no tweening)
+const steps = (n: number) => (t: number) => (t >= 1 ? 1 : Math.floor(t * n) / n);
+// cream numerals keep a hard ink shadow on the coloured plinth
+const NUMERAL_SHADOW = {
+  color: "#fffaf0",
+  "--tsh": "var(--px) var(--px) 0 #1a1626, calc(var(--px) * 2) calc(var(--px) * 2) 0 #0e0b16",
+} as React.CSSProperties;
 export function Podium({
   podium,
   players,
@@ -26,8 +34,8 @@ export function Podium({
   // the 2nd slot rather than leaving it empty.
   const sorted = [...podium].sort((a, b) => a.place - b.place).slice(0, 3);
   const slots = [sorted[1] ?? null, sorted[0] ?? null, sorted[2] ?? null];
-  const heights = { 1: 168, 2: 118, 3: 88 } as const;
-  const boxColors = { 1: "#f0b429", 2: "#2fa8a0", 3: "#ee7c8e" } as const;
+  const heights = { 1: 176, 2: 136, 3: 112 } as const;
+  const boxColors = { 1: "#f0b429", 2: "#5fd0c2", 3: "#ee7c8e" } as const;
 
   return (
     <div className="flex items-end justify-center gap-5">
@@ -42,15 +50,16 @@ export function Podium({
             key={place}
             initial={{ opacity: 0, y: 110 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3 + (3 - place) * 0.35, type: "spring", damping: 14 }}
+            transition={{ delay: 0.3 + (3 - place) * 0.35, duration: 0.42, ease: steps(6) }}
             className="flex w-40 flex-col items-center gap-2"
           >
             <AnimatePresence mode="wait">
               <motion.div
                 key={shown.id}
-                initial={{ opacity: 0, y: 14 }}
+                initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -14 }}
+                exit={{ opacity: 0, y: -12 }}
+                transition={{ duration: 0.16, ease: steps(3) }}
                 className="flex flex-col items-center gap-1"
               >
                 <Mascot
@@ -70,15 +79,15 @@ export function Podium({
             </AnimatePresence>
             <div
               style={{ height: heights[place], background: boxColors[place] }}
-              className="panel-paper panel-grain flex w-full flex-col items-center justify-start gap-1 pt-3"
+              className="panel-paper panel-grain flex w-full flex-col items-center justify-start gap-2 pt-3"
             >
-              <span className="font-display text-4xl leading-none" style={{ color: "#221f30" }}>
+              <span className="font-score text-4xl leading-none" style={NUMERAL_SHADOW}>
                 {place}
               </span>
-              <span className="font-score text-2xl tabular-nums" style={{ color: "#221f30" }}>
+              <span className="font-score text-lg tabular-nums" style={{ color: "#1a1626" }}>
                 {entry.score}
               </span>
-              {place === 1 && <DoodleStar size={22} className="mt-1 -rotate-12" color="#f5ecd4" />}
+              {place === 1 && <IconStar size={32} outline="#1a1626" style={{ color: "#fffaf0" }} />}
             </div>
           </motion.div>
         );

@@ -1,7 +1,10 @@
 "use client";
 
-// The countdown line every game shares: an ink-outlined track that drains
-// left as time runs out, turning tomato and pulsing in the last stretch.
+// The countdown line every game shares: a segmented pixel bar (styled by
+// .px-bar in src/styles/pixel/ui.css) that drains one block at a time,
+// turning tomato in the last stretch and flashing in the last 5 seconds.
+
+const SEGMENTS = 20;
 
 import { useEffect, useState } from "react";
 import { phaseTimer } from "@/lib/game/phaseTimer";
@@ -26,30 +29,26 @@ export function TimerBar({
   const msLeft = Math.max(0, seconds * 1000 - (now - new Date(openedAt).getTime()));
   const left = Math.ceil(msLeft / 1000);
   const frac = Math.min(1, msLeft / (seconds * 1000));
-  const urgent = left <= Math.max(5, Math.round(seconds * 0.2));
+  const on = Math.ceil(frac * SEGMENTS);
+  // colour steps mustard -> tomato under 25% (or the last 5s), flashing at
+  // 2 Hz in the last 5s (docs/PIXEL_ART.md §6)
+  const low = frac < 0.25 || left <= 5;
+  const flash = left <= 5 && left > 0;
 
   return (
     <div
       role="timer"
       aria-label={`${left} seconds left`}
-      className={cn("flex w-full max-w-3xl items-center gap-3", urgent && left > 0 && "anim-tick", className)}
+      className={cn("flex w-full max-w-3xl items-center gap-3", className)}
     >
-      <div
-        className="relative h-5 flex-1 overflow-hidden rounded-full"
-        style={{ background: "var(--ink-soft)", border: "3px solid var(--ink)", boxShadow: "0 3px 0 var(--ink)" }}
-      >
-        <div
-          className="absolute inset-y-0 left-0 rounded-full"
-          style={{
-            width: `${frac * 100}%`,
-            background: urgent ? "var(--tomato)" : "var(--mustard)",
-            transition: "width 250ms linear, background-color 180ms ease",
-          }}
-        />
+      <div className={cn("px-bar flex-1", flash && "px-flash")} data-tone={low ? "low" : undefined} aria-hidden>
+        {Array.from({ length: SEGMENTS }, (_, n) => (
+          <span key={n} className="px-bar-seg" data-on={n < on ? "" : undefined} />
+        ))}
       </div>
       <span
-        className="font-score w-10 text-right text-2xl leading-none tabular-nums"
-        style={{ color: urgent ? "var(--tomato)" : "var(--cream)" }}
+        className="font-score w-14 text-right text-2xl leading-none tabular-nums"
+        style={{ color: low ? "var(--p-tomato-2, var(--tomato))" : "var(--cream)" }}
       >
         {left}
       </span>

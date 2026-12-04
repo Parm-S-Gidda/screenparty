@@ -4,8 +4,10 @@
 // All stroke-based so they read as marker drawings, not icons.
 
 import { cn } from "@/lib/utils";
+import { PixelIcon } from "@/components/pixel/icons";
 
 const INK = "#221f30";
+const PX_INK = "#1a1626";
 
 export function DoodleStar({
   size = 26,
@@ -18,16 +20,26 @@ export function DoodleStar({
   className?: string;
   style?: React.CSSProperties;
 }) {
+  // pixel twin shows inside .pixel (StarField is also on the marketing page)
   return (
-    <svg viewBox="0 0 40 40" width={size} height={size} className={className} style={style} aria-hidden>
-      <path
-        d="M20 3 L24 15 L37 16 L27 24 L30 37 L20 29 L10 37 L13 24 L3 16 L16 15 Z"
-        fill={color}
-        stroke={INK}
-        strokeWidth="2.5"
-        strokeLinejoin="round"
+    <>
+      <svg viewBox="0 0 40 40" width={size} height={size} className={cn("cartoon-only", className)} style={style} aria-hidden>
+        <path
+          d="M20 3 L24 15 L37 16 L27 24 L30 37 L20 29 L10 37 L13 24 L3 16 L16 15 Z"
+          fill={color}
+          stroke={INK}
+          strokeWidth="2.5"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <PixelIcon
+        name="star"
+        outline={PX_INK}
+        size={Math.max(32, Math.round(size / 16) * 16)}
+        className={cn("px-only", className)}
+        style={{ ...style, color, transform: undefined, rotate: "none" }}
       />
-    </svg>
+    </>
   );
 }
 
@@ -53,10 +65,51 @@ export function DoodleSparkle({
   );
 }
 
-// comic starburst backdrop for big moments. The star is drawn much larger
-// than the text box (its inner "belly" is only ~60% of its bounds, the rest
-// is points), stretches with the content, and never captures clicks, so any
-// name length sits fully on the paper.
+// pixel starburst backdrop for big moments: the comic burst polygon
+// rasterised onto a 48 x 36 art-pixel grid with a 1 px ink outline. It is
+// drawn much larger than the text box, stretches with the content, and never
+// captures clicks, so any name length sits fully on the fill.
+const BURST_W = 48;
+const BURST_H = 36;
+const BURST_PTS = [
+  [100, 4], [114, 36], [146, 14], [142, 52], [182, 44], [158, 74], [196, 88], [158, 104], [180, 136], [142, 128],
+  [148, 168], [114, 146], [100, 184], [86, 146], [52, 168], [58, 128], [20, 136], [42, 104], [4, 88], [42, 74],
+  [18, 44], [58, 52], [54, 14], [86, 36],
+].map(([x, y]) => [(x / 200) * BURST_W, (y / 188) * BURST_H]);
+function inBurst(x: number, y: number) {
+  let inside = false;
+  for (let i = 0, j = BURST_PTS.length - 1; i < BURST_PTS.length; j = i++) {
+    const [xi, yi] = BURST_PTS[i];
+    const [xj, yj] = BURST_PTS[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+const BURST_FILL = Array.from({ length: BURST_H }, (_, y) =>
+  Array.from({ length: BURST_W }, (_, x) => inBurst(x + 0.5, y + 0.5))
+);
+const burstAt = (x: number, y: number) => BURST_FILL[y]?.[x] ?? false;
+// run-length rects: kind "f" fill, "o" outline (empty cell touching fill), "h" top-left highlight
+const BURST_RECTS = BURST_FILL.flatMap((row, y) => {
+  const kindAt = (x: number) =>
+    row[x]
+      ? !burstAt(x - 1, y) || !burstAt(x, y - 1)
+        ? "h"
+        : "f"
+      : burstAt(x - 1, y) || burstAt(x + 1, y) || burstAt(x, y - 1) || burstAt(x, y + 1)
+        ? "o"
+        : "";
+  const out: { x: number; y: number; w: number; k: string }[] = [];
+  for (let x = 0; x < BURST_W; x++) {
+    const k = kindAt(x);
+    if (!k) continue;
+    const last = out[out.length - 1];
+    if (last && last.k === k && last.x + last.w === x) last.w++;
+    else out.push({ x, y, w: 1, k });
+  }
+  return out;
+});
+
 export function Burst({
   color = "#f0b429",
   className,
@@ -69,20 +122,26 @@ export function Burst({
   return (
     <div className={cn("relative inline-flex max-w-[min(88vw,40rem)] items-center justify-center", className)}>
       <svg
-        viewBox="0 0 200 200"
+        viewBox={`-1 -1 ${BURST_W + 2} ${BURST_H + 2}`}
         preserveAspectRatio="none"
+        shapeRendering="crispEdges"
         className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
         style={{ width: "180%", height: "230%" }}
         aria-hidden
       >
-        <path
-          d="M100 4 L114 36 L146 14 L142 52 L182 44 L158 74 L196 88 L158 104 L180 136 L142 128 L148 168 L114 146 L100 184 L86 146 L52 168 L58 128 L20 136 L42 104 L4 88 L42 74 L18 44 L58 52 L54 14 L86 36 Z"
-          fill={color}
-          stroke={INK}
-          strokeWidth="4"
-          strokeLinejoin="round"
-          vectorEffect="non-scaling-stroke"
-        />
+        {BURST_RECTS.map((r) => (
+          <rect
+            key={`${r.x}-${r.y}`}
+            x={r.x}
+            y={r.y}
+            width={r.w}
+            height={1}
+            fill={r.k === "o" ? PX_INK : color}
+          />
+        ))}
+        {BURST_RECTS.filter((r) => r.k === "h").map((r) => (
+          <rect key={`h${r.x}-${r.y}`} x={r.x} y={r.y} width={r.w} height={1} fill="#fffaf0" opacity={0.45} />
+        ))}
       </svg>
       <div className="relative min-w-0 break-words px-6 py-4 text-center">{children}</div>
     </div>
@@ -106,7 +165,7 @@ export function MotionLines({ className }: { className?: string }) {
   );
 }
 
-// rough marker underline for emphasis
+// stepped pixel underline for emphasis
 export function ScribbleUnderline({
   color = "#e2493b",
   className,
@@ -115,14 +174,16 @@ export function ScribbleUnderline({
   className?: string;
 }) {
   return (
-    <svg viewBox="0 0 220 18" className={cn("block h-3 w-full", className)} preserveAspectRatio="none" aria-hidden>
-      <path
-        d="M4 10 C40 4 80 14 112 8 C150 2 190 12 216 7"
-        fill="none"
-        stroke={color}
-        strokeWidth="6"
-        strokeLinecap="round"
-      />
+    <svg
+      viewBox="0 0 60 3"
+      className={cn("block h-3 w-full", className)}
+      preserveAspectRatio="none"
+      shapeRendering="crispEdges"
+      aria-hidden
+    >
+      {Array.from({ length: 12 }, (_, i) => (
+        <rect key={i} x={i * 5} y={i % 2} width={5} height={2} fill={color} />
+      ))}
     </svg>
   );
 }
@@ -134,7 +195,7 @@ export function SpotRays({ flip = false, className }: { flip?: boolean; classNam
     <svg
       viewBox="0 0 300 300"
       preserveAspectRatio="none"
-      className={cn("pointer-events-none opacity-[0.07]", flip && "-scale-x-100", className)}
+      className={cn("spot-rays pointer-events-none opacity-[0.07]", flip && "-scale-x-100", className)}
       style={{
         maskImage: "radial-gradient(140% 140% at 0% 0%, black 35%, transparent 78%)",
         WebkitMaskImage: "radial-gradient(140% 140% at 0% 0%, black 35%, transparent 78%)",
