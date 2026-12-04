@@ -1,13 +1,12 @@
 "use client";
 
-// Player avatars: illustrated character heads from /public/avatars, wrapped
-// with the game's expression animations (bob, cheer, slump) and a crown
-// overlay for winners. Same prop API as the old code-drawn mascots, so every
-// call site, screens, nameplates, pickers, works unchanged.
+// Player avatars: 32x32 pixel-art sprites (public/sprites/avatars, generated
+// by scripts/pixel/gen-avatars.mjs), scaled by whole numbers. Same prop API
+// as before, so every call site (screens, nameplates, pickers) works
+// unchanged; `size` snaps to the nearest multiple of 32.
 
-import Image from "next/image";
-import { AVATARS } from "@/lib/constants";
-import { cn } from "@/lib/utils";
+import { PixelSprite } from "@/components/pixel/PixelSprite";
+import type { AvatarAnimation } from "@/lib/pixel/avatarSprites";
 
 export type MascotExpression =
   | "idle"
@@ -16,11 +15,13 @@ export type MascotExpression =
   | "incorrect"
   | "winner";
 
-const KNOWN_IDS = new Set<string>(AVATARS.map((a) => a.id));
-
-// bump when the artwork files change so browsers and the image optimizer
-// drop their cached copies
-const ART_VERSION = 4;
+const PLAY: Record<MascotExpression, { play: AvatarAnimation; then?: AvatarAnimation }> = {
+  idle: { play: "idle" },
+  buzzed: { play: "buzzed", then: "idle" },
+  correct: { play: "cheer", then: "idle" },
+  incorrect: { play: "sad" },
+  winner: { play: "winner" },
+};
 
 export function Mascot({
   avatarId,
@@ -35,50 +36,16 @@ export function Mascot({
   className?: string;
   animate?: boolean;
 }) {
-  const id = KNOWN_IDS.has(avatarId) ? avatarId : "default";
-  const animClass =
-    expression === "buzzed" || expression === "winner" || expression === "correct"
-      ? "anim-cheer"
-      : expression === "incorrect"
-        ? "anim-slump"
-        : animate
-          ? "anim-bob"
-          : undefined;
-
+  const { play, then } = PLAY[expression];
   return (
-    <span
-      className={cn("relative inline-block shrink-0", animClass, className)}
-      style={{ width: size, height: size, transformOrigin: "50% 90%" }}
-      aria-hidden
-    >
-      {expression === "winner" && (
-        <svg
-          viewBox="0 0 60 30"
-          className="absolute -top-[26%] left-1/2 z-10 -translate-x-1/2 -rotate-6"
-          style={{ width: size * 0.62 }}
-          aria-hidden
-        >
-          <path
-            d="M8 26 L4 6 L18 16 L30 2 L42 16 L56 6 L52 26 Z"
-            fill="#f0b429"
-            stroke="#221f30"
-            strokeWidth="3.5"
-            strokeLinejoin="round"
-          />
-        </svg>
-      )}
-      <Image
-        src={`/avatars/${id}.png?v=${ART_VERSION}`}
-        alt=""
-        width={size}
-        height={size}
-        className={cn(
-          "h-full w-full select-none object-contain",
-          expression === "incorrect" && "saturate-[0.6]"
-        )}
-        draggable={false}
-        priority={size >= 100}
-      />
-    </span>
+    <PixelSprite
+      avatarId={avatarId}
+      animation={play}
+      then={then}
+      size={size}
+      // `animate` only ever stilled the idle loop; reactions always play
+      paused={expression === "idle" && !animate}
+      className={className}
+    />
   );
 }

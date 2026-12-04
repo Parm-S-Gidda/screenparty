@@ -1,1 +1,70 @@
-/* pixel-art sprites layer, see docs/PIXEL_ART.md */
+/* pixel-art sprites layer, see docs/PIXEL_ART.md §4.
+   .px-sprite shows one 32x32 cell of a sheet scaled by an integer (--s is the
+   snapped cell size). Frames advance with steps(); rendered by PixelSprite.
+   Inline vars: --s, --cols, --rows, --a-row/--a-frames/--a-dur/--a-iter
+   (main animation), --b-* (loop that follows a one-shot), --key-f (frame
+   held when still), --blink-row/--blink-dur. */
+.px-sprite {
+  display: inline-block;
+  flex-shrink: 0;
+  width: var(--s);
+  height: var(--s);
+  background-repeat: no-repeat;
+  background-size: calc(var(--cols) * var(--s)) calc(var(--rows) * var(--s));
+  background-position: calc(var(--key-f) * var(--s) * -1) calc(var(--a-row) * var(--s) * -1);
+  image-rendering: pixelated;
+  user-select: none;
+}
+
+.px-sprite[data-play] {
+  animation: px-sprite-a var(--a-dur) steps(var(--a-frames), jump-none) var(--a-iter) both;
+}
+
+/* one-shot, then hand over to a loop (B has no fill so A holds during the delay) */
+.px-sprite[data-play][data-then] {
+  animation:
+    px-sprite-a var(--a-dur) steps(var(--a-frames), jump-none) 1 both,
+    px-sprite-b var(--b-dur) steps(var(--b-frames), jump-none) var(--a-dur) infinite;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* set for one blink by PixelSprite; the new animation name restarts it */
+  .px-sprite[data-play][data-blink] {
+    --a-row: var(--blink-row);
+    --a-frames: 2;
+    animation: px-sprite-k var(--blink-dur) steps(2, jump-none) 1 both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .px-sprite[data-play] {
+    animation: none;
+  }
+}
+
+@keyframes px-sprite-a {
+  from {
+    background-position: 0 calc(var(--a-row) * var(--s) * -1);
+  }
+  to {
+    background-position: calc((var(--a-frames) - 1) * var(--s) * -1) calc(var(--a-row) * var(--s) * -1);
+  }
+}
+
+@keyframes px-sprite-k {
+  from {
+    background-position: 0 calc(var(--a-row) * var(--s) * -1);
+  }
+  to {
+    background-position: calc((var(--a-frames) - 1) * var(--s) * -1) calc(var(--a-row) * var(--s) * -1);
+  }
+}
+
+@keyframes px-sprite-b {
+  from {
+    background-position: 0 calc(var(--b-row) * var(--s) * -1);
+  }
+  to {
+    background-position: calc((var(--b-frames) - 1) * var(--s) * -1) calc(var(--b-row) * var(--s) * -1);
+  }
+}

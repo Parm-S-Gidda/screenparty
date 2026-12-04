@@ -14,7 +14,8 @@ export function AvatarBadge({
   expression?: MascotExpression;
   className?: string;
 }) {
-  const sizes = { sm: 34, md: 52, lg: 76, xl: 120 };
+  // whole-number scales of the 32px sprite (1x-4x)
+  const sizes = { sm: 32, md: 64, lg: 96, xl: 128 };
   return (
     <Mascot
       avatarId={avatarId}
