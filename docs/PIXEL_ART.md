@@ -26,7 +26,7 @@ sampling. No pixel filters over high-res art, no blur, no anti-aliasing.
 
 ## 2. Palette (`--p-*` tokens)
 
-A 40-colour master palette built from the existing brand colours, each hue a
+A 50-colour master palette built from the existing brand colours, each hue a
 ramp from highlight to deep shadow. Sprites, backdrops, UI and FX use ONLY
 these colours (backdrops may also use the night ramp with alpha for fog).
 
@@ -41,6 +41,8 @@ these colours (backdrops may also use the night ramp with alpha for fog).
 | grape | `#c9b6f0` | `#a98fd6` | `#6f5aa0` | `#4a3b75` | `#2e2450` |
 | leaf | `#d8f59a` | `#b6e36a` | `#76b041` | `#4a7a2a` | `#2c4d1c` |
 | sky | `#d4efff` | `#a8dcff` | `#5aa9e6` | `#3570b0` | `#24467a` |
+| rust (orange; shadows lean tomato/grape) | `#ffcf8a` | `#ffa04d` | `#f27a2e` | `#c4512a` | `#7e2f2e` |
+| steel (cool grey, blue-violet lean) | `#e6e8f2` | `#b9bdd0` | `#8a8fa8` | `#5d6180` | `#3a3c56` |
 
 Night backgrounds: `#120f1c` (deepest), `#191624` (stage), `#231e33`.
 

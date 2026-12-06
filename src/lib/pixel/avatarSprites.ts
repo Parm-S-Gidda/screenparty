@@ -39,4 +39,6 @@ export const AVATAR_ANIMATIONS: Record<AvatarAnimation, AvatarAnimationMeta> = {
 
 export const AVATAR_SHEET_ROWS = Object.keys(AVATAR_ANIMATIONS).length;
 
-export const avatarSheetUrl = (id: string) => `/sprites/avatars/${id}.png`;
+// bump when the generated sheets change so browsers drop cached copies
+export const SHEET_VERSION = 2;
+export const avatarSheetUrl = (id: string) => `/sprites/avatars/${id}.png?v=${SHEET_VERSION}`;

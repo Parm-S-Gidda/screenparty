@@ -28,6 +28,8 @@ const PAL = {
   grape: ["#c9b6f0", "#a98fd6", "#6f5aa0", "#4a3b75", "#2e2450"],
   leaf: ["#d8f59a", "#b6e36a", "#76b041", "#4a7a2a", "#2c4d1c"],
   sky: ["#d4efff", "#a8dcff", "#5aa9e6", "#3570b0", "#24467a"],
+  rust: ["#ffcf8a", "#ffa04d", "#f27a2e", "#c4512a", "#7e2f2e"],
+  steel: ["#e6e8f2", "#b9bdd0", "#8a8fa8", "#5d6180", "#3a3c56"],
 };
 const OUTLINE = PAL.ink[3];
 
@@ -43,6 +45,8 @@ keyRamp("PpoOQ", PAL.coral);
 keyRamp("GgvVX", PAL.grape);
 keyRamp("LlfhH", PAL.leaf);
 keyRamp("SsbBD", PAL.sky);
+keyRamp("Nudxz", PAL.rust);
+keyRamp("56789", PAL.steel);
 
 // ---- grid helpers -----------------------------------------------------------
 const blank = () => new Array(N * N).fill(null);
@@ -270,6 +274,7 @@ const CHARS = {
   },
   chef: {
     ramp: rampOf("tomato", 0, 1),
+    noCrown: true, // tall hat: a crown stacked on top reads as floating
     mouth: "grin",
     hat: {
       x: 9,
@@ -293,7 +298,7 @@ const CHARS = {
     },
   },
   cool: {
-    ramp: rampOf("mustard", 1, 2),
+    ramp: rampOf("rust", 0, 1),
     noEyes: true,
     face: [
       {
@@ -390,26 +395,26 @@ const CHARS = {
         "......Yy........",
         "......ym........",
         "......mM........",
-        "....SSGGGGii....",
-        "..SSGGGGGGGGii..",
-        ".SGGGGGSGGGGGii.",
-        "SGGGGGGSGGGGGGij",
-        "SGGGGGGSGGGGGGij",
-        "iiiiiiiSiiiiiiij",
-        "SG.....Gi.....ij",
-        "SG.....Gi.....ij",
-        ".j.....Gi.....j.",
-        ".......ji.......",
+        "....55666677....",
+        "..556666666677..",
+        ".56666656666677.",
+        "5666666566666678",
+        "5666666566666678",
+        "8888888588888889",
+        "56.....68.....79",
+        "56.....68.....79",
+        ".9.....68.....9.",
+        ".......98.......",
       ],
     },
     item: {
       x: 1,
       y: -1,
-      map: ["..S..", ".SGi.", ".SGi.", ".SGi.", ".SGi.", ".SGi.", ".SGi.", "MmmmM", "..n..", "..n..", ".122."],
+      map: ["..5..", ".567.", ".567.", ".567.", ".567.", ".567.", ".568.", "MmmmM", "..n..", "..n..", ".122."],
     },
   },
   mustache: {
-    ramp: rampOf("mustard", 1, 2),
+    ramp: rampOf("rust", 1, 2),
     mouth: null,
     face: [
       {
@@ -439,6 +444,7 @@ const CHARS = {
   },
   party: {
     ramp: rampOf("grape", 1, 2),
+    noCrown: true,
     mouth: "grin",
     hat: {
       x: 11,
@@ -510,10 +516,10 @@ const CHARS = {
     },
   },
   robot: {
-    ramp: [PAL.sky[0], PAL.grape[0], PAL.ink[0], PAL.ink[1]],
+    ramp: rampOf("steel", 0, 1),
     mouth: "grin",
     hat: { x: 14, y: -5, map: [".yy.", "ymmy", ".jj.", "..j.", ".jj."] },
-    face: [{ x: 5, y: 5, map: ["Si..................Si", "Gj..................Gj", "Gj..................Gj", "ij..................ij"] }],
+    face: [{ x: 5, y: 5, map: ["68..................68", "79..................79", "79..................79", "89..................89"] }],
     seams: true,
   },
   sleepy: {
@@ -536,7 +542,7 @@ const CHARS = {
     },
   },
   viking: {
-    ramp: rampOf("mustard", 1, 2),
+    ramp: [PAL.rust[1], PAL.rust[2], PAL.rust[3], PAL.rust[4]],
     mouth: null,
     hat: {
       x: 4,
@@ -574,6 +580,7 @@ const CHARS = {
   },
   wizard: {
     ramp: rampOf("grape", 0, 1),
+    noCrown: true,
     hat: {
       x: 7,
       y: -6,
@@ -631,20 +638,20 @@ const POOF = {
 
 // pool float: an elliptical torus with orange/white segments around the
 // waist; the back half is drawn behind the body, the front half over it
-const RING_ORANGE = [PAL.mustard[1], PAL.mustard[2], PAL.mustard[3]];
+const RING_ORANGE = [PAL.rust[1], PAL.rust[2], PAL.rust[3]];
 const RING_WHITE = [PAL.cream[0], PAL.cream[1], PAL.cream[2]];
 function swimRing(g, cy, part) {
   const cx = 16;
-  for (let y = cy - 6; y <= cy + 6; y++)
+  for (let y = cy - 7; y <= cy + 7; y++)
     for (let x = 0; x < N; x++) {
       const dx = x + 0.5 - cx;
       const dy = y + 0.5 - cy;
-      if ((dx / 14.5) ** 2 + (dy / 5) ** 2 > 1) continue;
-      if ((dx / 10) ** 2 + (dy / 2.2) ** 2 <= 1) continue;
+      if ((dx / 14.5) ** 2 + (dy / 6) ** 2 > 1) continue;
+      if ((dx / 9) ** 2 + (dy / 1.8) ** 2 <= 1) continue;
       if ((part === "back") !== dy < 0) continue;
-      const seg = Math.floor((Math.atan2(dy / 5, dx / 14.5) + Math.PI) / (Math.PI / 3) + 0.5) % 2;
+      const seg = Math.floor((Math.atan2(dy / 6, dx / 14.5) + Math.PI) / (Math.PI / 3) + 0.5) % 2;
       const ramp = seg ? RING_WHITE : RING_ORANGE;
-      const t = dy < -1.5 ? 0 : dy > 2 ? 2 : 1;
+      const t = dy < -2 ? 0 : dy > 2.5 ? 2 : 1;
       set(g, x, y, ramp[t]);
     }
 }
@@ -654,6 +661,9 @@ function renderFrame(ch, f, accLag) {
   const g = blank();
   const flash = !!f.flash;
   if (!f.hideBody) {
+    // tall hats: sink the frame so the hat's top outline (row hatTop-1) stays on the sheet
+    const hatTop = BODY[f.body].top + f.dy + accLag + (ch.hat?.y ?? 0);
+    if (hatTop < 1) f = { ...f, dy: f.dy + 1 - hatTop };
     const mask = bodyMask(f.body, f.dy, f.sway, f.lift ?? [0, 0, 0], ch.arms ? ARMS : null);
     const T = mask.top;
     const A = T + accLag; // accessories trail the body by up to 1px
@@ -667,10 +677,10 @@ function renderFrame(ch, f, accLag) {
     }
     if (ch.seams) {
       for (const [x, y] of mask.px.values()) {
-        if (y === T + 15 && get(tone, x, y) < 3) set(g, x, y, PAL.cream[2]);
-        if (y === T + 16 && get(tone, x, y) < 2) set(g, x, y, PAL.cream[0]);
+        if (y === T + 15 && get(tone, x, y) < 3) set(g, x, y, PAL.steel[3]);
+        if (y === T + 16 && get(tone, x, y) < 2) set(g, x, y, PAL.steel[0]);
       }
-      [[9, T + 18], [22, T + 18]].forEach(([x, y]) => set(g, x, y, PAL.cream[2]));
+      [[9, T + 18], [22, T + 18]].forEach(([x, y]) => set(g, x, y, PAL.steel[3]));
     }
     drawFace(g, T, f.eyes === "default" ? ch.eyes ?? "open" : f.eyes, f.mouth === "default" ? (ch.mouth === undefined ? "smile" : ch.mouth) : f.mouth, f.brow === "default" ? ch.brow : f.brow, ch);
     for (const fc of ch.face ?? []) stamp(g, fc.map, fc.x, T + fc.y, ch.ramp);
@@ -678,7 +688,7 @@ function renderFrame(ch, f, accLag) {
     if (ch.hat) stamp(g, ch.hat.map, ch.hat.x, A + ch.hat.y, ch.ramp);
     if (ch.item) stamp(g, ch.item.map, ch.item.x, A + ch.item.y + 6, ch.ramp);
     if (f.crown && !ch.noCrown) {
-      const y = Math.max(0, A + (ch.hat ? Math.max(ch.hat.y, -4) : 0) - 5);
+      const y = Math.max(1, A + (ch.hat ? Math.max(ch.hat.y, -4) : 0) - 5);
       stamp(g, CROWN, 12, y, ch.ramp);
     }
     if (f.drop !== undefined) stamp(g, DROP, 24, T + 2 + f.drop, ch.ramp);
@@ -801,6 +811,10 @@ function check(id, rows) {
       if (c && !PALETTE.has(c)) throw new Error(`${id} frame ${i} px ${j}: ${c} not in palette`);
     })
   );
+  // only outline may touch row 0; art there means its top outline was clipped
+  rows.flat().forEach((g, i) => {
+    if (g.slice(0, N).some((c) => c && c !== OUTLINE)) throw new Error(`${id} frame ${i} clips the top edge`);
+  });
 }
 function checkMeta() {
   const ts = fs.readFileSync(path.join(ROOT, "src/lib/pixel/avatarSprites.ts"), "utf8");
