@@ -13,7 +13,7 @@ sampling. No pixel filters over high-res art, no blur, no anti-aliasing.
 |---|---|---|
 | Avatar sprites | 32 x 32 frame | 1x (sm 32), 2x (md 64), 3x (lg 96), 4x (xl 128) |
 | Icons / UI glyphs | 16 x 16 (8 x 8 for tiny) | 2x-4x |
-| Backdrop layers | 320 x 180 (16:9) | scaled to cover with `image-rendering: pixelated` (cover may be non-integer at odd viewports; acceptable for backdrops only) |
+| Backdrop layers | 320 x 180 (16:9) | smallest WHOLE-number scale that covers the viewport (4x at 1280, 5x at 1600, 6x at 1920), pixel-aligned, `image-rendering: pixelated`; see env.css |
 | Particles | 1-4 art px squares | snapped to the art-pixel grid |
 
 - One **art pixel** in UI chrome = `--px` CSS pixels: `4px` on the big screen

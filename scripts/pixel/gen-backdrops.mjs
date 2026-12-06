@@ -28,6 +28,8 @@ const RAMPS = {
   grape: ["#c9b6f0", "#a98fd6", "#6f5aa0", "#4a3b75", "#2e2450"],
   leaf: ["#d8f59a", "#b6e36a", "#76b041", "#4a7a2a", "#2c4d1c"],
   sky: ["#d4efff", "#a8dcff", "#5aa9e6", "#3570b0", "#24467a"],
+  rust: ["#ffcf8a", "#ffa04d", "#f27a2e", "#c4512a", "#7e2f2e"],
+  steel: ["#e6e8f2", "#b9bdd0", "#8a8fa8", "#5d6180", "#3a3c56"],
 };
 const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const COL = {};
@@ -68,6 +70,9 @@ function rng(seed) {
 // 2x2 ordered dither threshold
 const BAYER = [0.125, 0.625, 0.875, 0.375];
 const bayer = (x, y) => BAYER[(mod(y, 2) << 1) | mod(x, 2)];
+// 4x4 ordered threshold: 16 levels, for long smooth gradients (tank water)
+const B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+const bayer4 = (x, y) => (B4[mod(y, 4) * 4 + mod(x, 4)] + 0.5) / 16;
 
 class Img {
   constructor(w = W, h = H, wrap = false) {
@@ -175,7 +180,7 @@ function disc(mask, cx, cy, r) {
 }
 
 // Vertical gradient through colour stops, dithered (2x2 ordered) at each seam.
-function skyGrad(img, stops, xFn, soft = false) {
+function skyGrad(img, stops, xFn, soft = false, th = bayer) {
   for (let y = 0; y < img.h; y++)
     for (let x = 0; x < img.w; x++) {
       const st = xFn ? xFn(x, y) : stops;
@@ -185,7 +190,7 @@ function skyGrad(img, stops, xFn, soft = false) {
       const [y1, c1] = st[k + 1] ?? st[k];
       const f = y1 === y0 ? 0 : clamp((y - y0) / (y1 - y0), 0, 1);
       const f2 = soft ? f : clamp((f - 0.3) / 0.4, 0, 1);
-      img.set(x, y, f2 > bayer(x, y) ? c1 : c0);
+      img.set(x, y, f2 > th(x, y) ? c1 : c0);
     }
 }
 
@@ -288,7 +293,7 @@ function pine(img, cx, base, h, C) {
   const trunkH = Math.max(1, Math.round(h * 0.08));
   const crownH = h - trunkH;
   const tiers = h >= 40 ? 4 : h >= 18 ? 3 : 2;
-  const maxHalf = Math.max(2, Math.round(h * 0.3));
+  const maxHalf = Math.max(2, Math.round(h * (C.fat ?? 0.3)));
   const top = base - h;
   for (let y = 0; y < crownH; y++) {
     const tt = (y / crownH) * tiers;
@@ -355,22 +360,49 @@ function glow(rx, ry, c, alphas = [70, 45, 25]) {
     }
   return img;
 }
-// Light beam (narrow at top), stepped alpha, for sweeping spotlights / water rays.
-function beam(len, w0, w1, c, a = 34) {
-  const img = new Img(w1, len);
-  for (let y = 0; y < len; y++) {
-    const t = y / (len - 1);
-    const half = (w0 + (w1 - w0) * t) / 2;
-    const fade = t > 0.7 ? 1 - (t - 0.7) / 0.3 : 1;
-    for (let x = 0; x < w1; x++) {
-      const d = Math.abs(x + 0.5 - w1 / 2) / half;
+// Light cone drawn straight onto the art grid at angle `th` (degrees; 0 =
+// pointing down, + swings the tip right; `up` points it upward). Dithered in
+// screen space, so a rotated beam is still clean pixel art (never CSS-rotated).
+function cone(img, px, py, { len, w0, w1, c, a = 30, th = 0, up = false }) {
+  const r = (th * Math.PI) / 180;
+  const dx = Math.sin(r), dy = up ? -Math.cos(r) : Math.cos(r);
+  for (let y = 0; y < img.h; y++)
+    for (let x = 0; x < img.w; x++) {
+      const ox = x + 0.5 - px, oy = y + 0.5 - py;
+      const u = ox * dx + oy * dy;
+      const t = u / (len - 1);
+      if (t < 0 || t > 1) continue;
+      const d = Math.abs(ox * dy - oy * dx) / ((w0 + (w1 - w0) * t) / 2);
       if (d > 1) continue;
-      const k = d < 0.5 ? a : a * 0.55;
+      const fade = t > 0.7 ? 1 - (t - 0.7) / 0.3 : 1;
       if (fade < 1 && bayer(x, y) > fade) continue;
-      img.set(x, y, c, Math.round(k));
+      img.set(x, y, c, Math.round(d < 0.5 ? a : a * 0.55));
     }
-  }
   return img;
+}
+// Bounding frame for cones at the given angles; returns size + pivot inside it.
+function coneBox(o, angles) {
+  let x0 = 0, x1 = 0, y0 = 0, y1 = 0;
+  for (const th of angles) {
+    const r = (th * Math.PI) / 180;
+    const dx = Math.sin(r), dy = o.up ? -Math.cos(r) : Math.cos(r);
+    for (const [u, h] of [[0, o.w0 / 2], [o.len, o.w1 / 2]])
+      for (const sgn of [-1, 1]) {
+        const x = u * dx + sgn * h * dy, y = u * dy - sgn * h * dx;
+        (x0 = Math.min(x0, x)), (x1 = Math.max(x1, x)), (y0 = Math.min(y0, y)), (y1 = Math.max(y1, y));
+      }
+  }
+  const px = Math.ceil(-x0) + 1, py = Math.ceil(-y0) + 1;
+  return { w: px + Math.ceil(x1) + 2, h: py + Math.ceil(y1) + 2, px, py };
+}
+// Sweeping spotlight as a ping-pong frame strip (base +/- amp degrees in n
+// stops), played with steps(): replaces a continuous CSS rotate (QA #17).
+// Returns the strip plus the pivot offset inside a frame.
+function sweep(o, base, amp, n = 6) {
+  const k = Array.from({ length: n }, (_, i) => base + amp * ((2 * i) / (n - 1) - 1));
+  const seq = [...k, ...k.slice(1, -1).reverse()];
+  const b = coneBox(o, k);
+  return { img: strip(seq.map((th) => cone(new Img(b.w, b.h), b.px, b.py, { ...o, th }))), frames: seq.length, px: b.px, py: b.py };
 }
 // Drifting fog band: blobby stepped shapes with dithered alpha edges.
 function fog(w, R, { y0, y1, c, a = 60, n = 14 }) {
@@ -497,7 +529,7 @@ function city(id) {
     if (R() < 0.25) for (let j = 1; j < 6; j++) far.set(x + 2, top - j, "grape4");
     x += w;
   }
-  sc.layer("far", far, { pan: 1 });
+  sc.layer("far", far);
   // mid: tall blocks framing the sides, low ones in the middle
   const mid = new Img();
   const C = { base: "ink4", hi: "ink3", lo: "ink5", win: "night3", lit: ["mustard3", "mustard4", "mustard4", "coral3"] };
@@ -526,7 +558,7 @@ function city(id) {
   blit(mid, tower, 4, 50);
   for (let j = 0; j < 22; j++) mid.set(287, 70 - j, j < 2 ? "ink3" : "ink4");
   for (let j = 0; j < 3; j++) mid.set(286 + j, 56, "ink4");
-  const midL = sc.layer("mid", mid, { pan: 2 });
+  const midL = sc.layer("mid", mid);
   const blink = glow(3, 3, "tomato2", [255, 110, 40]);
   sc.prop("antenna", blink, { layer: midL, x: 284, y: 45, anim: "blink", dur: 2.4 });
   // near: rooftop parapet + marquee sign
@@ -582,7 +614,7 @@ function city(id) {
     near.set(272, j, "ink4");
   }
   for (let i = 268; i < 275; i++) near.set(i, 139, "ink3"), near.set(i, 138, "ink4");
-  const nearL = sc.layer("near", near, { pan: 3 });
+  const nearL = sc.layer("near", near);
   const chase = bulbChase(pts.map(([x, y]) => [x - sx + 1, y - sy + 1]), sw + 2, sh + 2);
   sc.prop("sign-bulbs", chase, { layer: nearL, x: sx - 1, y: sy - 1, frames: 3, dur: 1.2 });
 }
@@ -594,12 +626,12 @@ city("lobby");
   P.layers.push(...L.layers);
   P.props.push(...L.props);
   P.imgs.push(...L.imgs);
-  const down = beam(110, 2, 30, "sky1", 30);
-  const b = new Img(down.w, down.h);
-  for (let y = 0; y < down.h; y++)
-    for (let x = 0; x < down.w; x++) b.set(x, down.h - 1 - y, down.get(x, y), down.alpha(x, y));
-  sc.prop("searchlight", b, { layer: 3, x: 70, y: 14, anim: "sweep", dur: 11, delay: -3, origin: "bottom" });
-  sc.propAgain(sc.last, b, { layer: 3, x: 222, y: 18, anim: "sweep", dur: 13, delay: -9, origin: "bottom" });
+  // pivots sit on the side rooftops, beams lean outward so the centre stays dark
+  const o = { len: 110, w0: 2, w1: 30, c: "sky1", a: 30, up: true };
+  const Lt = sweep(o, -8, 10);
+  sc.prop("searchlight-l", Lt.img, { layer: 3, x: 66 - Lt.px, y: 124 - Lt.py, frames: Lt.frames, dur: 11, delay: -3 });
+  const Rt = sweep(o, 8, 10);
+  sc.prop("searchlight-r", Rt.img, { layer: 3, x: 256 - Rt.px, y: 128 - Rt.py, frames: Rt.frames, dur: 13, delay: -9 });
 }
 
 // ================================================================ FACT FRENZY: neon studio
@@ -619,11 +651,14 @@ city("lobby");
   sc.layer("wall", bg);
   // far: neon rings arc (dim tubes)
   const far = new Img();
+  // only the outer legs of the arcs: neon brackets framing the sides, so no
+  // tube runs behind the centred question card (QA #13)
   const ring = (r, c, c2) => {
     for (let a = 0; a < 1800; a++) {
       const t = Math.PI * (a / 1800);
       const x = Math.round(160 + Math.cos(t) * r * 1.35);
       const y = Math.round(132 - Math.sin(t) * r);
+      if (Math.abs(x - 160) < 88) continue;
       far.set(x, y, c);
       far.set(x, y + 1, c2);
     }
@@ -638,9 +673,9 @@ city("lobby");
   );
   const q2 = new Img(q.w * 2, q.h * 2);
   for (let y = 0; y < q.h * 2; y++) for (let x = 0; x < q.w * 2; x++) if (q.get(x >> 1, y >> 1)) q2.set(x, y, "mustard4");
-  blit(far, q2, 22, 40);
-  blit(far, q2, 282, 40);
-  sc.layer("neon", far, { pan: 1, anim: "hum", dur: 6 });
+  blit(far, q2, 34, 54);
+  blit(far, q2, 270, 54);
+  sc.layer("neon", far, { anim: "hum", dur: 6 });
   // mid: stage floor with perspective grid
   const mid = new Img();
   const hz = 134;
@@ -668,7 +703,7 @@ city("lobby");
         mid.set(tx + i, y, c);
       }
   }
-  const midL = sc.layer("stage", mid, { pan: 2 });
+  const midL = sc.layer("stage", mid);
   // near: marquee header + pillars + audience
   const near = new Img();
   for (let x = 0; x < W; x++) {
@@ -691,16 +726,19 @@ city("lobby");
     for (let y = hy + 4; y < H; y++) for (let i = -7; i <= 7; i++) if (Math.abs(i) < 5 + (y - hy - 4)) crowd.set(x + i, y);
   }
   paint(near, crowd, { hi: "grape5", base: "ink5", lo: "ink5" });
-  const nearL = sc.layer("near", near, { pan: 3 });
+  const nearL = sc.layer("near", near);
   sc.prop("bulbs", bulbChase(bulbs, W, H), { layer: nearL, x: 0, y: 0, frames: 3, dur: 1.2 });
-  const b = beam(170, 3, 60, "mustard1", 30);
-  sc.prop("spot", b, { layer: midL, x: 30, y: 8, anim: "sweep", dur: 9, origin: "top" });
-  sc.propAgain(sc.last, b, { layer: midL, x: 230, y: 8, anim: "sweep", dur: 11, delay: -5, origin: "top" });
+  // side spots hang off the light towers and sweep the wings, not the centre
+  const o = { len: 150, w0: 3, w1: 48, c: "mustard1", a: 26 };
+  const L = sweep(o, 12, 10);
+  sc.prop("spot-l", L.img, { layer: midL, x: 16 - L.px, y: 38 - L.py, frames: L.frames, dur: 9 });
+  const Rt = sweep(o, -12, 10);
+  sc.prop("spot-r", Rt.img, { layer: midL, x: 304 - Rt.px, y: 38 - Rt.py, frames: Rt.frames, dur: 11, delay: -5 });
   // ON AIR sign
   const air = new Img(27, 11);
   for (let j = 0; j < 11; j++) for (let i = 0; i < 27; i++) air.set(i, j, i === 0 || j === 0 || i === 26 || j === 10 ? "ink5" : "tomato4");
   text(air, "ON AIR", 2, 3, "coral1", "tomato5");
-  sc.prop("onair", air, { layer: nearL, x: 276, y: 20, anim: "pulse", dur: 4 });
+  sc.prop("onair", air, { layer: nearL, x: 266, y: 30, anim: "pulse", dur: 4 });
 }
 
 // ================================================================ TTAL: foggy alley
@@ -711,7 +749,8 @@ city("lobby");
   skyGrad(sky, [[0, "night3"], [45, "ink4"], [95, "night1"], [130, "grape5"]]);
   const tw = new Img();
   stars(sky, R, { n: 50, yMax: 80, tw, twN: 4, keep: (x) => x > 80 && x < 240 });
-  moon(sky, 134, 24, 7);
+  // moon peeks past the right wall, clear of the centre column and HUD strip
+  moon(sky, 244, 36, 7);
   sc.layer("sky", sky);
   sc.layer("twinkle", tw, { anim: "twinkle", dur: 6 });
   // far: alley end silhouettes
@@ -721,7 +760,7 @@ city("lobby");
     building(far, x, 84 + Math.floor(R() * 26), w, { base: "night1", hi: "ink3", lo: "night3", win: "night1", lit: ["mustard5", "grape4"] }, R, { litP: 0.12, gy: 4 });
     x += w;
   }
-  sc.layer("far", far, { pan: 1 });
+  sc.layer("far", far);
   const fogFar = fog(640, R, { y0: 110, y1: 150, c: "grape3", a: 38 });
   sc.layer("fog-far", fogFar, { drift: 200 });
   // mid: brick walls + cobbles
@@ -787,7 +826,7 @@ city("lobby");
       const n = Math.floor((1 - d) * 2.2 + bayer(x, y) * 0.9);
       if (n > 0 && d < 1) mid.shift(x, y, n, true);
     }
-  sc.layer("walls", mid, { pan: 2 });
+  sc.layer("walls", mid);
   // near: street lamp, crates, cat
   const near = new Img();
   const lx = 46;
@@ -822,7 +861,7 @@ city("lobby");
   for (let y = 144; y < 166; y++)
     for (let i = 0; i < 14; i++) near.set(300 + i, y, i === 0 ? "ink2" : i === 13 ? "ink5" : y % 5 === 0 ? "ink4" : "ink3");
   for (let i = -1; i < 15; i++) near.set(300 + i, 143, "ink2"), near.set(300 + i, 142, "ink3");
-  const nearL = sc.layer("near", near, { pan: 3 });
+  const nearL = sc.layer("near", near);
   const lampGlow = glow(22, 16, "mustard2", [60, 36, 18]);
   sc.prop("lamp-glow", lampGlow, { layer: nearL, x: lx + 15 - 22, y: 67 - 12, anim: "flicker", dur: 5 });
   const cat = strip(
@@ -844,31 +883,40 @@ city("lobby");
 {
   const R = rng(41);
   const sc = scene("wyr");
-  const warm = [[0, "night3"], [28, "grape5"], [62, "coral5"], [92, "coral4"], [114, "tomato3"], [128, "mustard3"]];
-  const cool = [[0, "night3"], [36, "ink4"], [74, "night1"], [102, "grape5"], [128, "grape4"]];
+  // dusk one ramp step quieter than before (QA #14): coral-5/coral-4 glow, tomato only at the horizon
+  const warm = [[0, "night3"], [34, "ink4"], [70, "grape5"], [98, "coral5"], [118, "coral4"], [130, "tomato4"]];
+  const cool = [[0, "night3"], [36, "ink4"], [74, "night1"], [104, "grape5"], [130, "grape4"]];
   const sky = new Img();
-  // left/right split, blended by dither across the middle third
-  skyGrad(sky, null, (x, y) => (clamp((x - 150 + (y - 90) * 0.35) / 28, 0, 1) > bayer(x, y) ? cool : warm));
+  // left/right split on a 3-art-px dithered seam behind the VS column
+  const seamX = (y) => 159 + Math.round((y - 90) * 0.12);
+  const seam = (x, y) => clamp((x - seamX(y) + 1.5) / 3, 0, 1) > bayer(x, y);
+  skyGrad(sky, null, (x, y) => (seam(x, y) ? cool : warm));
+  // centre column stays low contrast: darken the dusk glow one step within ~44 art px of the seam
+  for (let y = 56; y < 136; y++)
+    for (let x = 0; x < W; x++) {
+      const d = Math.abs(x - seamX(y));
+      if (d < 3 || (d < 44 && bayer(x, y) < (44 - d) / 30)) sky.shift(x, y, -1);
+    }
   const tw = new Img();
   stars(sky, R, { n: 90, yMax: 110, tw, twN: 6, keep: (x) => x > 170 + R() * 60 });
   // setting sun on the left horizon
   const sun = new Mask();
-  disc(sun, 62, 128, 15);
-  paint(sky, sun, { hi: "mustard1", base: "mustard2", lo: "mustard3", fn: (x, y, c) => (y > 120 && mod(y, 3) === 0 ? "coral3" : c) });
-  moon(sky, 272, 28, 6);
+  disc(sun, 50, 128, 13);
+  paint(sky, sun, { hi: "mustard2", base: "mustard3", lo: "mustard4", fn: (x, y, c) => (y > 120 && mod(y, 3) === 0 ? "coral4" : c) });
+  moon(sky, 278, 38, 6);
   sc.layer("sky", sky);
   sc.layer("twinkle", tw, { anim: "twinkle", dur: 5 });
   const clouds = new Img(640, H, true);
-  for (let i = 0; i < 5; i++) cloud(clouds, i * 128 + R() * 50, 56 + R() * 30, 34 + R() * 26, { hi: "coral4", base: "grape4", lo: "grape5" }, R, 230);
+  for (let i = 0; i < 5; i++) cloud(clouds, i * 128 + R() * 50, 56 + R() * 30, 34 + R() * 26, { hi: "grape4", base: "grape5", lo: "ink4" }, R, 230);
   sc.layer("clouds", clouds, { drift: 300 });
   // far hills, warm on the left, cool on the right
   const far = new Img();
-  const side = (x, y) => clamp((x - 146) / 28, 0, 1) > bayer(x, y);
+  const side = (x, y) => clamp((x - 158.5) / 3, 0, 1) > bayer(x, y);
   for (let x = 0; x < W; x++) {
     const top = Math.round(124 + Math.sin(x * 0.03 + 1) * 5 + Math.sin(x * 0.083) * 3);
     for (let y = top; y < H; y++) far.set(x, y, side(x, y) ? (y === top ? "grape4" : "grape5") : y === top ? "coral4" : "coral5");
   }
-  sc.layer("hills", far, { pan: 1 });
+  sc.layer("hills", far);
   // mid: fields + forking road
   const mid = new Img();
   for (let y = 136; y < H; y++)
@@ -889,7 +937,7 @@ city("lobby");
       }
       mid.set(x, y, c);
     }
-  sc.layer("fields", mid, { pan: 2 });
+  sc.layer("fields", mid);
   // near: signpost (left), bare tree (right), grass
   const near = new Img();
   const post = (x, y0, y1) => {
@@ -928,7 +976,7 @@ city("lobby");
     const gh = Math.abs(x - 160) < 50 ? 0 : 3 + Math.floor(Math.abs(Math.sin(x * 1.7)) * 6);
     for (let j = 0; j < gh; j++) if (mod(x, 2) === 0 || j < gh - 2) near.set(x, H - 1 - j, x < 160 ? (j === gh - 1 ? "leaf4" : "leaf5") : j === gh - 1 ? "teal4" : "teal5");
   }
-  const nearL = sc.layer("near", near, { pan: 3 });
+  const nearL = sc.layer("near", near);
   fireflies(sc, nearL, R, [[230, 140], [262, 120], [280, 150], [250, 160], [205, 152]]);
   const bird = strip([spr(["a...a", ".a.a.", "..a.."], { a: "ink5" }), spr([".....", "aa.aa", "..a.."], { a: "ink5" })]);
   sc.prop("bird", bird, { layer: 1, x: 330, y: 60, frames: 2, dur: 0.8, anim: "swim", dx: -380, swimDur: 70 });
@@ -943,33 +991,41 @@ city("lobby");
   skyGrad(sky, [[0, "night3"], [50, "ink4"], [95, "night1"], [124, "teal5"]]);
   const tw = new Img();
   stars(sky, R, { n: 130, yMax: 110, tw, twN: 10 });
-  moon(sky, 48, 28, 8);
+  moon(sky, 272, 36, 8);
   sc.layer("sky", sky);
   sc.layer("twinkle", tw, { anim: "twinkle", dur: 5 });
   const far = new Img();
-  for (let x = -4; x < W + 4; x += 6 + Math.floor(R() * 5)) pine(far, x, 134, 18 + Math.floor(R() * 16), { hi: "teal5", base: "night1", lo: "ink4", trunk: "ink4" });
+  for (let x = -4; x < W + 4; x += 5 + Math.floor(R() * 8))
+    pine(far, x, 134 - Math.floor(R() * 4), 14 + Math.floor(R() * 24), { hi: "teal5", base: "night1", lo: "ink4", trunk: "ink4", fat: 0.22 + R() * 0.14 });
   far.rect(0, 133, W, 47, "night1");
-  sc.layer("far", far, { pan: 1 });
+  sc.layer("far", far);
   const mid = new Img();
   const trees = [];
-  for (let x = -6; x < W + 6; x += 16 + Math.floor(R() * 12)) {
+  for (let x = -6; x < W + 6; x += 12 + Math.floor(R() * 20)) {
     const edge = Math.abs(x - 160) / 160;
-    trees.push([x, Math.round(30 + edge * edge * 80 + R() * 12)]);
+    trees.push([x, Math.round(26 + edge * edge * 76 + R() * 22), edge, R()]);
   }
   trees.sort((a, b) => a[1] - b[1]);
-  trees.forEach(([x, h], i) =>
-    pine(mid, x, 152 + Math.floor(R() * 4), h, i % 2 ? { hi: "teal5", base: "ink4", lo: "ink5", trunk: "ink5" } : { hi: "teal4", base: "teal5", lo: "ink4", trunk: "ink5" }),
+  // centre trees stay in the dark palette (low contrast behind content); lit teal only in the wings
+  trees.forEach(([x, h, edge, r]) =>
+    pine(mid, x, 150 + Math.floor(R() * 5), h, {
+      ...(edge < 0.45 || r < 0.35 ? { hi: "teal5", base: "ink4", lo: "ink5" } : r < 0.7 ? { hi: "teal4", base: "teal5", lo: "ink4" } : { hi: "teal5", base: "night1", lo: "ink5" }),
+      trunk: "ink5",
+      fat: 0.24 + R() * 0.12,
+    }),
   );
   // ground + fire glow
   for (let y = 150; y < H; y++)
     for (let x = 0; x < W; x++) mid.set(x, y, y === 150 ? "leaf5" : mod(x * 5 + y * 3, 17) === 0 ? "leaf5" : mod(x + y, 23) === 0 ? "night1" : "ink4");
+  // campfire sits in the lower-left third, clear of the caption bar (QA #13)
+  const fx = 50;
   for (let y = 100; y < H; y++)
-    for (let x = 80; x < 240; x++) {
-      const d = Math.hypot((x - 160) / 72, (y - 168) / 26);
+    for (let x = 0; x < 140; x++) {
+      const d = Math.hypot((x - fx) / 72, (y - 166) / 30);
       const n = Math.floor((1 - d) * 2.4 + bayer(x, y) * 0.9);
       if (n > 0 && d < 1) mid.shift(x, y, n, true);
     }
-  const midL = sc.layer("trees", mid, { pan: 2 });
+  const midL = sc.layer("trees", mid);
   const near = new Img();
   // big trunks framing the sides
   const trunk = (x0, w) => {
@@ -985,7 +1041,7 @@ city("lobby");
   trunk(300, 24);
   // ferns/bushes bottom corners
   const bush = new Mask();
-  for (const [x, y, r] of [[18, 172, 12], [36, 176, 9], [4, 160, 9], [300, 170, 13], [282, 177, 9], [318, 158, 9]]) disc(bush, x, y, r);
+  for (const [x, y, r] of [[2, 162, 9], [300, 170, 13], [282, 177, 9], [318, 158, 9], [262, 178, 7]]) disc(bush, x, y, r);
   paint(near, bush, { hi: "leaf4", base: "leaf5", lo: "ink4", fn: (x, y, c) => (c === "leaf5" && mod(x * 3 + y, 7) === 0 ? "teal5" : c) });
   // logs + fire ring
   const log = (x, y, w) => {
@@ -993,20 +1049,20 @@ city("lobby");
       for (let i = 0; i < w; i++) near.set(x + i, y + j, i === 0 || j === 0 || i === w - 1 || j === 4 ? "ink5" : j === 1 ? "mustard4" : j === 3 ? "tomato5" : "mustard5");
     for (let j = 1; j < 4; j++) near.set(x + 1, y + j, j === 2 ? "cream4" : "cream5");
   };
-  log(120, 168, 26);
-  log(176, 169, 24);
+  log(fx - 32, 168, 20);
+  log(fx + 16, 169, 14);
   for (let i = 0; i < 7; i++) {
-    const sx = 146 + i * 4;
+    const sx = fx - 14 + i * 4;
     for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) near.set(sx + k, 172 + j, j === 0 && k < 2 ? "cream4" : "ink2");
   }
   // crossed logs in the fire
   for (let i = 0; i < 16; i++) {
-    near.set(152 + i, 171 - Math.floor(i / 4), "tomato5");
-    near.set(168 - i, 171 - Math.floor(i / 4), "mustard5");
+    near.set(fx - 8 + i, 171 - Math.floor(i / 4), "tomato5");
+    near.set(fx + 8 - i, 171 - Math.floor(i / 4), "mustard5");
   }
-  const nearL = sc.layer("near", near, { pan: 3 });
+  const nearL = sc.layer("near", near);
   const fireGlow = glow(30, 18, "mustard2", [46, 28, 14]);
-  sc.prop("fire-glow", fireGlow, { layer: nearL, x: 130, y: 148, anim: "flicker", dur: 3 });
+  sc.prop("fire-glow", fireGlow, { layer: nearL, x: fx - 30, y: 148, anim: "flicker", dur: 3 });
   const flame = strip(
     [
       ["....a.....", "....a.....", "...aba....", "...abba...", "..abbba.a.", "..abcbba..", ".abccbba..", ".abcdcba..", "abccdccba.", "abcdddcba.", ".abcdcba..", "..aaaaa..."],
@@ -1015,7 +1071,7 @@ city("lobby");
       ["......a...", ".....a....", "....aba...", "....abba..", "...abbba..", "..abbcba..", "..abcccba.", ".abccdcba.", ".abcddccba", ".abcdddcba", "..abcdcba.", "...aaaaa.."],
     ].map((rows) => spr(rows, { a: "tomato3", b: "mustard3", c: "mustard2", d: "mustard1" })),
   );
-  sc.prop("flame", flame, { layer: nearL, x: 155, y: 158, frames: 4, dur: 0.6 });
+  sc.prop("flame", flame, { layer: nearL, x: fx - 5, y: 158, frames: 4, dur: 0.6 });
   fireflies(sc, midL, R, [[40, 120], [70, 100], [96, 136], [240, 110], [266, 132], [286, 98], [222, 142], [58, 146]]);
 }
 
@@ -1024,10 +1080,10 @@ city("lobby");
   const R = rng(61);
   const sc = scene("hol");
   const sky = new Img();
-  skyGrad(sky, [[0, "night3"], [40, "ink4"], [78, "grape5"], [104, "grape4"], [126, "coral4"]]);
+  skyGrad(sky, [[0, "night3"], [40, "ink4"], [80, "grape5"], [120, "grape4"]]);
   const tw = new Img();
   stars(sky, R, { n: 120, yMax: 90, tw, twN: 8 });
-  moon(sky, 40, 26, 6);
+  moon(sky, 18, 34, 6);
   sc.layer("sky", sky);
   sc.layer("twinkle", tw, { anim: "twinkle", dur: 5 });
   const hiClouds = new Img(640, H, true);
@@ -1036,11 +1092,12 @@ city("lobby");
   const far = new Img();
   mountains(
     far,
-    [{ x: 52, y: 58, snow: 14 }, { x: 118, y: 84, snow: 8 }, { x: 196, y: 70, snow: 10, sl: 0.6 }, { x: 278, y: 50, snow: 16 }],
+    // snowy summits frame the sides; the centre ridge stays low and bare behind the title (QA #13)
+    [{ x: 40, y: 50, snow: 16 }, { x: 124, y: 98, snow: -6 }, { x: 196, y: 94, snow: -6, sl: 0.6 }, { x: 286, y: 46, snow: 16 }],
     { lit: "grape4", shade: "grape5", ridge: "grape3", snowLit: "cream3", snowShade: "grape3", fade: "grape5" },
     6,
   );
-  sc.layer("far", far, { pan: 1 });
+  sc.layer("far", far);
   const loClouds = new Img(640, H, true);
   for (let i = 0; i < 7; i++) cloud(loClouds, i * 92 + R() * 30, 112 + R() * 18, 30 + R() * 30, { hi: "grape3", base: "grape4", lo: "grape5" }, R, 210);
   sc.layer("clouds-low", loClouds, { drift: 180 });
@@ -1051,7 +1108,7 @@ city("lobby");
     while (ty < H && !mid.get(x, ty)) ty++;
     if (ty < 150 && (x < 90 || x > 230)) pine(mid, x, ty + 6, 8 + Math.floor(R() * 6), { hi: "teal5", base: "ink4", lo: "ink5" });
   }
-  sc.layer("mid", mid, { pan: 2 });
+  sc.layer("mid", mid);
   // near: cliffs at both bottom corners
   const near = new Img();
   const cliff = new Mask();
@@ -1073,7 +1130,7 @@ city("lobby");
     while (!near.get(x, ty)) ty++;
     pine(near, x, ty + 3, h, { hi: "teal5", base: "night3", lo: "ink5" });
   }
-  const nearL = sc.layer("near", near, { pan: 3 });
+  const nearL = sc.layer("near", near);
   // flag on the left ledge (3-frame flutter)
   const flag = strip(
     [
@@ -1113,58 +1170,61 @@ city("lobby");
   // ringed planet
   const pl = new Img();
   const pm = new Mask();
-  disc(pm, 258, 46, 22);
+  // planet lowered and shrunk into the right third, below the HUD strip (QA #9)
+  const [cx, cy] = [272, 66];
+  disc(pm, cx, cy, 18);
   paint(pl, pm, {
     hi: "teal2",
     hi2: "teal3",
     base: "teal3",
     lo: "teal5",
     fn: (x, y, c) => {
-      const d = Math.hypot(x - 250, y - 38);
-      if (d > 26) return "teal5";
-      if (d > 20) return c === "teal2" ? "teal3" : "teal4";
+      const d = Math.hypot(x - cx + 7, y - cy + 7);
+      if (d > 22) return "teal5";
+      if (d > 17) return c === "teal2" ? "teal3" : "teal4";
       return mod(y, 6) === 0 ? "teal4" : c;
     },
   });
   for (let a = 0; a < 720; a++) {
     const t = (a / 720) * Math.PI * 2;
-    for (const rr of [34, 36, 38]) {
-      const x = Math.round(258 + Math.cos(t) * rr), y = Math.round(46 + Math.sin(t) * rr * 0.28 - Math.cos(t) * 5);
+    for (const rr of [27, 29, 31]) {
+      const x = Math.round(cx + Math.cos(t) * rr), y = Math.round(cy + Math.sin(t) * rr * 0.28 - Math.cos(t) * 4);
       const behind = Math.sin(t) < 0 && pm.get(x, y) && x >= 0;
-      if (!behind) pl.set(x, y, rr === 36 ? "mustard3" : "mustard5");
+      if (!behind) pl.set(x, y, rr === 29 ? "rust3" : "rust5");
     }
   }
-  sc.layer("planet", pl, { pan: 1 });
+  sc.layer("planet", pl);
   sc.layer("stars-near", starL(8, 50, true), { drift: 90 });
   // near: window bezel + console desk + CRTs
   const near = new Img();
   const metal = (x, y, w, h) => {
     for (let j = 0; j < h; j++)
       for (let i = 0; i < w; i++) {
-        let c = "ink3";
-        if (j === 0 || i === 0) c = "ink2";
+        let c = "steel5";
+        if (j === 0 || i === 0) c = "steel4";
         else if (j === h - 1 || i === w - 1) c = "ink5";
-        else if (j === h - 2 || i === w - 2) c = "ink4";
+        else if (j === h - 2 || i === w - 2) c = "ink3";
         near.set(x + i, y + j, c);
       }
   };
   metal(0, 0, W, 10);
   metal(0, 0, 12, 150);
   metal(308, 0, 12, 150);
-  for (let y = 18; y < 150; y += 24) for (const x of [5, 313]) near.set(x, y, "ink1"), near.set(x + 1, y + 1, "ink5");
-  for (let x = 24; x < 300; x += 24) near.set(x, 4, "ink1"), near.set(x + 1, 5, "ink5");
+  for (let y = 18; y < 150; y += 24) for (const x of [5, 313]) near.set(x, y, "steel3"), near.set(x + 1, y + 1, "ink5");
+  for (let x = 24; x < 300; x += 24) near.set(x, 4, "steel3"), near.set(x + 1, 5, "ink5");
   // desk
   for (let y = 142; y < H; y++)
     for (let x = 0; x < W; x++) {
-      let c = y === 142 ? "ink1" : y < 146 ? "ink2" : y === 146 ? "ink5" : "ink3";
+      let c = y === 142 ? "steel4" : y < 146 ? "steel5" : y === 146 ? "ink5" : "ink3";
       if (y > 150 && mod(x, 40) === 0) c = "ink4";
       if (y > 150 && mod(x, 40) === 1) c = "ink2";
       near.set(x, y, c);
     }
-  // keyboard
-  for (let i = 0; i < 12; i++)
+  // a keyboard in front of each CRT (side thirds), none under the caption bar (QA #13)
+  for (const x0 of [16, 258])
+  for (let i = 0; i < 8; i++)
     for (let j = 0; j < 2; j++) {
-      const kx = 124 + i * 6, ky = 154 + j * 5;
+      const kx = x0 + i * 6, ky = 152 + j * 5;
       near.rect(kx, ky, 5, 4, "cream4");
       near.rect(kx, ky, 5, 1, "cream3");
       near.rect(kx, ky + 3, 5, 1, "cream5");
@@ -1186,7 +1246,7 @@ city("lobby");
   };
   crt(14, 104);
   crt(256, 104);
-  const nearL = sc.layer("console", near, { pan: 3 });
+  const nearL = sc.layer("console", near);
   const screenF = [0, 1, 2, 3].map((k) => {
     const f = new Img(38, 24);
     const r = rng(100 + k);
@@ -1212,7 +1272,8 @@ city("lobby");
       return f;
     }),
   );
-  sc.prop("leds", leds, { layer: nearL, x: 130, y: 148, frames: 2, dur: 1.4 });
+  sc.prop("leds", leds, { layer: nearL, x: 10, y: 166, frames: 2, dur: 1.4 });
+  sc.propAgain(sc.last, leds, { layer: nearL, x: 252, y: 166, frames: 2, dur: 1.4, delay: -0.7 });
 }
 
 // ================================================================ GTP: night market
@@ -1223,7 +1284,7 @@ city("lobby");
   skyGrad(sky, [[0, "night3"], [45, "ink4"], [86, "grape5"], [112, "coral5"]]);
   const tw = new Img();
   stars(sky, R, { n: 100, yMax: 90, tw, twN: 6 });
-  moon(sky, 36, 60, 7);
+  moon(sky, 40, 68, 7);
   sc.layer("sky", sky);
   sc.layer("twinkle", tw, { anim: "twinkle", dur: 5 });
   // far rooftops with upturned eaves
@@ -1238,16 +1299,18 @@ city("lobby");
     }
     x += w + 2;
   }
-  sc.layer("far", far, { pan: 1 });
+  sc.layer("far", far);
   // mid: stalls
   const mid = new Img();
   const stripes = [["tomato3", "cream3"], ["teal3", "cream3"], ["mustard3", "tomato4"], ["grape3", "cream3"], ["coral3", "cream2"]];
   const goods = ["tomato2", "leaf3", "mustard2", "coral2", "sky3", "cream2"];
   let si = 0;
   for (let x = -10; x < W; x += 56) {
-    const centre = Math.abs(x + 26 - 160) < 70;
+    const centre = Math.abs(x + 26 - 160) < 90;
     const dim = centre ? 2 : 0;
-    const [a, b] = stripes[si++ % stripes.length];
+    // centre stalls (behind the player row) get tone-on-tone stripes: low contrast (QA #12)
+    const [a, b0] = stripes[si++ % stripes.length];
+    const b = centre ? shift(a, -1) : b0;
     const top = 112;
     // posts
     for (let y = top; y < 166; y++) for (const px of [x + 3, x + 48]) mid.set(px, y, "mustard5"), mid.set(px + 1, y, "ink5");
@@ -1291,7 +1354,7 @@ city("lobby");
       const d = Math.abs(y - 150) / 40;
       if (d < 1 && (x < 80 || x > 240) && bayer(x, y) < (1 - d) * 0.6) mid.shift(x, y, 1, true);
     }
-  sc.layer("stalls", mid, { pan: 2 });
+  sc.layer("stalls", mid);
   // near: lantern strings + poles
   const near = new Img();
   const lanternXs = [];
@@ -1302,8 +1365,13 @@ city("lobby");
       near.set(x, y, "ink3");
     }
   };
-  string(0, 4, 320, 4, 22);
-  for (let x = 14; x < 320; x += 26) lanternXs.push([x, Math.round(4 + Math.sin((x / 320) * Math.PI) * 22)]);
+  // two swags from the side poles: lanterns frame the wings, none in the HUD strip or over the centre
+  const swag = (x0, x1, y0, sag) => {
+    string(x0, y0, x1, y0, sag);
+    for (let x = x0 + 10; x < x1 - 4; x += 18) lanternXs.push([x, Math.round(y0 + Math.sin(((x - x0) / (x1 - x0)) * Math.PI) * sag)]);
+  };
+  swag(4, 104, 26, 16);
+  swag(216, 316, 26, 16);
   for (const px of [0, 314])
     for (let y = 0; y < H; y++) for (let i = 0; i < 6; i++) near.set(px + i, y, i === 0 ? "ink5" : i === 1 ? "mustard4" : i < 4 ? "mustard5" : i === 4 ? "tomato5" : "ink5");
   // barrels + crate bottom corners
@@ -1321,7 +1389,7 @@ city("lobby");
   barrel(8, 162);
   barrel(22, 164);
   barrel(296, 162);
-  const nearL = sc.layer("near", near, { pan: 3 });
+  const nearL = sc.layer("near", near);
   const lantern = (c1, c2, c3) =>
     strip(
       [0, 1, 0, -1].map((o) => {
@@ -1333,7 +1401,7 @@ city("lobby");
         return f;
       }),
     );
-  const lanterns = [lantern("tomato2", "tomato3", "tomato4"), lantern("mustard2", "mustard3", "mustard4"), lantern("coral2", "coral3", "coral4")];
+  const lanterns = [lantern("tomato2", "tomato3", "tomato4"), lantern("mustard2", "mustard3", "mustard4"), lantern("rust2", "rust3", "rust4")];
   const lsrc = lanterns.map((l, i) => save("gtp", "lantern" + i, l));
   const lglow = glow(8, 8, "mustard2", [50, 30, 14]);
   const gsrc = save("gtp", "lantern-glow", lglow);
@@ -1348,24 +1416,28 @@ city("lobby");
   const R = rng(91);
   const sc = scene("tank");
   const water = new Img();
-  skyGrad(water, [[0, "sky4"], [30, "sky5"], [80, "teal5"], [130, "ink4"], [175, "night3"]], null, true);
+  // 4x4 ordered dither over more stops: 16 levels per seam instead of 4 hard bands
+  skyGrad(water, [[0, "sky4"], [26, "sky5"], [58, "teal5"], [96, "grape5"], [132, "ink4"], [176, "night3"]], null, true, bayer4);
   // caustic speckles near the surface
   for (let i = 0; i < 160; i++) {
     const x = Math.floor(R() * W), y = Math.floor(Math.pow(R(), 2) * 50);
     water.set(x, y, y < 20 ? "sky3" : "sky4");
   }
   sc.layer("water", water);
-  const rays = beam(150, 8, 30, "sky1", 22);
-  sc.prop("ray", rays, { layer: 0, x: 40, y: -6, anim: "ray", dur: 9, rot: -14 });
-  sc.propAgain(sc.last, rays, { layer: 0, x: 120, y: -6, anim: "ray", dur: 11, delay: -4, rot: -14 });
-  sc.propAgain(sc.last, rays, { layer: 0, x: 210, y: -6, anim: "ray", dur: 13, delay: -8, rot: -14 });
+  // god rays pre-slanted on the grid (no CSS rotate), kept to the side thirds
+  const ro = { len: 150, w0: 8, w1: 30, c: "sky1", a: 22, th: 14 };
+  const rb = coneBox(ro, [14]);
+  const rays = cone(new Img(rb.w, rb.h), rb.px, rb.py, ro);
+  sc.prop("ray", rays, { layer: 0, x: 18 - rb.px, y: -6 - rb.py, anim: "ray", dur: 9 });
+  sc.propAgain(sc.last, rays, { layer: 0, x: 58 - rb.px, y: -6 - rb.py, anim: "ray", dur: 11, delay: -4 });
+  sc.propAgain(sc.last, rays, { layer: 0, x: 236 - rb.px, y: -6 - rb.py, anim: "ray", dur: 13, delay: -8 });
   // far reef ridge
   const far = new Img();
   for (let x = 0; x < W; x++) {
     const top = Math.round(128 + Math.sin(x * 0.05) * 6 + Math.sin(x * 0.17 + 1) * 3 - (Math.abs(x - 160) > 100 ? 14 : 0));
     for (let y = top; y < H; y++) far.set(x, y, y === top ? "teal5" : y < top + 3 && bayer(x, y) < 0.5 ? "teal5" : "ink4");
   }
-  sc.layer("far", far, { pan: 1 });
+  sc.layer("far", far);
   // mid: coral clusters + sand
   const mid = new Img();
   for (let y = 150; y < H; y++)
@@ -1414,7 +1486,7 @@ city("lobby");
   const rocks = new Mask();
   for (const [x, y, r] of [[48, 170, 10], [6, 168, 12], [300, 172, 12], [270, 176, 9], [130, 178, 6], [196, 178, 7]]) disc(rocks, x, y, r);
   paint(mid, rocks, { hi: "teal5", base: "ink3", lo: "ink4" });
-  sc.layer("reef", mid, { pan: 2 });
+  sc.layer("reef", mid);
   // near: kelp
   const near = new Img();
   const kelp = (x, top, seed) => {
@@ -1432,7 +1504,7 @@ city("lobby");
   kelp(312, 30, 4);
   kelp(300, 80, 5);
   kelp(290, 120, 6);
-  const nearL = sc.layer("kelp", near, { pan: 3, anim: "kelp", dur: 6 });
+  const nearL = sc.layer("kelp", near, { anim: "kelp", dur: 6 });
   const shimmer = strip(
     [0, 1, 2, 3].map((k) => {
       const f = new Img(W, 6);
@@ -1473,7 +1545,8 @@ city("lobby");
     const top = Math.round(118 + Math.sin(x * 0.035) * 7 + Math.sin(x * 0.09 + 2) * 3);
     for (let y = top; y < 142; y++) bg.set(x, y, y === top ? "grape4" : "grape5");
   }
-  for (const [x, y] of [[90, 40], [130, 28], [190, 34], [236, 50], [70, 70], [254, 76]]) {
+  // painted stars only in the wings, none behind the HUD or centre text
+  for (const [x, y] of [[64, 46], [74, 72], [252, 44], [258, 74], [86, 98], [240, 100]]) {
     bg.set(x, y, "mustard4");
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) bg.set(x + dx, y + dy, "mustard5");
   }
@@ -1496,7 +1569,7 @@ city("lobby");
     }
   // stage lip
   for (let x = 0; x < W; x++) for (let y = 170; y < H; y++) mid.set(x, y, y === 170 ? "ink2" : y === 171 ? "ink3" : "ink4");
-  const midL = sc.layer("stage", mid, { pan: 1 });
+  const midL = sc.layer("stage", mid);
   // near: curtains, valance, footlights
   const near = new Img();
   const curtain = (x0, w, side) => {
@@ -1532,12 +1605,14 @@ city("lobby");
     }
     if (mod(x, 2) === 0) near.set(x, bottom, "mustard4"), near.set(x, bottom + 1, mod(x, 4) === 0 ? "mustard5" : null);
   }
-  // stage lights batten
-  for (let x = 60; x < 260; x++) near.set(x, 28, "ink3");
-  for (let x = 72; x < 260; x += 30) {
-    near.rect(x, 29, 6, 5, "ink3");
-    near.rect(x, 29, 6, 1, "ink2");
-    near.rect(x + 1, 34, 4, 1, "mustard3");
+  // side lighting booms (no centre batten: it sat under the HUD, QA #9)
+  for (const bx of [58, 256]) {
+    for (let y = 22; y < 112; y++) near.set(bx + 2, y, "ink3"), near.set(bx + 3, y, "ink4");
+    for (const ly of [34, 52]) {
+      near.rect(bx, ly, 6, 5, "ink3");
+      near.rect(bx, ly, 6, 1, "ink2");
+      near.rect(bx + 1, ly + 5, 4, 1, "mustard3");
+    }
   }
   // footlights (hoods)
   const foot = [];
@@ -1548,13 +1623,15 @@ city("lobby");
     near.set(x + 3, 167, "mustard4");
     near.set(x + 4, 167, "mustard4");
   }
-  const nearL = sc.layer("curtains", near, { pan: 2 });
+  const nearL = sc.layer("curtains", near);
   const fg = glow(6, 4, "mustard2", [80, 46, 20]);
   const fsrc = save("charades", "foot-glow", fg);
   foot.forEach(([x, y], i) => sc.propAgain(fsrc, fg, { layer: nearL, x: x - 5, y: y - 5, anim: "flicker", dur: 4 + (i % 3), delay: -i * 0.9 }));
-  const b = beam(150, 4, 56, "cream1", 26);
-  sc.prop("spot", b, { layer: midL, x: 70, y: 26, anim: "sweep", dur: 12, origin: "top", rot: -18 });
-  sc.propAgain(sc.last, b, { layer: midL, x: 194, y: 26, anim: "sweep", dur: 14, delay: -6, origin: "top", rot: 18 });
+  const o = { len: 140, w0: 4, w1: 50, c: "cream1", a: 26 };
+  const L = sweep(o, 22, 9);
+  sc.prop("spot-l", L.img, { layer: midL, x: 61 - L.px, y: 40 - L.py, frames: L.frames, dur: 12 });
+  const Rt = sweep(o, -22, 9);
+  sc.prop("spot-r", Rt.img, { layer: midL, x: 259 - Rt.px, y: 40 - Rt.py, frames: Rt.frames, dur: 14, delay: -6 });
 }
 
 // ---------------------------------------------------------------- manifest + preview
@@ -1565,10 +1642,10 @@ fs.writeFileSync(
   MANIFEST,
   `// Generated by scripts/pixel/gen-backdrops.mjs. Do not edit by hand.
 // Coordinates are art pixels on the 320x180 backdrop grid.
-export type EnvLayer = { src: string; drift?: number; pan?: number; anim?: string; dur?: number };
+export type EnvLayer = { src: string; drift?: number; anim?: string; dur?: number };
 export type EnvProp = {
   src: string; layer: number; x: number; y: number; w: number; h: number; frames: number;
-  dur?: number; anim?: string; delay?: number; origin?: string; rot?: number;
+  dur?: number; anim?: string; delay?: number;
   dx?: number; swimDur?: number; v?: number;
 };
 export type EnvScene = { layers: EnvLayer[]; props: EnvProp[] };

@@ -24,15 +24,19 @@ function Prop({ p }: { p: EnvProp }) {
     "--d": `${p.dur ?? 1}s`,
     "--dl": `${p.delay ?? 0}s`,
     "--n": p.frames,
-    "--rot": `${p.rot ?? 0}deg`,
-    transformOrigin: p.origin === "bottom" ? "50% 100%" : p.origin === "top" ? "50% 0" : undefined,
   };
+  // swim/rise step one art px at a time (--sn steps over the whole distance)
   if (p.anim === "swim") {
-    style["--dx"] = `${((p.dx ?? -360) / p.w) * 100}%`;
+    const dx = p.dx ?? -360;
+    style["--dx"] = `${(dx / p.w) * 100}%`;
+    style["--sn"] = Math.abs(dx);
     style["--sd"] = `${p.swimDur ?? 60}s`;
   }
   // bubbles rise to just above the top edge
-  if (p.anim === "rise") style["--dy"] = `${(-(p.y + p.h) / p.h) * 100}%`;
+  if (p.anim === "rise") {
+    style["--dy"] = `${(-(p.y + p.h) / p.h) * 100}%`;
+    style["--sn"] = p.y + p.h;
+  }
   if (p.anim === "float" && p.v) style.animationDirection = p.v === 1 ? "alternate-reverse" : "reverse";
   return (
     <div className={cn("env-prop", p.anim && `env-a-${p.anim}`)} style={style}>
@@ -56,11 +60,7 @@ export function PixelBackdrop({
     <div aria-hidden className={cn("env", contained && "env--contained", className)} data-scene={scene}>
       <div className="env-box">
         {s.layers.map((l, i) => (
-          <div
-            key={l.src}
-            className={cn("env-layer", l.pan && "env-pan")}
-            style={l.pan ? ({ "--pan": l.pan } as Vars) : undefined}
-          >
+          <div key={l.src} className="env-layer">
             {l.drift ? (
               <div className="env-track" style={{ backgroundImage: url(l.src), "--d": `${l.drift}s` } as Vars} />
             ) : (
