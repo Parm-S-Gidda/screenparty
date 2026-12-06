@@ -4,6 +4,7 @@
 @import "../styles/pixel/sprites.css";
 @import "../styles/pixel/fx.css";
 @import "../styles/pixel/env.css";
+@import "../styles/pixel/games.css";
 
 @custom-variant dark (&:is(.dark *));
 

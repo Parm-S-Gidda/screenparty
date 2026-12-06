@@ -55,10 +55,10 @@ export function NumTutorialScene({ scene, hostMode }: SceneProps) {
       return (
         <div className="flex flex-wrap items-end justify-center gap-6">
           {CAST.map((c, i) => (
-            <motion.div key={c.username} initial={{ y: 60, opacity: 0, rotate: 0 }} animate={{ y: 0, opacity: 1, rotate: i === 1 ? 0 : i ? 3 : -3 }} transition={{ ...pop, delay: i * 0.12 }}>
+            <motion.div key={c.username} initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ ...pop, delay: i * 0.12 }}>
               <Phone owner={c}>
                 <span className="font-score text-xs uppercase tracking-[0.2em]" style={{ color: "var(--cream-muted)" }}>secret number</span>
-                <span className="font-display text-7xl leading-none tabular-nums" style={{ color: "var(--mustard)" }}>{c.number}</span>
+                <span className="font-score text-[64px] leading-none tabular-nums" style={{ color: "var(--mustard)" }}>{c.number}</span>
                 <span className="font-hand text-base" style={{ color: "var(--cream-muted)" }}>shh</span>
               </Phone>
             </motion.div>
@@ -70,15 +70,15 @@ export function NumTutorialScene({ scene, hostMode }: SceneProps) {
       return (
         <div className="flex flex-wrap items-end justify-center gap-6">
           {CAST.map((c, i) => (
-            <motion.div key={c.username} initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1, rotate: i === 1 ? 0 : i ? 3 : -3 }} transition={{ ...pop, delay: i * 0.12 }}>
+            <motion.div key={c.username} initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ ...pop, delay: i * 0.12 }}>
               <Phone owner={c}>
-                <span className="font-display text-3xl leading-none tabular-nums" style={{ color: "var(--mustard)" }}>{c.number}</span>
+                <span className="font-score text-[32px] leading-none tabular-nums" style={{ color: "var(--mustard)" }}>{c.number}</span>
                 <motion.span
                   initial={{ opacity: 0, scale: 0.9 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ ...pop, delay: 0.6 + i * 0.5 }}
-                  className="font-hand w-full rounded-lg border-[3px] px-2 py-2 text-center text-lg leading-tight"
-                  style={{ borderColor: "var(--ink)", background: "var(--card-white)", color: "var(--ink)" }}
+                  className="px-frame font-hand w-[calc(100%-1rem)] px-2 py-2 text-center text-lg leading-tight"
+                  style={{ background: "var(--card-white)", color: "var(--ink)" }}
                 >
                   {c.example}
                 </motion.span>
@@ -159,7 +159,7 @@ function SlidingScale() {
         pointer={{ n: SLIDE_PATH[step], avatarId: GUESSER.avatarId }}
       />
       <AnimatePresence mode="wait">
-        <motion.div key={current.example} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={pop} className="panel-paper px-8 py-4" style={{ outline: "4px solid var(--mustard)", outlineOffset: 3 }}>
+        <motion.div key={current.example} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={pop} className="panel-paper px-8 py-4" style={{ outline: "var(--px) solid var(--mustard)", outlineOffset: "calc(var(--px) * 2)" }}>
           <p className="font-hand text-3xl leading-tight" style={{ color: "var(--ink)" }}>&ldquo;{current.example}&rdquo;</p>
         </motion.div>
       </AnimatePresence>

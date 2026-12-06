@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { AvatarBadge } from "@/components/game/AvatarBadge";
+import { IconCheck, IconX } from "@/components/pixel/icons";
 import { fetchPreview, sendAction } from "@/lib/gameClient";
 import type { GameAction, RoomStateResponse } from "@/lib/game/types";
 
@@ -60,10 +61,10 @@ export function HostController({
   return (
     <div className="flex w-full flex-col gap-4">
       <div className="text-center">
-        <p className="font-display text-2xl uppercase tracking-wide" style={{ color: "var(--mustard, #f0b429)" }}>
+        <p className="font-display text-2xl uppercase tracking-wide" style={{ color: "var(--mustard)" }}>
           You&apos;re the host!
         </p>
-        <p className="font-score text-xs uppercase tracking-[0.25em] text-muted-foreground">
+        <p className="font-score text-xs uppercase tracking-[0.2em]" style={{ color: "var(--cream-muted)" }}>
           Question {session.questionIndex + 1} of {session.questionCount}
         </p>
       </div>
@@ -76,7 +77,7 @@ export function HostController({
             <CardContent className="pt-4">
               <p className="font-hand text-2xl leading-snug">{preview.text}</p>
               <p className="font-score mt-2 text-xs uppercase tracking-[0.2em] opacity-60">
-                answer: <span className="font-display text-base normal-case tracking-normal" style={{ color: "#3e8e2f" }}>{preview.answer}</span>
+                answer: <span className="font-display text-base normal-case tracking-normal" style={{ color: "var(--p-leaf-4)" }}>{preview.answer}</span>
               </p>
             </CardContent>
           </Card>
@@ -102,7 +103,7 @@ export function HostController({
 
       {session.state === "BUZZ_OPEN" && (
         <>
-          <p className="animate-pulse text-center text-lg font-semibold">
+          <p className="px-blink font-hand text-center text-lg">
             Buzzing is open, waiting…
           </p>
           <Button variant="outline" disabled={busy} onClick={() => act({ type: "SKIP_QUESTION" })}>
@@ -113,12 +114,15 @@ export function HostController({
 
       {session.state === "PLAYER_BUZZED" && buzzer && (
         <>
-          <div className="flex items-center justify-center gap-3 rounded-xl border border-primary bg-primary/10 p-4">
-            <AvatarBadge avatarId={buzzer.avatarId} />
+          <div
+            className="nameplate px-pop flex items-center justify-center gap-3 p-4"
+            style={{ "--frame": "var(--p-mustard-3)" } as React.CSSProperties}
+          >
+            <AvatarBadge avatarId={buzzer.avatarId} expression="buzzed" />
             <div>
-              <p className="text-lg font-bold">{buzzer.username} is answering</p>
+              <p className="font-display text-lg">{buzzer.username} is answering</p>
               {session.payload.buzz && session.payload.buzz.attempt > 1 && (
-                <p className="text-sm text-muted-foreground">
+                <p className="font-score text-xs uppercase" style={{ color: "var(--cream-muted)" }}>
                   Attempt {session.payload.buzz.attempt}
                 </p>
               )}
@@ -127,20 +131,21 @@ export function HostController({
           <div className="grid grid-cols-2 gap-3">
             <Button
               size="lg"
-              className="h-16 bg-emerald-600 text-lg font-bold hover:bg-emerald-500"
+              className="h-16 gap-2 text-lg font-bold"
+              style={{ background: "var(--p-leaf-3)", color: "var(--ink)" }}
               disabled={busy}
               onClick={() => act({ type: "MARK_CORRECT" })}
             >
-              ✓ Correct
+              <IconCheck size={32} /> Correct
             </Button>
             <Button
               size="lg"
               variant="destructive"
-              className="h-16 text-lg font-bold"
+              className="h-16 gap-2 text-lg font-bold"
               disabled={busy}
               onClick={() => act({ type: "MARK_INCORRECT" })}
             >
-              ✗ Wrong
+              <IconX size={32} /> Wrong
             </Button>
           </div>
           <Button variant="outline" disabled={busy} onClick={() => act({ type: "SKIP_QUESTION" })}>
@@ -153,6 +158,7 @@ export function HostController({
           sees a greyed-out countdown until the next question is ready. */}
       {(session.state === "SHOW_ANSWER" || session.state === "SCOREBOARD") && (
         <AutoAdvanceWait
+          key={session.state}
           state={session.state}
           isLast={session.questionIndex + 1 >= session.questionCount}
         />
@@ -166,7 +172,6 @@ function AutoAdvanceWait({ state, isLast }: { state: "SHOW_ANSWER" | "SCOREBOARD
   const [secondsLeft, setSecondsLeft] = useState(total);
 
   useEffect(() => {
-    setSecondsLeft(total);
     const interval = setInterval(() => {
       setSecondsLeft((s) => Math.max(0, s - 1));
     }, 1000);

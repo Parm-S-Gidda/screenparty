@@ -4,7 +4,7 @@
 
 import { CHARADES_POINTS } from "@/lib/constants";
 import type { PublicPayload } from "@/lib/game/types";
-import { DemoPhone, DemoScreen, Finale, PhoneRow, TitleCard, demoState, fan, type SceneProps } from "./demo";
+import { DemoPhone, DemoScreen, Finale, PhoneRow, TitleCard, demoState, type SceneProps } from "./demo";
 
 const WORD = "penguin";
 const round: PublicPayload["charadesRound"] = { actorId: "jules", category: "animals", actStart: new Date().toISOString(), actSeconds: 60 };
@@ -23,7 +23,7 @@ export function CharadesTutorialScene({ scene, hostMode }: SceneProps) {
     case "guess":
       return (
         <PhoneRow>
-          {["sam", "priya"].map((id, i) => <DemoPhone key={id} state={acting} playerId={id} tilt={fan(i, 2)} delay={i * 0.12} />)}
+          {["sam", "priya"].map((id, i) => <DemoPhone key={id} state={acting} playerId={id} delay={i * 0.12} />)}
         </PhoneRow>
       );
     case "reveal":

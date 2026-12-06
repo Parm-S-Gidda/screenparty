@@ -1,10 +1,15 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Panel, TapedLabel } from "@/components/cartoon/Panel";
 import { Stamp, StampPop } from "@/components/cartoon/Stamp";
 import { RoughButton } from "@/components/cartoon/RoughButton";
 import { PhaseTimerBar } from "@/components/cartoon/TimerBar";
+import { Mascot } from "@/components/cartoon/Mascot";
+import { fx, hitStop, shake } from "@/components/pixel/fx";
+import { IconArrowDown, IconArrowUp } from "@/components/pixel/icons";
+import { LockedStamp, RollIn } from "@/components/screens/NumViews";
 import { sendAction } from "@/lib/gameClient";
 import type { RoomStateResponse, GameAction } from "@/lib/game/types";
 
@@ -27,35 +32,36 @@ export function HolVotingView({
 
   return (
     <div className="flex w-full flex-col items-center gap-8">
-      <p className="font-score text-sm uppercase tracking-[0.3em] opacity-60">Is the right one higher or lower?</p>
+      <p className="px-pop font-score text-base uppercase tracking-[0.2em]" style={{ color: "var(--cream-muted)" }}>Is the right one higher or lower?</p>
 
       <div className="grid w-full max-w-4xl grid-cols-[1fr_auto_1fr] items-center gap-6">
         {/* Left item */}
-        <Panel tilt={-1} className="flex flex-col items-center gap-2 px-6 py-6 text-center">
-          <p className="font-score text-xs uppercase tracking-widest opacity-60">Left</p>
-          <p className="font-display text-2xl leading-tight" style={{ color: "#221f30" }}>{round.leftLabel}</p>
+        <Panel className="px-pop px-stagger flex flex-col items-center gap-2 px-6 py-6 text-center">
+          <p className="font-score text-xs uppercase tracking-widest" style={{ color: "var(--ink-label)" }}>Left</p>
+          <p className="font-display text-2xl leading-tight">{round.leftLabel}</p>
           {round.leftValue !== null ? (
-            <span className="font-score mt-2 rounded-lg border-2 border-[#221f30] px-3 py-1 text-xl tabular-nums" style={{ background: "var(--mustard)", color: "#221f30" }}>
+            <span className="px-frame font-score mt-2 px-3 py-2 text-base tabular-nums" style={{ background: "var(--mustard)" }}>
               {round.leftValue.toLocaleString()} {round.leftUnit}
             </span>
           ) : (
-            <span className="font-hand mt-2 text-lg opacity-50">{round.leftUnit}</span>
+            <span className="font-hand mt-2 text-lg" style={{ color: "var(--ink-label)" }}>{round.leftUnit}</span>
           )}
         </Panel>
 
         {/* VS */}
-        <div className="flex flex-col items-center gap-1">
-          <span className="font-display text-4xl" style={{ color: "var(--mustard)" }}>VS</span>
-          <span className="font-score text-xs opacity-50">?</span>
+        <div className="px-pop flex flex-col items-center gap-1" style={{ "--i": 1 } as React.CSSProperties}>
+          <span className="font-score text-[32px]" style={{ color: "var(--mustard)" }}>VS</span>
         </div>
 
         {/* Right item */}
-        <Panel tilt={1} className="flex flex-col items-center gap-2 px-6 py-6 text-center opacity-80">
-          <p className="font-score text-xs uppercase tracking-widest opacity-60">Right</p>
-          <p className="font-display text-2xl leading-tight" style={{ color: "#221f30" }}>{round.rightLabel}</p>
-          <span className="font-hand mt-2 text-lg opacity-50">{round.rightUnit}</span>
-          <span className="font-score rounded-lg border-2 border-dashed border-[#221f30]/40 px-3 py-1 text-xl" style={{ color: "#221f30" }}>?</span>
+        <div className="px-pop" style={{ "--i": 2 } as React.CSSProperties}>
+        <Panel className="flex flex-col items-center gap-2 px-6 py-6 text-center" >
+          <p className="font-score text-xs uppercase tracking-widest" style={{ color: "var(--ink-label)" }}>Right</p>
+          <p className="font-display text-2xl leading-tight">{round.rightLabel}</p>
+          <span className="font-hand mt-2 text-lg" style={{ color: "var(--ink-label)" }}>{round.rightUnit}</span>
+          <span className="px-frame px-dark font-score px-3 py-2 text-base" style={{ background: "var(--p-ink-3)", color: "var(--mustard)" }}>?</span>
         </Panel>
+        </div>
       </div>
 
       <PhaseTimerBar state={state} />
@@ -80,47 +86,104 @@ export function HolRevealView({
   isOwner: boolean;
   act: (a: GameAction) => Promise<void>;
 }) {
-  const { session } = state;
+  const { session, players } = state;
   const reveal = session!.payload.holReveal;
   const round = session!.payload.holRound;
+  const [landed, setLanded] = useState(false);
+  const arrowRef = useRef<HTMLDivElement>(null);
+  const votersRef = useRef<HTMLDivElement>(null);
+  const beatKey = `${session!.questionIndex}:${round?.openedAt}`;
+
+  // the right number rolls up, then the arrow slams down and the voters react
+  useEffect(() => {
+    const t = setTimeout(() => setLanded(true), 900);
+    return () => clearTimeout(t);
+  }, [beatKey]);
+  useEffect(() => {
+    if (!landed || !reveal) return;
+    const t = setTimeout(() => {
+      hitStop(75);
+      shake(1);
+      fx.at(arrowRef.current, "shockwave", { color: reveal.majority === reveal.correctAnswer ? "teal" : "tomato" });
+      votersRef.current?.querySelectorAll<HTMLElement>("[data-pid]").forEach((el) => {
+        fx.at(el, el.dataset.right ? "sparkle" : "smoke", el.dataset.right ? { color: "leaf", count: 8 } : {});
+      });
+    }, 40);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fire once when the arrow lands
+  }, [landed]);
+
   if (!reveal) return null;
 
   const isLast = session!.questionIndex + 1 >= session!.questionCount;
   const correct = reveal.majority !== "tie" && reveal.majority === reveal.correctAnswer;
+  const tone = correct ? "var(--teal)" : "var(--coral)";
+  const right = new Set(reveal.correctVoterIds);
 
   return (
     <div className="flex w-full flex-col items-center gap-6">
       <div className="grid w-full max-w-4xl grid-cols-[1fr_auto_1fr] items-center gap-6">
-        <Panel tilt={-1} className="flex flex-col items-center gap-2 px-6 py-6 text-center">
-          <p className="font-display text-xl" style={{ color: "#221f30" }}>{round?.leftLabel}</p>
-          <span className="font-score rounded-lg border-2 border-[#221f30] px-3 py-1 text-2xl tabular-nums" style={{ background: "var(--cream)", color: "#221f30" }}>
-            {reveal.leftValue.toLocaleString()} {round?.leftUnit}
+        <Panel className="flex flex-col items-center gap-2 px-6 py-6 text-center">
+          <p className="font-display text-xl">{round?.leftLabel}</p>
+          <span className="px-frame font-score px-3 py-2 text-2xl tabular-nums" style={{ background: "var(--card-white)" }}>
+            {reveal.leftValue.toLocaleString()}
           </span>
+          <span className="font-hand text-lg" style={{ color: "var(--ink-label)" }}>{round?.leftUnit}</span>
         </Panel>
 
-        <div className="flex flex-col items-center">
-          <span className="font-display text-4xl" style={{ color: correct ? "var(--teal)" : "var(--coral)" }}>
-            {reveal.correctAnswer === "higher" ? "▲" : "▼"}
-          </span>
+        <div ref={arrowRef} className="flex h-16 w-16 items-center justify-center">
+          {landed && (
+            <span className="px-pop" style={{ color: tone }}>
+              {reveal.correctAnswer === "higher" ? <IconArrowUp size={64} outline="var(--p-ink-4)" /> : <IconArrowDown size={64} outline="var(--p-ink-4)" />}
+            </span>
+          )}
         </div>
 
-        <Panel tilt={1} className="flex flex-col items-center gap-2 px-6 py-6 text-center">
-          <p className="font-display text-xl" style={{ color: "#221f30" }}>{round?.rightLabel}</p>
-          <span className="font-score rounded-lg border-2 border-[#221f30] px-3 py-1 text-2xl tabular-nums" style={{ background: correct ? "var(--teal)" : "var(--coral)", color: "#fff" }}>
-            {reveal.rightValue.toLocaleString()} {round?.rightUnit}
+        <Panel className="flex flex-col items-center gap-2 px-6 py-6 text-center">
+          <p className="font-display text-xl">{round?.rightLabel}</p>
+          <span
+            className="px-frame font-score px-3 py-2 text-2xl tabular-nums"
+            style={{ background: landed ? tone : "var(--card-white)" }}
+          >
+            <RollIn value={reveal.rightValue} />
           </span>
+          <span className="font-hand text-lg" style={{ color: "var(--ink-label)" }}>{round?.rightUnit}</span>
         </Panel>
       </div>
 
-      {reveal.majority !== "tie" ? (
-        <StampPop color={correct ? "green" : "red"}>
-          {correct
-            ? `Majority got it! +${reveal.voterPoints} pts`
-            : `Majority was wrong!`}
-        </StampPop>
-      ) : (
-        <StampPop color="mustard">It&apos;s a tie, no points!</StampPop>
+      {reveal.votes.length > 0 && (
+        <div ref={votersRef} className="flex flex-wrap justify-center gap-5">
+          {reveal.votes.map((v, i) => {
+            const p = players.find((pl) => pl.id === v.playerId);
+            if (!p) return null;
+            const ok = right.has(v.playerId);
+            return (
+              <div
+                key={v.playerId}
+                data-pid={v.playerId}
+                data-right={ok ? "" : undefined}
+                className="px-pop flex flex-col items-center gap-1"
+                style={{ "--i": i } as React.CSSProperties}
+              >
+                <Mascot avatarId={p.avatarId} size={64} expression={!landed ? "idle" : ok ? "correct" : "incorrect"} />
+                <span className="chip inline-flex items-center gap-1">
+                  {v.vote === "higher" ? <IconArrowUp size={16} /> : <IconArrowDown size={16} />}
+                  {p.username}
+                </span>
+              </div>
+            );
+          })}
+        </div>
       )}
+
+      {landed &&
+        (reveal.majority !== "tie" ? (
+          <StampPop color={correct ? "green" : "red"}>
+            {correct ? `Majority got it! +${reveal.voterPoints} pts` : `Majority was wrong!`}
+          </StampPop>
+        ) : (
+          <StampPop color="mustard">It&apos;s a tie, no points!</StampPop>
+        ))}
 
       {isOwner && (
         <RoughButton onClick={() => act({ type: "SHOW_SCOREBOARD" })} className="mt-2 px-8 py-3 text-xl">
@@ -145,16 +208,18 @@ export function HolVotePanel({
   const round = state.session!.payload.holRound;
   const myVote = state.me?.myHolVote;
 
-  async function vote(v: "higher" | "lower") {
+  async function vote(v: "higher" | "lower", el: HTMLElement) {
     if (myVote) return;
+    fx.at(el, "sparkle", { color: "mustard", count: 8 });
+    el.classList.add("px-pop");
     await sendAction(code, { type: "VOTE_HOL", vote: v }, token);
   }
 
   return (
     <div className="flex flex-col items-center gap-5">
-      <TapedLabel tilt={-1} color="var(--cream)" className="mb-2 text-center max-w-xs">
-        <p className="font-score text-xs uppercase tracking-widest opacity-60">Right side ({round?.rightUnit})</p>
-        <p className="font-display text-xl" style={{ color: "#221f30" }}>{round?.rightLabel}</p>
+      <TapedLabel color="var(--cream)" className="px-pop mb-2 text-center max-w-xs">
+        <p className="font-score text-xs uppercase tracking-widest" style={{ color: "var(--ink-label)" }}>Right side ({round?.rightUnit})</p>
+        <p className="font-display text-xl">{round?.rightLabel}</p>
       </TapedLabel>
 
       <p className="font-hand text-center text-lg opacity-80">
@@ -168,21 +233,22 @@ export function HolVotePanel({
           <motion.button
             key={v}
             whileTap={{ scale: 0.92 }}
-            onClick={() => void vote(v)}
+            onClick={(e) => void vote(v, e.currentTarget)}
             disabled={!!myVote}
-            className="btn-rough flex-1 py-5 text-2xl uppercase tracking-wider transition"
+            className="btn-rough flex flex-1 flex-col items-center gap-1 py-4 text-2xl uppercase tracking-wider"
             style={{
-              background: myVote === v ? "var(--mustard)" : myVote ? "rgba(255,255,255,.1)" : "var(--cream)",
-              color: "#221f30",
+              background: myVote === v ? "var(--mustard)" : myVote ? "var(--p-ink-2)" : "var(--cream)",
+              color: "var(--ink)",
               opacity: myVote && myVote !== v ? 0.4 : 1,
             }}
           >
-            {v === "higher" ? "▲ Higher" : "▼ Lower"}
+            {v === "higher" ? <IconArrowUp size={32} /> : <IconArrowDown size={32} />}
+            {v === "higher" ? "Higher" : "Lower"}
           </motion.button>
         ))}
       </div>
 
-      {myVote && <p className="font-hand text-center text-base opacity-70">Waiting for reveal…</p>}
+      {myVote && <p className="font-hand text-center text-base" style={{ color: "var(--cream-muted)" }}>Locked in. Waiting for reveal…</p>}
     </div>
   );
 }
@@ -199,15 +265,13 @@ export function HolRevealPanel({ state }: { state: RoomStateResponse }) {
       <p className="font-hand text-xl opacity-80">
         The right side was {reveal.correctAnswer}!
       </p>
-      <span className="font-score text-5xl tabular-nums" style={{ color: "var(--mustard)" }}>
-        {reveal.rightValue.toLocaleString()}
-      </span>
+      <RollIn value={reveal.rightValue} className="font-score text-2xl tabular-nums" style={{ color: "var(--mustard)" }} />
       {iCorrect ? (
-        <Stamp color="green" size="lg">+{reveal.voterPoints} pts!</Stamp>
+        <LockedStamp>+{reveal.voterPoints} pts!</LockedStamp>
       ) : (
-        <Stamp color="red" size="lg">
+        <div className="px-shake"><Stamp color="red" size="lg">
           {myVote ? (myVote !== reveal.correctAnswer ? "Wrong side!" : "Tie, no points") : "No vote"}
-        </Stamp>
+        </Stamp></div>
       )}
     </div>
   );

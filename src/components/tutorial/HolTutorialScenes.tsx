@@ -4,7 +4,7 @@
 
 import { HOL_POINTS } from "@/lib/constants";
 import type { PublicPayload } from "@/lib/game/types";
-import { DemoPhone, DemoScreen, Finale, PhoneRow, TitleCard, demoState, fan, type SceneProps } from "./demo";
+import { DemoPhone, DemoScreen, Finale, PhoneRow, TitleCard, demoState, type SceneProps } from "./demo";
 
 // rows from the hol_items seed
 const PIANO = { label: "Keys on a standard piano", value: 88, unit: "keys", category: "count" };
@@ -42,7 +42,7 @@ export function HolTutorialScene({ scene, hostMode }: SceneProps) {
       const s = demoState({ ...base, state: "HOL_VOTING", payload: first, progress: { hol: { submittedVoterIds: [] } } });
       return (
         <PhoneRow>
-          {["priya", "marcus"].map((id, i) => <DemoPhone key={id} state={s} playerId={id} tilt={fan(i, 2)} delay={i * 0.12} />)}
+          {["priya", "marcus"].map((id, i) => <DemoPhone key={id} state={s} playerId={id} delay={i * 0.12} />)}
         </PhoneRow>
       );
     }

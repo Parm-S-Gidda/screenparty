@@ -4,7 +4,7 @@
 
 import { MLT_POINTS } from "@/lib/constants";
 import type { PublicPayload } from "@/lib/game/types";
-import { DemoPhone, DemoScreen, Finale, PhoneRow, TitleCard, demoState, fan, type SceneProps } from "./demo";
+import { DemoPhone, DemoScreen, Finale, PhoneRow, TitleCard, demoState, type SceneProps } from "./demo";
 
 const round = { promptText: "cry at a movie", openedAt: new Date().toISOString() };
 // three votes for Priya: a clear winner
@@ -48,7 +48,7 @@ export function MltTutorialScene({ scene, hostMode }: SceneProps) {
       const s = demoState({ ...base, state: "MLT_VOTING", payload: { mltRound: round }, progress: { mlt: { submittedVoterIds: [] } } });
       return (
         <PhoneRow>
-          {["sam", "jules"].map((id, i) => <DemoPhone key={id} state={s} playerId={id} tilt={fan(i, 2)} delay={i * 0.12} />)}
+          {["sam", "jules"].map((id, i) => <DemoPhone key={id} state={s} playerId={id} delay={i * 0.12} />)}
         </PhoneRow>
       );
     }

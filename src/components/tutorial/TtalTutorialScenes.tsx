@@ -6,7 +6,7 @@
 import { TTAL_POINTS } from "@/lib/constants";
 import { TtalHostControls } from "@/components/screens/TtalPlayerViews";
 import type { PublicPayload } from "@/lib/game/types";
-import { CAST, DemoPhone, DemoScreen, Finale, PhoneRow, TitleCard, demoState, fan, type SceneProps } from "./demo";
+import { CAST, DemoPhone, DemoScreen, Finale, PhoneRow, TitleCard, demoState, type SceneProps } from "./demo";
 
 const STATEMENTS = [
   { id: "goose", text: "I've been chased by a goose. Twice." },
@@ -48,7 +48,7 @@ export function TtalTutorialScene({ scene, hostMode, settings }: SceneProps) {
     case "voting":
       return (
         <PhoneRow>
-          {["priya", "jules"].map((id, i) => <DemoPhone key={id} state={voting} playerId={id} tilt={fan(i, 2)} delay={i * 0.12} />)}
+          {["priya", "jules"].map((id, i) => <DemoPhone key={id} state={voting} playerId={id} delay={i * 0.12} />)}
         </PhoneRow>
       );
     case "reveal":

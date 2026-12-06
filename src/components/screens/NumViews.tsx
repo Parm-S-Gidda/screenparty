@@ -2,7 +2,7 @@
 
 import { PhaseTimerBar } from "@/components/cartoon/TimerBar";
 import { DoneCheck } from "@/components/cartoon/DoneCheck";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Panel } from "@/components/cartoon/Panel";
 import { Stamp } from "@/components/cartoon/Stamp";
@@ -10,9 +10,47 @@ import { RoughButton } from "@/components/cartoon/RoughButton";
 import { Mascot } from "@/components/cartoon/Mascot";
 import { sendAction } from "@/lib/gameClient";
 import { cn } from "@/lib/utils";
+import { fx, hitStop, useCountUp } from "@/components/pixel/fx";
+import { IconArrowDown } from "@/components/pixel/icons";
 import type { RoomStateResponse, GameAction } from "@/lib/game/types";
 
 const pop = { type: "spring", stiffness: 420, damping: 26 } as const;
+
+/** Reveal number: mounts at 0 and rolls up to `value` in stepped counts (PixelCounter's roll). */
+export function RollIn({ value, delay = 200, className, style }: { value: number; delay?: number; className?: string; style?: React.CSSProperties }) {
+  const [target, setTarget] = useState(0);
+  useEffect(() => {
+    const t = setTimeout(() => setTarget(value), delay);
+    return () => clearTimeout(t);
+  }, [value, delay]);
+  const shown = useCountUp(target);
+  return (
+    <span className={className} style={style}>
+      <span aria-hidden>{shown.toLocaleString()}</span>
+      <span className="sr-only">{value.toLocaleString()}</span>
+    </span>
+  );
+}
+
+/** Sparkle on players the moment they lock in (ids present on mount don't fire). */
+export function useLockInSparkle(root: React.RefObject<HTMLElement | null>, ids: string[]) {
+  const seen = useRef<Set<string> | null>(null);
+  const key = ids.join(",");
+  useEffect(() => {
+    const prev = seen.current;
+    seen.current = new Set(ids);
+    if (!prev) return;
+    for (const id of ids) {
+      if (prev.has(id)) continue;
+      const el = root.current?.querySelector(`[data-pid="${CSS.escape(id)}"]`);
+      fx.at(el, "sparkle", { count: 6, color: "teal" });
+      el?.classList.remove("px-bounce");
+      void (el as HTMLElement | undefined)?.offsetWidth;
+      el?.classList.add("px-bounce");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by the id list
+  }, [key]);
+}
 
 // ── Shared prop: the theme card with its 1–10 ruler ──────────────────────────
 // The lead of every Number Crunch screen, also drawn by the tutorial demo.
@@ -39,7 +77,7 @@ export function NumScale({
 }) {
   const lg = size === "lg";
   return (
-    <Panel tape tilt={-0.5} className={cn("w-full px-6 pb-6 pt-7 text-center md:px-10", lg ? "max-w-4xl" : "max-w-3xl", className)}>
+    <Panel tape className={cn("w-full px-6 pb-6 pt-7 text-center md:px-10", lg ? "max-w-4xl" : "max-w-3xl", className)}>
       <p className={cn("font-display uppercase leading-[0.95]", lg ? "text-5xl md:text-6xl" : "text-3xl md:text-4xl")} style={{ color: "var(--ink)" }}>
         {theme}
       </p>
@@ -53,7 +91,7 @@ export function NumScale({
             className="absolute bottom-full mb-1 flex -translate-x-1/2 flex-col items-center"
           >
             <Mascot avatarId={pointer.avatarId} size={60} animate={false} />
-            <span className="h-0 w-0 border-x-[13px] border-t-[16px] border-x-transparent" style={{ borderTopColor: "var(--ink)" }} />
+            <IconArrowDown size={32} style={{ color: "var(--ink)" }} />
           </motion.div>
         )}
         {markers.map((m, i) => (
@@ -62,22 +100,20 @@ export function NumScale({
             initial={{ y: -24, opacity: 0, scale: 0.9 }}
             animate={{ y: 0, opacity: 1, scale: 1, left: `${(m.n - 0.5) * 10}%` }}
             transition={{ ...pop, delay: i * 0.06 }}
-            className="font-hand absolute -top-14 -translate-x-1/2 whitespace-nowrap rounded-lg border-[3px] px-3 py-1 text-lg leading-tight"
+            className="px-frame font-hand absolute -top-14 -translate-x-1/2 whitespace-nowrap px-3 py-1 text-lg leading-tight"
             style={{
-              borderColor: "var(--ink)",
               background: m.tone === "tomato" ? "var(--tomato)" : m.tone === "teal" ? "var(--teal)" : m.tone === "ink" ? "var(--ink)" : "var(--mustard)",
               color: m.tone === "ink" ? "var(--cream)" : "var(--ink)",
-              boxShadow: "2px 2px 0 rgba(0,0,0,0.4)",
             }}
           >
             {m.label}
           </motion.span>
         ))}
-        <div className="grid grid-cols-10 overflow-hidden rounded-lg border-[3px]" style={{ borderColor: "var(--ink)" }}>
+        <div className="px-frame grid grid-cols-10" style={{ "--dd": "0px" } as React.CSSProperties}>
           {Array.from({ length: 10 }, (_, i) => (
             <span
               key={i}
-              className={cn("font-score tabular-nums [&:not(:first-child)]:border-l-[3px]", lg ? "py-2 text-2xl" : "py-1 text-lg")}
+              className={cn("font-score tabular-nums [&:not(:first-child)]:border-l-[length:var(--px)]", lg ? "py-3 text-2xl" : "py-2 text-base")}
               style={{ borderColor: "var(--ink)", background: i % 2 ? "var(--paper)" : "var(--card-white)", color: "var(--ink)" }}
             >
               {i + 1}
@@ -120,8 +156,8 @@ function QuietButton({ children, onClick }: { children: React.ReactNode; onClick
     <button
       type="button"
       onClick={onClick}
-      className="font-score min-h-11 rounded-lg border-2 px-4 text-xs uppercase tracking-[0.2em] transition-colors hover:bg-[var(--ink-soft)] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[var(--mustard)]"
-      style={{ borderColor: "var(--cream-muted)", color: "var(--cream)" }}
+      className="px-frame px-dark font-score min-h-11 px-4 text-xs uppercase tracking-[0.2em] hover:bg-[var(--ink-soft)]"
+      style={{ "--frame": "var(--p-cream-4)", "--hi": "var(--p-ink-1)", "--lo": "var(--p-ink-4)", background: "var(--p-ink-3)", color: "var(--cream)" } as React.CSSProperties}
     >
       {children}
     </button>
@@ -141,6 +177,8 @@ export function NumSubmittingView({
 }) {
   const { session, players, num } = state;
   const round = session!.payload.numRound;
+  const rowRef = useRef<HTMLDivElement>(null);
+  useLockInSparkle(rowRef, num?.submittedExampleIds ?? []);
   if (!round) return null;
 
   const submittedIds = new Set(num?.submittedExampleIds ?? []);
@@ -149,20 +187,20 @@ export function NumSubmittingView({
 
   return (
     <div className="flex w-full flex-col items-center gap-8">
-      <GuesserTag avatarId={guesser?.avatarId} name={guesser?.username} line="the guesser" />
-      <NumScale theme={round.theme} low={round.scaleLow} high={round.scaleHigh} />
+      <div className="px-pop"><GuesserTag avatarId={guesser?.avatarId} name={guesser?.username} line="the guesser" /></div>
+      <NumScale theme={round.theme} low={round.scaleLow} high={round.scaleHigh} className="px-pop" />
       <PhaseTimerBar state={state} />
 
       <div className="flex flex-col items-center gap-4">
         <p className="font-hand text-2xl" style={{ color: "var(--cream-muted)" }}>
           Everyone else: check your secret number and write something that fits it.
         </p>
-        <div className="flex flex-wrap justify-center gap-5">
-          {writers.map((p) => {
+        <div ref={rowRef} className="flex flex-wrap justify-center gap-5">
+          {writers.map((p, i) => {
             const done = submittedIds.has(p.id);
             return (
-              <div key={p.id} className="relative flex flex-col items-center gap-1">
-                <Mascot avatarId={p.avatarId} size={52} animate={false} className={done ? undefined : "saturate-50"} />
+              <div key={p.id} data-pid={p.id} className="px-pop relative flex flex-col items-center gap-1" style={{ "--i": i } as React.CSSProperties}>
+                <Mascot avatarId={p.avatarId} size={64} animate={false} className={done ? undefined : "saturate-50"} />
                 <span className="font-hand text-lg" style={{ color: done ? "var(--cream)" : "var(--cream-muted)" }}>
                   {p.username}
                 </span>
@@ -219,7 +257,7 @@ export function NumGuessingView({
             <motion.div key={ex.playerId} initial={{ opacity: 0, y: 24, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: isActive ? 1.03 : 1 }} transition={{ ...pop, delay: Math.min(i, 5) * 0.06 }} className="relative">
               <div
                 className="panel-paper flex min-h-24 items-center justify-center px-6 py-4 text-center"
-                style={{ transform: `rotate(${i % 2 ? 0.8 : -0.8}deg)`, outline: isActive ? "4px solid var(--mustard)" : undefined, outlineOffset: 3 }}
+                style={{ outline: isActive ? "var(--px) solid var(--mustard)" : undefined, outlineOffset: "calc(var(--px) * 2)" }}
               >
                 <p className="font-hand text-3xl leading-tight" style={{ color: "var(--ink)" }}>
                   &ldquo;{ex.exampleText}&rdquo;
@@ -231,8 +269,8 @@ export function NumGuessingView({
                   initial={{ scale: 0.6 }}
                   animate={{ scale: 1 }}
                   transition={{ type: "spring", stiffness: 600, damping: 18 }}
-                  className="font-display absolute -right-3 -top-3 flex h-12 w-12 items-center justify-center rounded-full border-[3px] text-2xl tabular-nums"
-                  style={{ borderColor: "var(--ink)", background: isActive ? "var(--mustard)" : "var(--ink)", color: isActive ? "var(--ink)" : "var(--cream)", boxShadow: "2px 2px 0 rgba(0,0,0,0.4)" }}
+                  className={cn("px-frame font-score absolute -right-3 -top-3 flex h-12 w-12 items-center justify-center text-2xl tabular-nums", !isActive && "px-dark")}
+                  style={{ background: isActive ? "var(--mustard)" : "var(--ink)", color: isActive ? "var(--ink)" : "var(--cream)" }}
                 >
                   {placed}
                 </motion.span>
@@ -301,10 +339,32 @@ export function RevealRow({
 }) {
   const diff = ex.guessedNumber !== null ? Math.abs(ex.actualNumber - ex.guessedNumber) : null;
   const verdict = diff === 0 ? "Exact!" : ex.points > 0 ? `Off by ${diff}` : diff === null ? "No guess" : "Yikes";
+  const numRef = useRef<HTMLSpanElement>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
+  // each row lands one after another: bullseye = impact + shockwave, a payout
+  // sparkles, a miss puffs smoke and shakes
+  const beat = 650 + index * 450;
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (diff === 0) {
+        hitStop(75);
+        fx.at(numRef.current, "impactFlash");
+        fx.at(numRef.current, "shockwave", { color: "teal" });
+        fx.at(numRef.current, "burst", { color: "teal" });
+      } else if (ex.points > 0) {
+        fx.at(numRef.current, "sparkle", { color: "mustard" });
+      } else {
+        fx.at(numRef.current, "smoke");
+        rowRef.current?.classList.add("px-shake");
+      }
+    }, beat);
+    return () => clearTimeout(t);
+  }, [diff, ex.points, beat]);
+  const face = diff === 0 ? "correct" : ex.points > 0 ? "idle" : "incorrect";
   return (
     <motion.div initial={{ opacity: 0, y: 24, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ ...pop, delay: Math.min(index, 5) * 0.06 }}>
-      <div className="panel-paper flex items-center gap-4 px-5 py-3">
-        {author && <Mascot avatarId={author.avatarId} size={48} animate={false} />}
+      <div ref={rowRef} className="panel-paper flex items-center gap-4 px-5 py-3">
+        {author && <Mascot avatarId={author.avatarId} size={64} expression={face} />}
         <div className="min-w-0 flex-1">
           <p className="font-hand truncate text-2xl leading-tight" style={{ color: "var(--ink)" }}>
             &ldquo;{ex.exampleText}&rdquo;
@@ -317,9 +377,11 @@ export function RevealRow({
         </div>
         <div className="flex items-baseline gap-2 tabular-nums">
           <span className="font-score text-xs uppercase tracking-[0.2em]" style={{ color: "var(--ink-label)" }}>guess</span>
-          <span className="font-display text-3xl" style={{ color: "var(--ink-body)" }}>{ex.guessedNumber ?? "–"}</span>
+          <span className="font-score text-2xl" style={{ color: "var(--ink-body)" }}>{ex.guessedNumber ?? "–"}</span>
           <span className="font-score text-xs uppercase tracking-[0.2em]" style={{ color: "var(--ink-label)" }}>was</span>
-          <span className="font-display text-4xl" style={{ color: "var(--ink)" }}>{ex.actualNumber}</span>
+          <span ref={numRef} className="font-score inline-block w-[2ch] text-right text-[32px]" style={{ color: "var(--ink)" }}>
+            <RollIn value={ex.actualNumber} delay={beat - 500} />
+          </span>
         </div>
         <span
           className="chip w-28 justify-center"
@@ -341,6 +403,20 @@ function PhoneTheme({ theme, low, high }: { theme?: string; low?: string; high?:
       <p className="font-hand text-base leading-snug" style={{ color: "var(--ink-body)" }}>
         1 = {low} · 10 = {high}
       </p>
+    </div>
+  );
+}
+
+/** Phone "locked" stamp: stepped pop + a little leaf sparkle when it lands. */
+export function LockedStamp({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const t = setTimeout(() => fx.at(ref.current, "sparkle", { color: "leaf", count: 8 }), 120);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <div ref={ref} className="px-pop">
+      <Stamp color="green" size="lg">{children}</Stamp>
     </div>
   );
 }
@@ -391,7 +467,7 @@ export function NumSubmitPhone({
   if (hasSubmitted) {
     return (
       <div className="flex flex-col items-center gap-4 text-center">
-        <Stamp color="green" size="lg">Locked in</Stamp>
+        <LockedStamp>Locked in</LockedStamp>
         <p className="font-hand text-xl" style={{ color: "var(--cream-muted)" }}>Poker face. Waiting on the others…</p>
       </div>
     );
@@ -413,12 +489,12 @@ export function NumSubmitPhone({
     <div className="flex flex-col gap-5">
       <PhoneTheme theme={round?.theme} low={round?.scaleLow} high={round?.scaleHigh} />
 
-      <Panel tilt={-1} className="mx-auto flex w-40 flex-col items-center gap-1 px-4 pb-3 pt-3">
+      <Panel className="mx-auto flex w-40 flex-col items-center gap-1 px-4 pb-3 pt-3">
         <p className="font-score text-xs uppercase tracking-[0.2em]" style={{ color: "var(--ink-label)" }}>
           Your secret number
         </p>
         {/* Luckiest Guy's caps overflow a tight line box, so give it room */}
-        <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 600, damping: 18 }} className="font-display pt-2 text-7xl leading-[1.1] tabular-nums" style={{ color: "var(--ink)" }}>
+        <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 600, damping: 18 }} className="font-score pt-2 text-[64px] leading-[1.1] tabular-nums" style={{ color: "var(--ink)" }}>
           {myNumber ?? "?"}
         </motion.span>
       </Panel>
@@ -428,8 +504,8 @@ export function NumSubmitPhone({
           What&apos;s a {myNumber ?? "?"} for &ldquo;{round?.theme}&rdquo;?
         </span>
         <textarea
-          className="font-hand w-full resize-none rounded-xl border-[3px] p-3 text-xl focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[var(--mustard)]"
-          style={{ background: "var(--card-white)", color: "var(--ink)", borderColor: "var(--ink)", minHeight: 88 }}
+          className="px-input font-hand w-full resize-none p-3 text-xl"
+          style={{ background: "var(--card-white)", color: "var(--ink)", minHeight: 88 }}
           placeholder="Be clever, not obvious"
           value={example}
           maxLength={80}
@@ -439,7 +515,7 @@ export function NumSubmitPhone({
         />
       </label>
       <PhoneError error={error} />
-      <RoughButton onClick={submit} disabled={busy || !example.trim()} className="w-full py-3.5 text-2xl">
+      <RoughButton onClick={(e) => { fx.at(e.currentTarget, "dust"); void submit(); }} disabled={busy || !example.trim()} className="w-full py-3.5 text-2xl">
         {busy ? "Sending…" : "Send it"}
       </RoughButton>
     </div>
@@ -499,7 +575,7 @@ export function NumGuessPhone({
   if (submitted) {
     return (
       <div className="flex flex-col items-center gap-4 text-center">
-        <Stamp color="green" size="lg">Guesses in</Stamp>
+        <LockedStamp>Guesses in</LockedStamp>
         <p className="font-hand text-xl" style={{ color: "var(--cream-muted)" }}>Eyes on the big screen…</p>
       </div>
     );
@@ -552,8 +628,8 @@ export function NumGuessPhone({
                   className="h-11 flex-1 accent-[var(--ink)]"
                 />
                 <span
-                  className="font-display flex h-11 w-12 items-center justify-center rounded-lg border-[3px] text-2xl tabular-nums"
-                  style={{ borderColor: "var(--ink)", background: val ? "var(--ink)" : "var(--card-white)", color: val ? "var(--cream)" : "var(--ink-label)" }}
+                  className="px-frame font-score flex h-11 w-12 items-center justify-center text-base tabular-nums"
+                  style={{ background: val ? "var(--ink)" : "var(--card-white)", color: val ? "var(--cream)" : "var(--ink-label)" }}
                 >
                   {val ?? "–"}
                 </span>
@@ -564,7 +640,7 @@ export function NumGuessPhone({
       </div>
 
       <PhoneError error={error} />
-      <RoughButton onClick={submit} disabled={busy || !allGuessed} className="w-full py-3.5 text-2xl">
+      <RoughButton onClick={(e) => { fx.at(e.currentTarget, "dust"); void submit(); }} disabled={busy || !allGuessed} className="w-full py-3.5 text-2xl">
         {busy ? "Locking in…" : allGuessed ? "Lock in guesses" : `${placed}/${guessing.examples.length} placed`}
       </RoughButton>
     </div>
@@ -582,7 +658,7 @@ export function NumRevealPhone({ state }: { state: RoomStateResponse }) {
   if (isGuesser) {
     return (
       <div className="flex flex-col items-center gap-4 text-center">
-        <Stamp color="green" size="lg">+{reveal.guesserPoints} pts</Stamp>
+        <LockedStamp>+{reveal.guesserPoints} pts</LockedStamp>
         <p className="font-hand text-xl" style={{ color: "var(--cream-muted)" }}>Your accuracy bonus. Full damage report on the big screen.</p>
       </div>
     );
@@ -596,9 +672,9 @@ export function NumRevealPhone({ state }: { state: RoomStateResponse }) {
           You were a {myExample.actualNumber}. They said {myExample.guessedNumber ?? "nothing"}.
         </p>
         {myExample.points > 0 ? (
-          <Stamp color="green" size="lg">+{myExample.points} pts</Stamp>
+          <LockedStamp>+{myExample.points} pts</LockedStamp>
         ) : (
-          <Stamp color="red" size="md">{diff === null ? "No guess" : `Off by ${diff}`}</Stamp>
+          <div className="px-shake"><Stamp color="red" size="md">{diff === null ? "No guess" : `Off by ${diff}`}</Stamp></div>
         )}
       </div>
     );

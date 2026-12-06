@@ -7,7 +7,10 @@ import { Stamp, StampPop } from "@/components/cartoon/Stamp";
 import { RoughButton } from "@/components/cartoon/RoughButton";
 import { Mascot } from "@/components/cartoon/Mascot";
 import { PhaseTimerBar } from "@/components/cartoon/TimerBar";
-import { Burst } from "@/components/cartoon/Doodles";
+import { useEffect, useRef } from "react";
+import { fx, hitStop, shake } from "@/components/pixel/fx";
+import { IconCheck } from "@/components/pixel/icons";
+import { LockedStamp, useLockInSparkle } from "@/components/screens/NumViews";
 import { sendAction } from "@/lib/gameClient";
 import type { RoomStateResponse, GameAction } from "@/lib/game/types";
 
@@ -29,34 +32,36 @@ export function MltVotingView({
   const total = players.length;
   const voted = submittedIds.size;
   const isVirtual = session!.hostMode === "virtual";
+  const rowRef = useRef<HTMLDivElement>(null);
+  useLockInSparkle(rowRef, mlt?.submittedVoterIds ?? []);
 
   return (
     <div className="flex w-full flex-col items-center gap-6">
-      <Panel tape tilt={-0.5} className="w-full max-w-3xl px-10 py-6 text-center">
-        <p className="font-score mb-2 text-sm uppercase tracking-[0.3em]" style={{ color: "#8a7f63" }}>
+      <Panel tape className="px-pop w-full max-w-3xl px-10 py-6 text-center">
+        <p className="font-score mb-2 text-base uppercase tracking-[0.2em]" style={{ color: "var(--ink-label)" }}>
           Most Likely To…
         </p>
-        <p className="font-display text-4xl leading-tight md:text-5xl" style={{ color: "#221f30" }}>
+        <p className="font-display text-4xl leading-tight md:text-5xl">
           {prompt}
         </p>
       </Panel>
 
       <PhaseTimerBar state={state} />
 
-      <div className="font-hand text-xl opacity-70">
-        {voted} / {total} voted
+      <div className="font-hand text-xl" style={{ color: "var(--cream-muted)" }}>
+        <span className="font-score text-base">{voted}/{total}</span> voted
       </div>
 
-      <div className="flex flex-wrap justify-center gap-4">
+      <div ref={rowRef} className="flex flex-wrap justify-center gap-4">
         <AnimatePresence>
-          {players.map((p) => (
+          {players.map((p, i) => (
             <motion.div
               key={p.id}
-              initial={{ opacity: 0, scale: 0.85 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="relative flex flex-col items-center gap-1"
+              data-pid={p.id}
+              className="px-pop relative flex flex-col items-center gap-1"
+              style={{ "--i": i } as React.CSSProperties}
             >
-              <Mascot avatarId={p.avatarId} size={52} animate={false} />
+              <Mascot avatarId={p.avatarId} size={64} animate={false} />
               <span className="font-hand text-sm" style={{ color: "var(--cream)" }}>{p.username}</span>
               {submittedIds.has(p.id) && (
                 <DoneCheck />
@@ -87,6 +92,23 @@ export function MltRevealView({
   const { session, players } = state;
   const reveal = session!.payload.mltReveal;
   const round = session!.payload.mltRound;
+  const rowRef = useRef<HTMLDivElement>(null);
+  const topKey = `${session!.questionIndex}:${reveal?.topPlayerIds.join(",") ?? ""}`;
+  // the pick lands: burst + spotlight sparkle on each top player
+  useEffect(() => {
+    if (!reveal?.topPlayerIds.length) return;
+    const t = setTimeout(() => {
+      hitStop(75);
+      shake(1);
+      rowRef.current?.querySelectorAll("[data-top]").forEach((el) => {
+        fx.at(el, "burst", { color: "mustard" });
+        fx.at(el, "shockwave", { color: "mustard" });
+        fx.at(el, "sparkle", { color: "cream" });
+      });
+    }, 350);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per reveal
+  }, [topKey]);
   if (!reveal) return null;
 
   const topIds = new Set(reveal.topPlayerIds);
@@ -101,34 +123,33 @@ export function MltRevealView({
 
   return (
     <div className="flex w-full flex-col items-center gap-6">
-      <TapedLabel tilt={-0.5} color="var(--mustard)" className="text-center">
-        <p className="font-score text-xs uppercase tracking-widest" style={{ color: "#8a7f63" }}>Most Likely To…</p>
-        <p className="font-display text-3xl" style={{ color: "#221f30" }}>{round?.promptText}</p>
+      <TapedLabel color="var(--mustard)" className="px-pop text-center">
+        <p className="font-score text-xs uppercase tracking-widest" style={{ color: "var(--p-mustard-5)" }}>Most Likely To…</p>
+        <p className="font-display text-3xl">{round?.promptText}</p>
       </TapedLabel>
 
-      <div className="flex flex-wrap justify-center gap-5">
-        {sorted.map((p) => {
+      <div ref={rowRef} className="flex flex-wrap items-end justify-center gap-5">
+        {sorted.map((p, i) => {
           const count = voteCounts.get(p.id) ?? 0;
           const isTop = topIds.has(p.id);
           return (
-            <motion.div
+            <div
               key={p.id}
-              initial={{ y: 20, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              className="relative flex flex-col items-center gap-1"
+              data-top={isTop ? "" : undefined}
+              className="px-pop relative flex flex-col items-center gap-1"
+              style={{ "--i": i } as React.CSSProperties}
             >
-              {isTop && <Burst className="absolute -top-4 left-1/2 h-20 w-20 -translate-x-1/2 opacity-80" />}
-              <Mascot avatarId={p.avatarId} size={isTop ? 72 : 52} expression={isTop ? "correct" : "idle"} animate={false} />
-              <span className="font-hand text-sm" style={{ color: "var(--cream)" }}>{p.username}</span>
+              <Mascot avatarId={p.avatarId} size={isTop ? 96 : 64} expression={isTop ? "correct" : "idle"} animate={isTop} />
+              <span className={isTop ? "nameplate font-display px-3 text-lg" : "font-hand text-sm"} style={{ color: isTop ? "var(--mustard)" : "var(--cream)" }}>{p.username}</span>
               {count > 0 && (
                 <span
-                  className="font-score rounded-full px-2 py-0.5 text-sm tabular-nums"
-                  style={{ background: isTop ? "var(--mustard)" : "rgba(255,255,255,.15)", color: "#221f30" }}
+                  className={isTop ? "px-badge px-2 py-1 text-xs tabular-nums" : "chip tabular-nums"}
+                  style={isTop ? { background: "var(--mustard)", color: "var(--ink)" } : undefined}
                 >
                   {count} vote{count !== 1 ? "s" : ""}
                 </span>
               )}
-            </motion.div>
+            </div>
           );
         })}
       </div>
@@ -169,15 +190,16 @@ export function MltVotePanel({
   const { players, me } = state;
   const myId = me?.playerId;
   const myVote = me?.myMltVoteTarget;
-  async function vote(targetId: string) {
+  async function vote(targetId: string, el: HTMLElement) {
     if (myVote) return;
+    fx.at(el, "sparkle", { color: "mustard", count: 8 });
     await sendAction(code, { type: "VOTE_MLT", targetPlayerId: targetId }, token);
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <TapedLabel tilt={-1} color="var(--mustard)" className="mb-2 text-center">
-        <p className="font-display text-xl" style={{ color: "#221f30" }}>
+      <TapedLabel color="var(--mustard)" className="px-pop mb-2 text-center">
+        <p className="font-display text-xl">
           {state.session!.payload.mltRound?.promptText}
         </p>
       </TapedLabel>
@@ -190,24 +212,23 @@ export function MltVotePanel({
             return (
               <button
                 key={p.id}
-                onClick={() => void vote(p.id)}
+                onClick={(e) => void vote(p.id, e.currentTarget)}
                 disabled={!!myVote}
-                className="panel-paper panel-grain flex flex-col items-center gap-1 p-3 transition active:scale-95"
+                className={`panel-paper relative flex flex-col items-center gap-1 p-3 active:translate-y-[var(--px)] ${chosen ? "px-pop" : ""}`}
                 style={{
                   background: chosen ? "var(--mustard)" : "var(--cream)",
-                  border: chosen ? "3px solid #221f30" : "2px solid #221f30",
-                  boxShadow: chosen ? "4px 4px 0 rgba(0,0,0,.4)" : "2px 2px 0 rgba(0,0,0,.25)",
+                  opacity: myVote && !chosen ? 0.5 : 1,
                 }}
               >
-                <Mascot avatarId={p.avatarId} size={44} animate={false} />
-                <span className="font-hand text-base" style={{ color: "#221f30" }}>{p.username}</span>
-                {chosen && <Stamp color="green" size="md">✓</Stamp>}
+                <Mascot avatarId={p.avatarId} size={64} animate={false} expression={chosen ? "correct" : "idle"} />
+                <span className="font-hand text-base">{p.username}</span>
+                {chosen && <span className="px-badge absolute -right-2 -top-2 p-1" style={{ background: "var(--teal)", color: "var(--ink)" }}><IconCheck size={16} /></span>}
               </button>
             );
           })}
       </div>
       {myVote && (
-        <p className="font-hand text-center text-base opacity-70">Waiting for others…</p>
+        <p className="font-hand text-center text-base" style={{ color: "var(--cream-muted)" }}>Locked in. Waiting for others…</p>
       )}
     </div>
   );
@@ -234,9 +255,7 @@ export function MltRevealPanel({ state }: { state: RoomStateResponse }) {
           {isTie ? (
             <p className="font-hand text-lg opacity-70">No points for a tie!</p>
           ) : iWonWithVote ? (
-            <p className="font-display text-3xl" style={{ color: "var(--mustard)" }}>
-              +{reveal.voterPoints} pts!
-            </p>
+            <LockedStamp>+{reveal.voterPoints} pts!</LockedStamp>
           ) : (
             <p className="font-hand text-lg opacity-70">
               {myVote === reveal.topPlayerIds[0] ? "You called it!" : "Better luck next round!"}

@@ -2,7 +2,10 @@
 
 import { PhaseTimerBar } from "@/components/cartoon/TimerBar";
 import { DoneCheck } from "@/components/cartoon/DoneCheck";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { fx, hitStop, shake } from "@/components/pixel/fx";
+import { IconCheck, IconX } from "@/components/pixel/icons";
+import { LockedStamp, useLockInSparkle } from "@/components/screens/NumViews";
 import { motion, AnimatePresence } from "framer-motion";
 import { Panel, TapedLabel } from "@/components/cartoon/Panel";
 import { Stamp } from "@/components/cartoon/Stamp";
@@ -17,33 +20,35 @@ export function GtpAnsweringView({ state }: { state: RoomStateResponse }) {
   const { session, players, gtp } = state;
   const round = session!.payload.gtpRound;
   const submittedIds = new Set(gtp?.submittedPlayerIds ?? []);
+  const rowRef = useRef<HTMLDivElement>(null);
+  useLockInSparkle(rowRef, gtp?.submittedPlayerIds ?? []);
 
   return (
     <div className="flex w-full flex-col items-center gap-8">
-      <Panel tape tilt={-0.5} className="w-full max-w-3xl px-10 py-6 text-center">
+      <Panel tape className="px-pop w-full max-w-3xl px-10 py-6 text-center">
         {round?.mode === "fill_blank" ? (
           <>
-            <p className="font-score mb-1 text-sm uppercase tracking-[0.3em]" style={{ color: "#8a7f63" }}>Fill in the blank</p>
-            <p className="font-display text-3xl leading-snug" style={{ color: "#221f30" }}>{round.promptText}</p>
+            <p className="font-score mb-1 text-base uppercase tracking-[0.2em]" style={{ color: "var(--ink-label)" }}>Fill in the blank</p>
+            <p className="font-display text-3xl leading-snug">{round.promptText}</p>
           </>
         ) : (
           <>
-            <p className="font-score mb-1 text-sm uppercase tracking-[0.3em]" style={{ color: "#8a7f63" }}>Answer the question</p>
-            <p className="font-display text-3xl leading-snug" style={{ color: "#221f30" }}>{round?.promptText}</p>
+            <p className="font-score mb-1 text-base uppercase tracking-[0.2em]" style={{ color: "var(--ink-label)" }}>Answer the question</p>
+            <p className="font-display text-3xl leading-snug">{round?.promptText}</p>
           </>
         )}
       </Panel>
 
       <PhaseTimerBar state={state} />
 
-      <div className="font-hand text-xl opacity-70">
-        {submittedIds.size} / {players.length} answered
+      <div className="font-hand text-xl" style={{ color: "var(--cream-muted)" }}>
+        <span className="font-score text-base">{submittedIds.size}/{players.length}</span> answered
       </div>
 
-      <div className="flex flex-wrap justify-center gap-4">
-        {players.map((p) => (
-          <div key={p.id} className="relative flex flex-col items-center gap-1">
-            <Mascot avatarId={p.avatarId} size={50} animate={false} />
+      <div ref={rowRef} className="flex flex-wrap justify-center gap-4">
+        {players.map((p, i) => (
+          <div key={p.id} data-pid={p.id} className="px-pop relative flex flex-col items-center gap-1" style={{ "--i": i } as React.CSSProperties}>
+            <Mascot avatarId={p.avatarId} size={64} animate={false} />
             <span className="font-hand text-sm" style={{ color: "var(--cream)" }}>{p.username}</span>
             {submittedIds.has(p.id) && (
               <DoneCheck />
@@ -74,28 +79,28 @@ export function GtpGuessingView({
 
   return (
     <div className="flex w-full flex-col items-center gap-6">
-      <p className="font-score text-sm uppercase tracking-[0.3em] opacity-60">
+      <p className="font-score text-base uppercase tracking-[0.2em]" style={{ color: "var(--cream-muted)" }}>
         Answer {(round?.answerIndex ?? 0) + 1} of {round?.totalAnswers}, who wrote this?
       </p>
 
-      <Panel tape tilt={-0.7} className="w-full max-w-3xl px-10 py-8 text-center">
+      <Panel tape key={round?.answerIndex} className="px-pop w-full max-w-3xl px-10 py-8 text-center">
         {round?.mode === "fill_blank" && (
-          <p className="font-hand mb-2 text-lg opacity-60">{round.promptText.replace("___", "___")}</p>
+          <p className="font-hand mb-2 text-lg" style={{ color: "var(--ink-label)" }}>{round.promptText.replace("___", "___")}</p>
         )}
-        <p className="font-display text-4xl leading-snug" style={{ color: "#221f30" }}>
+        <p className="font-display text-4xl leading-snug">
           &ldquo;{guessing.answerText}&rdquo;
         </p>
       </Panel>
 
       <PhaseTimerBar state={state} />
 
-      <div className="font-hand text-xl opacity-70">{guessesIn} / {guessersNeeded} guessed</div>
+      <div className="font-hand text-xl" style={{ color: "var(--cream-muted)" }}><span className="font-score text-base">{guessesIn}/{guessersNeeded}</span> guessed</div>
 
       <div className="flex flex-wrap justify-center gap-4">
         <AnimatePresence>
-          {players.map((p) => (
-            <motion.div key={p.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col items-center gap-1">
-              <Mascot avatarId={p.avatarId} size={48} animate={false} />
+          {players.map((p, i) => (
+            <motion.div key={p.id} className="px-pop flex flex-col items-center gap-1" style={{ "--i": i } as React.CSSProperties}>
+              <Mascot avatarId={p.avatarId} size={64} animate={false} />
               <span className="font-hand text-sm" style={{ color: "var(--cream)" }}>{p.username}</span>
             </motion.div>
           ))}
@@ -123,6 +128,22 @@ export function GtpRevealView({
   const { session, players } = state;
   const reveal = session!.payload.gtpReveal;
   const round = session!.payload.gtpRound;
+  const authorRef = useRef<HTMLDivElement>(null);
+  const guessersRef = useRef<HTMLDivElement>(null);
+  const beatKey = `${session!.questionIndex}:${round?.answerIndex}`;
+  // unmask: impact on the author, then each guesser cheers or puffs
+  useEffect(() => {
+    const t = setTimeout(() => {
+      hitStop(80);
+      shake(1);
+      fx.at(authorRef.current, "impactFlash");
+      fx.at(authorRef.current, "burst", { color: "mustard" });
+      guessersRef.current?.querySelectorAll<HTMLElement>("[data-pid]").forEach((el) => {
+        fx.at(el, el.dataset.right ? "sparkle" : "smoke", el.dataset.right ? { color: "leaf", count: 8 } : {});
+      });
+    }, 300);
+    return () => clearTimeout(t);
+  }, [beatKey]);
   if (!reveal) return null;
 
   const author = players.find((p) => p.id === reveal.answerPlayerId);
@@ -131,25 +152,36 @@ export function GtpRevealView({
 
   return (
     <div className="flex w-full flex-col items-center gap-6">
-      <TapedLabel tilt={-0.5} color="var(--cream)" className="text-center max-w-2xl">
-        <p className="font-display text-3xl" style={{ color: "#221f30" }}>&ldquo;{reveal.answerText}&rdquo;</p>
+      <TapedLabel color="var(--cream)" className="px-pop text-center max-w-2xl">
+        <p className="font-display text-3xl">&ldquo;{reveal.answerText}&rdquo;</p>
       </TapedLabel>
 
       {author && (
         <div className="flex flex-col items-center gap-2">
-          <p className="font-hand text-xl opacity-70">Written by…</p>
-          <Mascot avatarId={author.avatarId} size={80} expression="correct" />
+          <p className="font-hand text-xl" style={{ color: "var(--cream-muted)" }}>Written by…</p>
+          <div ref={authorRef}><Mascot avatarId={author.avatarId} size={96} expression="correct" /></div>
           <Stamp color="green" size="lg">{author.username}!</Stamp>
         </div>
       )}
 
-      <div className="flex flex-wrap justify-center gap-3 text-sm font-hand opacity-80">
-        {reveal.correctGuesserIds.length > 0 && (
-          <span style={{ color: "var(--teal)" }}>
-            ✓ {reveal.correctGuesserIds.map((id) => players.find((p) => p.id === id)?.username).filter(Boolean).join(", ")} got it!
-          </span>
-        )}
-      </div>
+      {reveal.guesses.length > 0 && (
+        <div ref={guessersRef} className="flex flex-wrap justify-center gap-4">
+          {reveal.guesses.map((g, i) => {
+            const p = players.find((pl) => pl.id === g.guesserId);
+            if (!p) return null;
+            const ok = g.guessedId === reveal.answerPlayerId;
+            return (
+              <div key={g.guesserId} data-pid={g.guesserId} data-right={ok ? "" : undefined} className="px-pop flex flex-col items-center gap-1" style={{ "--i": i + 3 } as React.CSSProperties}>
+                <Mascot avatarId={p.avatarId} size={64} expression={ok ? "correct" : "incorrect"} />
+                <span className="chip inline-flex items-center gap-1" style={ok ? { background: "var(--p-leaf-4)" } : undefined}>
+                  {ok ? <IconCheck size={16} /> : <IconX size={16} />}
+                  {p.username}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {isOwner && (
         <RoughButton onClick={() => act({ type: "NEXT_ROUND" })} className="mt-2 px-8 py-3 text-xl">
@@ -192,27 +224,27 @@ export function GtpAnswerForm({
   if (hasSubmitted) {
     return (
       <div className="flex flex-col items-center gap-4 text-center">
-        <Stamp color="green" size="lg">Submitted!</Stamp>
-        <p className="font-hand text-xl opacity-70">Waiting for everyone else…</p>
+        <LockedStamp>Submitted!</LockedStamp>
+        <p className="font-hand text-xl" style={{ color: "var(--cream-muted)" }}>Waiting for everyone else…</p>
       </div>
     );
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <TapedLabel tilt={-1} color="var(--mustard)" className="text-center">
+      <TapedLabel color="var(--mustard)" className="px-pop text-center">
         {round?.mode === "fill_blank" ? (
-          <p className="font-display text-lg" style={{ color: "#221f30" }}>{round.promptText}</p>
+          <p className="font-display text-lg">{round.promptText}</p>
         ) : (
           <>
-            <p className="font-score text-xs uppercase tracking-widest opacity-60">Your answer</p>
-            <p className="font-display text-xl" style={{ color: "#221f30" }}>{round?.promptText}</p>
+            <p className="font-score text-xs uppercase tracking-widest" style={{ color: "var(--p-mustard-5)" }}>Your answer</p>
+            <p className="font-display text-xl">{round?.promptText}</p>
           </>
         )}
       </TapedLabel>
       <textarea
-        className="panel-paper w-full resize-none rounded-xl border-2 border-[#221f30] p-3 font-hand text-xl"
-        style={{ background: "var(--cream)", color: "#221f30", minHeight: 90 }}
+        className="px-input w-full resize-none p-3 font-hand text-xl"
+        style={{ background: "var(--card-white)", color: "var(--ink)", minHeight: 90 }}
         placeholder={round?.mode === "fill_blank" ? "…" : "Type your answer"}
         value={text}
         maxLength={120}
@@ -220,7 +252,7 @@ export function GtpAnswerForm({
         onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void submit(); } }}
       />
       {error && <p className="text-sm text-destructive">{error}</p>}
-      <RoughButton onClick={submit} disabled={busy || !text.trim()} className="w-full py-3 text-xl">
+      <RoughButton onClick={(e) => { fx.at(e.currentTarget, "dust"); void submit(); }} disabled={busy || !text.trim()} className="w-full py-3 text-xl">
         {busy ? "Submitting…" : "Submit"}
       </RoughButton>
     </div>
@@ -244,8 +276,9 @@ export function GtpGuessPanel({
 
   // Find whose answer is being guessed (author is hidden until reveal)
   // We don't know the authorId on the client, just show all players except self
-  async function guess(targetId: string) {
+  async function guess(targetId: string, el: HTMLElement) {
     if (myGuess) return;
+    fx.at(el, "sparkle", { color: "mustard", count: 8 });
     await sendAction(code, { type: "GUESS_GTP_PLAYER", playerId: targetId }, token);
   }
 
@@ -254,8 +287,8 @@ export function GtpGuessPanel({
       <p className="font-hand text-center text-lg opacity-80">
         Answer {(round?.answerIndex ?? 0) + 1} of {round?.totalAnswers}
       </p>
-      <TapedLabel tilt={-1} color="var(--cream)" className="text-center mb-2">
-        <p className="font-display text-xl" style={{ color: "#221f30" }}>
+      <TapedLabel color="var(--cream)" className="px-pop text-center mb-2">
+        <p className="font-display text-xl">
           &ldquo;{guessing?.answerText}&rdquo;
         </p>
       </TapedLabel>
@@ -268,16 +301,17 @@ export function GtpGuessPanel({
             return (
               <button
                 key={p.id}
-                onClick={() => void guess(p.id)}
+                onClick={(e) => void guess(p.id, e.currentTarget)}
                 disabled={!!myGuess}
-                className="panel-paper panel-grain flex flex-col items-center gap-1 p-3 transition active:scale-95"
+                className={`panel-paper relative flex flex-col items-center gap-1 p-3 active:translate-y-[var(--px)] ${chosen ? "px-pop" : ""}`}
                 style={{
                   background: chosen ? "var(--mustard)" : "var(--cream)",
-                  border: chosen ? "3px solid #221f30" : "2px solid #221f30",
+                  opacity: myGuess && !chosen ? 0.5 : 1,
                 }}
               >
-                <Mascot avatarId={p.avatarId} size={38} animate={false} />
-                <span className="font-hand text-sm" style={{ color: "#221f30" }}>{p.username}</span>
+                <Mascot avatarId={p.avatarId} size={64} animate={false} />
+                <span className="font-hand text-sm">{p.username}</span>
+                {chosen && <span className="px-badge absolute -right-2 -top-2 p-1" style={{ background: "var(--teal)", color: "var(--ink)" }}><IconCheck size={16} /></span>}
               </button>
             );
           })}
@@ -300,14 +334,14 @@ export function GtpRevealPanel({ state }: { state: RoomStateResponse }) {
   return (
     <div className="flex flex-col items-center gap-4 text-center">
       <p className="font-hand text-xl opacity-80">Written by…</p>
-      {author && <Mascot avatarId={author.avatarId} size={72} expression="correct" />}
+      {author && <Mascot avatarId={author.avatarId} size={64} expression="correct" />}
       <Stamp color="green" size="lg">{author?.username ?? "?"}</Stamp>
       {iAmAuthor ? (
         <p className="font-display text-3xl" style={{ color: "var(--mustard)" }}>
           {fooledCount > 0 ? `+${fooledCount * reveal.writerPoints} pts for fooling ${fooledCount}!` : "Nobody fooled"}
         </p>
       ) : iCorrect ? (
-        <Stamp color="green" size="lg">+{reveal.guesserPoints} pts!</Stamp>
+        <LockedStamp>+{reveal.guesserPoints} pts!</LockedStamp>
       ) : (
         <p className="font-hand text-lg opacity-70">Didn&apos;t get it this time!</p>
       )}

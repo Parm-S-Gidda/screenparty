@@ -4,7 +4,7 @@
 
 import { GTP_POINTS } from "@/lib/constants";
 import type { PublicPayload } from "@/lib/game/types";
-import { DemoPhone, DemoScreen, Finale, PhoneRow, TitleCard, demoState, fan, type SceneProps } from "./demo";
+import { DemoPhone, DemoScreen, Finale, PhoneRow, TitleCard, demoState, type SceneProps } from "./demo";
 
 const PROMPT = "What's a weird food combination you actually love?";
 const ANSWER = "Pickles dipped in peanut butter"; // Sam wrote it
@@ -32,7 +32,7 @@ export function GtpTutorialScene({ scene, hostMode }: SceneProps) {
       const s = demoState({ ...base, state: "GTP_ANSWERING", payload: { gtpRound: round(-1) }, progress: { gtp: { submittedPlayerIds: [], guessesIn: 0, guessersNeeded: 0 } } });
       return (
         <PhoneRow>
-          {["sam", "priya"].map((id, i) => <DemoPhone key={id} state={s} playerId={id} tilt={fan(i, 2)} delay={i * 0.12} />)}
+          {["sam", "priya"].map((id, i) => <DemoPhone key={id} state={s} playerId={id} delay={i * 0.12} />)}
         </PhoneRow>
       );
     }

@@ -38,14 +38,14 @@ export function TriviaTutorialScene({ scene, hostMode, settings }: SceneProps) {
       if (!self) {
         return (
           <PhoneRow>
-            <DemoPhone state={s} playerId="priya" tilt={-3} />
-            <DemoPhone state={s} playerId="jules" me={{ buzzOrder: 2 }} tilt={3} delay={0.12} />
+            <DemoPhone state={s} playerId="priya" />
+            <DemoPhone state={s} playerId="jules" me={{ buzzOrder: 2 }} delay={0.12} />
           </PhoneRow>
         );
       }
       return (
         <PhoneRow>
-          <DemoPhone state={s} playerId="priya" tilt={-3} />
+          <DemoPhone state={s} playerId="priya" />
           <HostPhone state={s} />
         </PhoneRow>
       );

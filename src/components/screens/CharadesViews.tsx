@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { afterimage, fx, hitStop, shake } from "@/components/pixel/fx";
+import { LockedStamp, RollIn } from "@/components/screens/NumViews";
 import { Panel, TapedLabel } from "@/components/cartoon/Panel";
 import { Stamp, StampPop } from "@/components/cartoon/Stamp";
 import { RoughButton } from "@/components/cartoon/RoughButton";
@@ -27,21 +29,21 @@ export function CharadesActingView({
 
   return (
     <div className="flex w-full flex-col items-center gap-8">
-      <div className="flex flex-col items-center gap-2">
-        {actor && <Mascot avatarId={actor.avatarId} size={80} expression="buzzed" />}
-        <p className="font-score text-sm uppercase tracking-[0.3em] opacity-60">Acting out</p>
-        <p className="font-display text-3xl" style={{ color: "var(--mustard)" }}>{actor?.username}</p>
+      <div className="px-pop flex flex-col items-center gap-2">
+        {actor && <div className="px-float"><Mascot avatarId={actor.avatarId} size={96} expression="buzzed" /></div>}
+        <p className="font-score text-base uppercase tracking-[0.2em]" style={{ color: "var(--cream-muted)" }}>Acting out</p>
+        <p className="nameplate font-display px-4 text-3xl" style={{ color: "var(--mustard)" }}>{actor?.username}</p>
       </div>
 
-      <Panel tape tilt={-0.5} className="px-10 py-5 text-center">
-        <p className="font-score text-xs uppercase tracking-widest opacity-60">Category</p>
-        <p className="font-display text-4xl" style={{ color: "#221f30" }}>{round.category}</p>
-        <p className="font-hand mt-1 text-lg opacity-70">No speaking allowed!</p>
+      <Panel tape className="px-pop px-10 py-5 text-center">
+        <p className="font-score text-xs uppercase tracking-widest" style={{ color: "var(--ink-label)" }}>Category</p>
+        <p className="font-display text-4xl">{round.category}</p>
+        <p className="font-hand mt-1 text-lg" style={{ color: "var(--ink-body)" }}>No speaking allowed!</p>
       </Panel>
 
       <PhaseTimerBar state={state} />
 
-      <p className="font-hand text-xl opacity-70">Guesses coming in on phones…</p>
+      <p className="font-hand text-xl" style={{ color: "var(--cream-muted)" }}>Guesses coming in on phones…</p>
 
       {isOwner && (
         <RoughButton onClick={() => act({ type: "REVEAL_ROUND" })} className="mt-2 px-8 py-3 text-xl">
@@ -63,6 +65,26 @@ export function CharadesRevealView({
 }) {
   const { session, players } = state;
   const reveal = session!.payload.charadesReveal;
+  const actorRef = useRef<HTMLDivElement>(null);
+  const winnerRef = useRef<HTMLDivElement>(null);
+  const beatKey = `${session!.questionIndex}:${reveal?.winnerId ?? "none"}`;
+  // got it: burst on the guesser, the actor teleports out of character with a
+  // ghost trail; nobody: the actor deflates in a puff
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (winnerRef.current) {
+        hitStop(80);
+        shake(1);
+        fx.at(winnerRef.current, "burst", { color: "teal" });
+        fx.at(winnerRef.current, "shockwave", { color: "teal" });
+        fx.at(actorRef.current, "teleport");
+        if (actorRef.current) afterimage(actorRef.current, 250);
+      } else {
+        fx.at(actorRef.current, "smoke");
+      }
+    }, 300);
+    return () => clearTimeout(t);
+  }, [beatKey]);
   if (!reveal) return null;
 
   const actor = players.find((p) => p.id === reveal.actorId);
@@ -71,22 +93,22 @@ export function CharadesRevealView({
 
   return (
     <div className="flex w-full flex-col items-center gap-6">
-      <TapedLabel tilt={-0.5} color="var(--mustard)" className="text-center">
-        <p className="font-score text-xs uppercase tracking-widest opacity-60">The word was…</p>
-        <p className="font-display text-5xl" style={{ color: "#221f30" }}>{reveal.word}</p>
+      <TapedLabel color="var(--mustard)" className="px-pop text-center">
+        <p className="font-score text-xs uppercase tracking-widest" style={{ color: "var(--p-mustard-5)" }}>The word was…</p>
+        <p className="font-display text-5xl">{reveal.word}</p>
       </TapedLabel>
 
-      <div className="flex gap-8">
-        <div className="flex flex-col items-center gap-1">
-          {actor && <Mascot avatarId={actor.avatarId} size={64} expression={winner ? "correct" : "incorrect"} />}
-          <span className="font-hand text-sm" style={{ color: "var(--cream)" }}>{actor?.username}</span>
-          {winner && <Stamp color="green" size="md">+{reveal.actorPoints}</Stamp>}
+      <div className="flex items-end gap-10">
+        <div className="px-pop flex flex-col items-center gap-2" style={{ "--i": 2 } as React.CSSProperties}>
+          <div ref={actorRef}>{actor && <Mascot avatarId={actor.avatarId} size={96} expression={winner ? "correct" : "incorrect"} />}</div>
+          <span className="chip">{actor?.username} · actor</span>
+          {winner && <Stamp color="green" size="md">+<RollIn value={reveal.actorPoints} delay={400} /></Stamp>}
         </div>
         {winner && (
-          <div className="flex flex-col items-center gap-1">
-            <Mascot avatarId={winner.avatarId} size={64} expression="correct" />
-            <span className="font-hand text-sm" style={{ color: "var(--cream)" }}>{winner.username}</span>
-            <Stamp color="green" size="md">+{reveal.guesserPoints}</Stamp>
+          <div className="px-pop flex flex-col items-center gap-2" style={{ "--i": 3 } as React.CSSProperties}>
+            <div ref={winnerRef}><Mascot avatarId={winner.avatarId} size={96} expression="winner" /></div>
+            <span className="chip" style={{ background: "var(--p-leaf-4)" }}>{winner.username}</span>
+            <Stamp color="green" size="md">+<RollIn value={reveal.guesserPoints} delay={400} /></Stamp>
           </div>
         )}
       </div>
@@ -118,10 +140,10 @@ export function CharadesActPhone({ state }: { state: RoomStateResponse }) {
       <Stamp color="green" size="lg">You&apos;re acting!</Stamp>
 
       {charadesWord ? (
-        <TapedLabel tilt={-1.5} color="var(--mustard)" className="text-center">
-          <p className="font-score text-xs uppercase tracking-widest opacity-60">Your word</p>
-          <p className="font-display text-5xl leading-tight" style={{ color: "#221f30" }}>{charadesWord}</p>
-          <p className="font-hand text-base opacity-60">{round?.category}</p>
+        <TapedLabel color="var(--mustard)" className="px-pop text-center">
+          <p className="font-score text-xs uppercase tracking-widest" style={{ color: "var(--p-mustard-5)" }}>Your word</p>
+          <p className="font-display text-5xl leading-tight">{charadesWord}</p>
+          <p className="font-hand text-base" style={{ color: "var(--ink-body)" }}>{round?.category}</p>
         </TapedLabel>
       ) : (
         <p className="font-hand text-xl opacity-70">Loading your word…</p>
@@ -152,7 +174,7 @@ export function CharadesGuessPhone({
   if (amActor) {
     return (
       <div className="flex flex-col items-center gap-4 text-center">
-        {actor && <Mascot avatarId={actor.avatarId} size={72} expression="buzzed" />}
+        {actor && <Mascot avatarId={actor.avatarId} size={64} expression="buzzed" />}
         <p className="font-display text-3xl uppercase">Act it out!</p>
         <p className="font-hand text-xl opacity-70">No speaking, let them guess!</p>
       </div>
@@ -176,16 +198,16 @@ export function CharadesGuessPhone({
     <div className="flex flex-col gap-4">
       <div className="flex flex-col items-center gap-1">
         {actor && <Mascot avatarId={actor.avatarId} size={64} expression="buzzed" />}
-        <p className="font-score text-xs uppercase tracking-widest opacity-60">Category: {round?.category}</p>
+        <p className="font-score text-xs uppercase tracking-widest" style={{ color: "var(--cream-muted)" }}>Category: {round?.category}</p>
       </div>
 
       {last && (
-        <p className="font-hand text-center text-base opacity-60">Last guess: &ldquo;{last}&rdquo;</p>
+        <p key={last} className="px-pop font-hand text-center text-base" style={{ color: "var(--cream-muted)" }}>Last guess: &ldquo;{last}&rdquo;</p>
       )}
 
       <input
-        className="panel-paper w-full rounded-xl border-2 border-[#221f30] p-3 font-hand text-2xl"
-        style={{ background: "var(--cream)", color: "#221f30" }}
+        className="px-input w-full p-3 font-hand text-2xl"
+        style={{ background: "var(--card-white)", color: "var(--ink)" }}
         placeholder="Type your guess…"
         value={guess}
         maxLength={60}
@@ -194,7 +216,7 @@ export function CharadesGuessPhone({
         onChange={(e) => setGuess(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void submitGuess(); } }}
       />
-      <RoughButton onClick={submitGuess} disabled={busy || !guess.trim()} className="w-full py-3 text-xl">
+      <RoughButton onClick={(e) => { fx.at(e.currentTarget, "dust"); void submitGuess(); }} disabled={busy || !guess.trim()} className="w-full py-3 text-xl">
         Guess!
       </RoughButton>
     </div>
@@ -211,13 +233,9 @@ export function CharadesRevealPhone({ state }: { state: RoomStateResponse }) {
 
   return (
     <div className="flex flex-col items-center gap-4 text-center">
-      <p className="font-score text-sm uppercase tracking-[0.3em] opacity-60">The word was…</p>
-      <Stamp color="green" size="lg">{reveal.word}</Stamp>
-      {iWinner && (
-        <p className="font-display text-4xl" style={{ color: "var(--mustard)" }}>
-          You got it! +{reveal.guesserPoints} pts!
-        </p>
-      )}
+      <p className="font-score text-xs uppercase tracking-[0.2em]" style={{ color: "var(--cream-muted)" }}>The word was…</p>
+      <Stamp color={reveal.winnerId ? "green" : "ink"} size="lg">{reveal.word}</Stamp>
+      {iWinner && <LockedStamp>You got it! +{reveal.guesserPoints}</LockedStamp>}
       {iActor && reveal.winnerId && (
         <p className="font-display text-3xl" style={{ color: "var(--mustard)" }}>
           They guessed it! +{reveal.actorPoints} pts!

@@ -5,7 +5,7 @@
 
 import { WYR_POINTS } from "@/lib/constants";
 import type { PublicPayload } from "@/lib/game/types";
-import { CAST, DemoPhone, DemoScreen, Finale, PhoneRow, TitleCard, demoState, fan, type SceneProps } from "./demo";
+import { CAST, DemoPhone, DemoScreen, Finale, PhoneRow, TitleCard, demoState, type SceneProps } from "./demo";
 
 // a row from the wyr_questions seed
 const round = { optionA: "Always be 10 minutes late", optionB: "Always be 30 minutes early", openedAt: new Date().toISOString() };
@@ -42,7 +42,7 @@ export function WyrTutorialScene({ scene, hostMode, settings }: SceneProps) {
       const ids = scene === "teams" ? ["priya", "marcus"] : ["sam", "jules"];
       return (
         <PhoneRow>
-          {ids.map((id, i) => <DemoPhone key={id} state={s} playerId={id} tilt={fan(i, 2)} delay={i * 0.12} />)}
+          {ids.map((id, i) => <DemoPhone key={id} state={s} playerId={id} delay={i * 0.12} />)}
         </PhoneRow>
       );
     }

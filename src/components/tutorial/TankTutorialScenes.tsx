@@ -4,7 +4,7 @@
 
 import { TANK_POINTS } from "@/lib/constants";
 import type { PublicPayload } from "@/lib/game/types";
-import { DemoPhone, DemoScreen, Finale, PhoneRow, TitleCard, demoState, fan, type SceneProps } from "./demo";
+import { DemoPhone, DemoScreen, Finale, PhoneRow, TitleCard, demoState, type SceneProps } from "./demo";
 
 // a row from the tank_products seed
 const PRODUCT = { productName: "SnoozeShield", tagline: "An AI alarm clock that locks your phone until you've actually gotten out of bed and walked to the kitchen." };
@@ -32,7 +32,7 @@ export function TankTutorialScene({ scene, hostMode }: SceneProps) {
       const s = demoState({ ...base, state: "TANK_INVESTING", payload: { tankRound: { ...round!, investStart: new Date().toISOString() } }, progress: { tank: { investmentsIn: 0, investorsNeeded: 3 } } });
       return (
         <PhoneRow>
-          {["sam", "priya"].map((id, i) => <DemoPhone key={id} state={s} playerId={id} tilt={fan(i, 2)} delay={i * 0.12} />)}
+          {["sam", "priya"].map((id, i) => <DemoPhone key={id} state={s} playerId={id} delay={i * 0.12} />)}
         </PhoneRow>
       );
     }

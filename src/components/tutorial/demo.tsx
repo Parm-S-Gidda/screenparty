@@ -117,14 +117,12 @@ export function DemoPhone({
   state,
   playerId,
   me,
-  tilt = 0,
   delay = 0,
   extra,
 }: {
   state: RoomStateResponse;
   playerId: string;
   me?: Partial<Me>;
-  tilt?: number;
   delay?: number;
   /** drawn under the game view, like the player-host's controls */
   extra?: React.ReactNode;
@@ -132,7 +130,7 @@ export function DemoPhone({
   const p = state.players.find((pl) => pl.id === playerId)!;
   const withMe: RoomStateResponse = { ...state, me: { playerId, isHost: p.isHost, kicked: false, buzzOrder: null, ...me } };
   return (
-    <motion.div initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1, rotate: tilt }} transition={{ ...pop, delay }}>
+    <motion.div initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ ...pop, delay }}>
       <Phone owner={p}>
         <div inert className="pointer-events-none w-[340px] px-4 py-6 text-center" style={{ zoom: 0.72 }}>
           <div className="flex flex-col items-center gap-4">
@@ -159,8 +157,8 @@ export function Phone({
     <div className="flex flex-col items-center gap-2">
       <Mascot avatarId={owner.avatarId} size={56} animate={false} />
       <div
-        className={`flex flex-col items-center justify-center gap-2 overflow-hidden rounded-[1.6rem] border-[5px] ${className}`}
-        style={{ borderColor: "var(--ink)", background: "#241d38", boxShadow: "6px 6px 0 rgba(0,0,0,0.5)" }}
+        className={`px-frame px-dark flex flex-col items-center justify-center gap-2 overflow-hidden ${className}`}
+        style={{ "--frame": "var(--p-ink-5)", "--hi": "var(--p-ink-2)", "--lo": "var(--p-ink-5)", "--dd": "calc(var(--px) * 2)", background: "var(--p-night-2)" } as React.CSSProperties}
       >
         {children}
       </div>
@@ -195,12 +193,10 @@ export function TitleCard({ top, bottom, members = CAST }: { top: string; bottom
   );
 }
 
-/** Phones in a row, gently fanned. */
+/** Phones in a row. */
 export function PhoneRow({ children }: { children: React.ReactNode }) {
   return <div className="flex flex-wrap items-end justify-center gap-6">{children}</div>;
 }
-
-export const fan = (i: number, n: number) => (n === 1 ? 0 : (i - (n - 1) / 2) * 3);
 
 /** Closing card: the winner crowned over a two-line rule. */
 export function Finale({ line, punch, crown = 1, members = CAST }: { line: string; punch: string; crown?: number; members?: DemoPlayer[] }) {
