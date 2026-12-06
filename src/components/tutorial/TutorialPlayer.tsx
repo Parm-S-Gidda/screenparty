@@ -21,6 +21,9 @@ import { GtpTutorialScene } from "./GtpTutorialScenes";
 import { TankTutorialScene } from "./TankTutorialScenes";
 import { CharadesTutorialScene } from "./CharadesTutorialScenes";
 
+// framer-motion ease that moves in n hard steps (pixel animation, no tweening)
+const stepEase = (n: number) => (t: number) => (t >= 1 ? 1 : Math.floor(t * n) / n);
+
 const SCENES: Record<string, React.ComponentType<SceneProps>> = {
   num: NumTutorialScene,
   buzz_trivia: TriviaTutorialScene,
@@ -96,35 +99,47 @@ export function TutorialPlayer({
   if (!step) return null;
 
   return (
-    <div className="flex w-full flex-col items-center gap-6">
-      <div className="flex w-full max-w-4xl items-center justify-between gap-4">
-        <div className="flex items-center gap-2" aria-label={`Step ${i + 1} of ${steps.length}`}>
-          <span className="font-score text-[8px] uppercase tracking-[0.2em]" style={{ color: "var(--cream-muted)" }}>
+    // top padding keeps the centred scene clear of the HUD strip
+    <div className="flex w-full flex-col items-center gap-6 pt-16 lg:pt-20">
+      {/* HUD: pinned to the top of the stage area (not the centred column, so
+          it never jumps between steps) on a solid ink plate over the backdrop */}
+      <div className="pointer-events-none absolute inset-x-0 top-[calc(var(--px,3px)*3)] z-30 flex justify-center px-4">
+        <div
+          className="nameplate pointer-events-auto flex items-center gap-3 px-3 py-2 lg:gap-5 lg:px-5"
+          style={{ background: "var(--p-ink-4)" }}
+        >
+          <span
+            className="font-score text-xs uppercase tracking-[0.15em] lg:text-base"
+            style={{ color: "var(--p-cream-2)" }}
+            aria-label={`How to play, step ${i + 1} of ${steps.length}`}
+          >
             how to play
           </span>
-          <span className="px-bar w-40" aria-hidden>
+          <span className="px-bar w-24 lg:w-40" aria-hidden>
             {steps.map((_, n) => (
               <span key={n} className="px-bar-seg" data-on={n <= i ? "" : undefined} />
             ))}
           </span>
+          <button
+            type="button"
+            onClick={onDone}
+            className="px-btn font-score min-h-11 px-3 text-xs uppercase tracking-[0.15em] lg:px-4 lg:text-base"
+            style={{ background: "var(--p-ink-2)", color: "var(--p-cream-1)" }}
+          >
+            Skip<span className="hidden sm:inline"> tutorial</span>
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={onDone}
-          className="px-btn font-score min-h-11 px-4 text-[8px] uppercase tracking-[0.2em]"
-          style={{ background: "var(--ink-soft)", color: "var(--cream)" }}
-        >
-          Skip tutorial
-        </button>
       </div>
 
+      {/* stepped dissolve between steps: no slide, no scale (pixel art never
+          sits on a sub-pixel offset or a non-integer scale) */}
       <AnimatePresence mode="wait">
         <motion.div
           key={step.id}
-          initial={{ opacity: 0, y: 24, scale: 0.97 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -16 }}
-          transition={{ type: "spring", stiffness: 420, damping: 26 }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16, ease: stepEase(4) }}
           className="flex min-h-[22rem] w-full flex-col items-center justify-center"
         >
           {Scene && <Scene scene={step.scene} hostMode={hostMode} settings={settings} />}

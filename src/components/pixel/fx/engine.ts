@@ -12,6 +12,8 @@ export const PALETTE = {
   grape: ["#c9b6f0", "#a98fd6", "#6f5aa0", "#4a3b75", "#2e2450"],
   leaf: ["#d8f59a", "#b6e36a", "#76b041", "#4a7a2a", "#2c4d1c"],
   sky: ["#d4efff", "#a8dcff", "#5aa9e6", "#3570b0", "#24467a"],
+  rust: ["#ffcf8a", "#ffa04d", "#f27a2e", "#c4512a", "#7e2f2e"],
+  steel: ["#e6e8f2", "#b9bdd0", "#8a8fa8", "#5d6180", "#3a3c56"],
 } as const;
 export type RampName = keyof typeof PALETTE;
 export const NIGHT = ["#120f1c", "#191624", "#231e33"] as const;

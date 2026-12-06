@@ -18,7 +18,7 @@ export function Tape({
   return (
     <span
       aria-hidden
-      className={cn("pointer-events-none absolute block", className)}
+      className={cn("tape pointer-events-none absolute block", className)}
       style={{
         width: 84,
         height: 24,
@@ -82,7 +82,7 @@ export function TapedLabel({
       className={cn("panel-paper panel-grain tilt inline-block px-4 py-2", className)}
       style={{ "--tilt": `${tilt}deg`, background: color } as React.CSSProperties}
     >
-      <Tape className="-top-2.5 left-1/2 -translate-x-1/2" style={{ width: 56, height: 16, transform: "translateX(-50%) rotate(-3deg)" }} />
+      <Tape className="tape-label -top-2.5 left-1/2 -translate-x-1/2" style={{ width: 56, height: 16, transform: "translateX(-50%) rotate(-3deg)" }} />
       {children}
     </div>
   );
@@ -114,7 +114,7 @@ export function RoundBanner({
       </div>
       {subtitle && (
         <div
-          className="panel-paper tilt font-score -mt-1.5 px-3 py-0.5 text-xs uppercase tracking-[0.2em] md:text-sm"
+          className="panel-paper tilt font-score -mt-1.5 px-3 py-0.5 text-xs uppercase tracking-[0.2em] lg:text-base"
           style={{ background: "var(--teal)", color: "var(--cream)", ...BANNER_SHADOW, "--tilt": "1deg" } as React.CSSProperties}
         >
           {subtitle}

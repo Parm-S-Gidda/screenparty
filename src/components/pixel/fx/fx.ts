@@ -38,22 +38,34 @@ export const fx = {
 
 // Stepped jitter offsets (art px), ~33ms per step, settling to 0.
 const SHAKE = [[2, -1], [-2, 1], [1, 2], [-1, -2], [1, 0], [0, 0]];
-const shaking = new WeakMap<HTMLElement, { timer: number; base: string }>();
+const shaking = new WeakMap<HTMLElement, { timer: number; base: { left: string; top: string; position: string } }>();
 
-/** Screen shake: stepped, max 2 art px, ~200ms. Big screen only (skipped < 1024px wide). */
-export function shake(intensity = 2, ms = 200, target: HTMLElement | null = browser() ? pixelRoot() : null) {
+// What a screen shake moves: the screen's content wrapper ([data-shake-root]),
+// else the .pixel root. Never the backdrop, FX canvas or caption (all fixed).
+const shakeRoot = () => document.querySelector<HTMLElement>(".pixel [data-shake-root]") ?? pixelRoot();
+
+/** Screen shake: stepped, max 2 art px, ~200ms. Big screen only (skipped < 1024px wide).
+ *  Moves the target with relative left/top, not transform: a transform would make it
+ *  the containing block of its position:fixed children, so they would jump. */
+export function shake(intensity = 2, ms = 200, target: HTMLElement | null = browser() ? shakeRoot() : null) {
   if (!target || !live() || window.innerWidth < 1024) return;
   const amp = Math.min(2, Math.max(0, intensity)) * engine.scale;
   const prev = shaking.get(target);
   if (prev) clearTimeout(prev.timer);
-  const base = prev?.base ?? target.style.transform;
+  const st = target.style;
+  const base = prev?.base ?? { left: st.left, top: st.top, position: st.position };
+  if (getComputedStyle(target).position === "static") st.position = "relative";
   const stepMs = ms / SHAKE.length;
   let i = 0;
   const step = () => {
     const [dx, dy] = SHAKE[i++];
-    target.style.transform = `${base} translate(${Math.round(dx * amp / 2)}px, ${Math.round(dy * amp / 2)}px)`;
+    st.left = `${Math.round((dx * amp) / 2)}px`;
+    st.top = `${Math.round((dy * amp) / 2)}px`;
     if (i < SHAKE.length) shaking.set(target, { timer: window.setTimeout(step, stepMs), base });
-    else { target.style.transform = base; shaking.delete(target); }
+    else {
+      Object.assign(st, base);
+      shaking.delete(target);
+    }
   };
   step();
 }
@@ -78,7 +90,8 @@ export function flash() {
   const el = document.createElement("div");
   el.setAttribute("aria-hidden", "true");
   Object.assign(el.style, { position: "fixed", inset: "0", zIndex: "80", pointerEvents: "none", background: "#fffaf0" });
-  const frames = reducedMotion() ? [0.15] : [0.55, 0.3]; // one static, subtle frame when reduced
+  // light enough that sprites under it never read as the white "hurt" frame
+  const frames = reducedMotion() ? [0.12] : [0.22, 0.1]; // one static, subtle frame when reduced
   const frameMs = reducedMotion() ? 100 : 40;
   let i = 0;
   const step = () => {

@@ -71,8 +71,9 @@ export function PixelSprite({
     };
   }, [blinks]);
 
+  const s = snapSpriteSize(size);
   const vars = {
-    "--s": `${snapSpriteSize(size)}px`,
+    "--s": `${s}px`,
     "--cols": AVATAR_SHEET_COLS,
     "--rows": AVATAR_SHEET_ROWS,
     "--a-row": a.row,
@@ -94,6 +95,8 @@ export function PixelSprite({
       ref={ref}
       className={cn("px-sprite", className)}
       style={vars}
+      // sprites.css bumps 32/64 up a scale on the big screen
+      data-s={s}
       data-play={paused ? undefined : ""}
       data-then={b ? "" : undefined}
       aria-hidden

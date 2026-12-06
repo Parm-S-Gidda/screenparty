@@ -20,6 +20,13 @@
 .pixel .cartoon-only {
   display: none;
 }
+/* Pixelify's fi/fl ligatures render "first" as "Arst". Inherited, so this
+   covers every --font-pixel user (the tutorial caption inherits from .stage) */
+.stage,
+.pixel {
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0;
+}
 /* tilt for cartoon props; pixel art never rotates (it would anti-alias) */
 .tilt {
   rotate: var(--tilt, 0deg);
@@ -72,6 +79,16 @@
   --p-sky-3: #5aa9e6;
   --p-sky-4: #3570b0;
   --p-sky-5: #24467a;
+  --p-rust-1: #ffcf8a;
+  --p-rust-2: #ffa04d;
+  --p-rust-3: #f27a2e;
+  --p-rust-4: #c4512a;
+  --p-rust-5: #7e2f2e;
+  --p-steel-1: #e6e8f2;
+  --p-steel-2: #b9bdd0;
+  --p-steel-3: #8a8fa8;
+  --p-steel-4: #5d6180;
+  --p-steel-5: #3a3c56;
   --p-night-0: #120f1c;
   --p-night-1: #191624;
   --p-night-2: #231e33;
@@ -132,10 +149,11 @@
   --font-score: var(--font-pixel-score);
   font-family: var(--font-pixel), ui-monospace, monospace;
 
-  /* hard text shadows: full art px for display/score, half for body */
+  /* hard text shadows, opt-in only (light text on dark/backdrop surfaces):
+     full art px for display/score, half for body and anything under 16px */
   --tsh: var(--px) var(--px) 0 var(--p-ink-5);
   --tsh-sm: var(--px-half) var(--px-half) 0 var(--p-ink-5);
-  text-shadow: var(--tsh-sm);
+  text-shadow: none;
 
   /* stepped motion */
   --ease-pop: steps(4, end);
@@ -202,7 +220,7 @@
   }
 
   /* light surfaces: no text shadow on cream paper */
-  & :is(.panel, .panel-paper, .stamp, [data-slot="card"], [data-slot="dialog-content"], .px-light) {
+  & :is(.panel, .panel-paper, .stamp, [data-slot="card"], [data-slot="dialog-content"], .px-light, [data-surface="light"]) {
     --tsh: none;
     --tsh-sm: none;
     text-shadow: var(--tsh-sm);
@@ -215,8 +233,10 @@
   }
 
   /* ---- fonts (after the surfaces so --tsh overrides apply) ---- */
+  /* 500, not 700: the bold cut collapses counters at display sizes
+     (Z reads 2, C reads O, 5 reads S) */
   & .font-display {
-    font-weight: 700;
+    font-weight: 500;
     letter-spacing: 0.02em;
     text-shadow: var(--tsh);
   }
@@ -228,6 +248,15 @@
     letter-spacing: 0.04em;
     line-height: 1.25;
     text-shadow: var(--tsh);
+  }
+  /* Pixelify's capitals are ambiguous at every weight (Z reads 2, C reads O),
+     so Pixelify text stays mixed case; all-caps belongs to Press Start 2P */
+  & :is(.uppercase, .stamp):not(.font-score, .chip, .px-badge, [data-slot="badge"], [data-slot="label"], .link-label, [data-caps]) {
+    text-transform: none;
+  }
+  /* small text: half-size shadow */
+  & :is(.font-display, .font-score):is(.text-xs, .text-sm, [class*="text-[8px]"], [class*="text-[10px]"], [class*="text-[12px]"]) {
+    text-shadow: var(--tsh-sm);
   }
 
   & .panel {
@@ -249,6 +278,19 @@
   & .tilt {
     rotate: none;
   }
+  /* cartoon tape strips become rivets: a 2x2 art px bolt near the top edge */
+  & .tape {
+    width: calc(var(--px) * 2) !important;
+    height: calc(var(--px) * 2) !important;
+    top: calc(var(--px) * 3) !important;
+    background: var(--p-cream-4) !important;
+    box-shadow: inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 0 var(--p-cream-5) !important;
+    clip-path: none !important;
+  }
+  /* labels are too small for a bolt: no tape at all */
+  & .tape.tape-label {
+    display: none;
+  }
 
   & .nameplate {
     background: var(--p-ink-3);
@@ -267,7 +309,7 @@
   & .chip {
     font-family: var(--font-pixel-score), monospace;
     font-weight: 400;
-    font-size: 0.625rem;
+    font-size: 0.75rem;
     letter-spacing: 0.06em;
     line-height: 1.4;
     background: var(--p-ink-4);
@@ -293,7 +335,7 @@
 
   & .stamp {
     font-family: var(--font-pixel), monospace;
-    font-weight: 700;
+    font-weight: 500;
     letter-spacing: 0.04em;
     background: var(--p-cream-1);
     padding: 0.3em 0.6em 0.25em;
@@ -312,6 +354,12 @@
       calc(var(--dd) - var(--px)) var(--dd) 0 0 var(--p-ink-5),
       calc(var(--dd) + var(--px)) var(--dd) 0 0 var(--p-ink-5);
     animation: px-stamp-in 200ms steps(1, end) both;
+  }
+  & .stamp[data-caps] {
+    font-family: var(--font-pixel-score), monospace;
+    font-weight: 400;
+    letter-spacing: 0.02em;
+    line-height: 1.25;
   }
 
   /* ---- buttons: lip that vanishes on press, 1 art px hover lift ---- */
@@ -354,6 +402,11 @@
     --lip: var(--px);
     --frame: var(--p-ink-2);
     opacity: 1;
+  }
+  /* a button that asks for the score font gets it (the rule above sets Pixelify) */
+  & :is(.btn-rough, [data-slot="button"], .px-btn).font-score {
+    font-family: var(--font-pixel-score), monospace;
+    font-weight: 400;
   }
   & .btn-rough {
     background: var(--p-mustard-3);
@@ -405,7 +458,7 @@
   & [data-slot="label"] {
     font-family: var(--font-pixel-score), monospace;
     letter-spacing: 0.04em;
-    font-size: 0.625rem;
+    font-size: 0.75rem;
   }
   & [data-slot="card-title"] {
     font-family: var(--font-pixel), monospace;
@@ -495,7 +548,7 @@
   & .link-label {
     font-family: var(--font-pixel-score), monospace;
     font-weight: 400;
-    font-size: 0.625rem;
+    font-size: 0.75rem;
     letter-spacing: 0.06em;
     text-decoration-thickness: var(--px);
     text-underline-offset: calc(var(--px) * 2);
@@ -573,8 +626,8 @@
     --seg-lo: var(--p-leaf-4);
   }
   /* last 5s: 2 Hz flash (stays under the 3 Hz limit) */
-  & .px-flash {
-    animation: px-flash 500ms steps(1, end) infinite;
+  & .px-bar-flash {
+    animation: px-bar-blink 500ms steps(1, end) infinite;
   }
 
   /* ---- §7 anim-* retimed as stepped pixel motion ---- */
@@ -601,6 +654,20 @@
   }
   & .anim-hero-bounce {
     animation: px-hero-bounce 1.6s steps(1, end) infinite;
+  }
+}
+
+/* Press Start 2P floor (§5): 8px only on phones, 12px on tablets, 16px on
+   the big screen. Elements that pick their own md:/lg: size are left alone. */
+@media (min-width: 641px) {
+  .pixel.pixel .font-score:is([class*="text-[8px]"], [class*="text-[10px]"]):not([class*="md:text-"], [class*="lg:text-"], [class*="xl:text-"]) {
+    font-size: 0.75rem;
+  }
+}
+@media (min-width: 1024px) {
+  .pixel.pixel :is(.font-score, .chip, .px-badge):is(.text-xs, .text-sm, [class*="text-[8px]"], [class*="text-[10px]"], [class*="text-[12px]"], [class*="text-[14px]"]):not([class*="lg:text-"], [class*="xl:text-"]),
+  .pixel.pixel :is(.chip, .link-label, [data-slot="label"]) {
+    font-size: 1rem;
   }
 }
 
@@ -633,12 +700,7 @@
   50% { translate: 0 var(--px, 4px); }
   100% { translate: 0 calc(2 * var(--px, 4px)); }
 }
-@keyframes px-pop {
-  0% { scale: 0.25; }
-  25% { scale: 0.6; }
-  50% { scale: 1.12; }
-  75%, 100% { scale: 1; }
-}
+/* px-pop / px-shake keyframes live in fx.css (one definition each) */
 @keyframes px-stamp-in {
   0% { scale: 2; opacity: 0; }
   25% { scale: 1.5; opacity: 1; }
@@ -648,13 +710,6 @@
 @keyframes px-tick {
   0%, 100% { scale: 1; }
   50% { scale: 1.06; }
-}
-@keyframes px-shake {
-  0%, 100% { translate: 0 0; }
-  20% { translate: calc(-2 * var(--px, 4px)) var(--px, 4px); }
-  40% { translate: calc(2 * var(--px, 4px)) calc(-1 * var(--px, 4px)); }
-  60% { translate: calc(-1 * var(--px, 4px)) 0; }
-  80% { translate: var(--px, 4px) 0; }
 }
 @keyframes px-wobble {
   0%, 100% { translate: 0 0; }
@@ -672,7 +727,7 @@
   35% { translate: 0 calc(-4 * var(--px, 4px)); }
   50% { translate: 0 calc(-1 * var(--px, 4px)); }
 }
-@keyframes px-flash {
+@keyframes px-bar-blink {
   0% { opacity: 1; }
   50% { opacity: 0.25; }
 }
@@ -681,7 +736,7 @@
   .pixel.pixel :is(.btn-rough, [data-slot="button"], .px-btn, .game-card):hover:not(:disabled) {
     transform: none;
   }
-  .pixel.pixel :is(.anim-bob, .anim-wobble, .anim-hero-bounce, .anim-tick, .px-flash) {
+  .pixel.pixel :is(.anim-bob, .anim-wobble, .anim-hero-bounce, .anim-tick, .px-bar-flash) {
     animation: none !important;
   }
 }

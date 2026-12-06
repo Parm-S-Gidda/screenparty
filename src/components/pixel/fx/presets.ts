@@ -26,16 +26,18 @@ const radial = (s: Spawn, x: number, y: number, count: number, speed: [number, n
 };
 
 export const presets = {
-  // Impact explosion: hot chunks flung out with gravity, a few sparkles.
+  // Impact explosion: a tight ring of coloured chunks flung out with gravity, a
+  // few sparkles. Kept small (and not cream-led) so it never smothers the
+  // sprite or nameplate it fires on.
   burst(s: Spawn, x: number, y: number, o: FxOpts = {}) {
     const c = o.color ?? "mustard";
-    const ramp = [PALETTE.cream[0], ...r(c, 0, 1, 2, 3)];
-    for (let i = 0, k = n(o, 26, 60); i < k; i++) {
-      const a = rnd(0, Math.PI * 2), v = rnd(40, 120);
-      s({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, gravity: 160, drag: 2.2, size: pick([1, 2, 2, 3]),
-        grow: -2, life: rnd(0.35, 0.7), ramp });
+    const ramp = r(c, 0, 1, 2, 3);
+    for (let i = 0, k = n(o, 14, 40); i < k; i++) {
+      const a = rnd(0, Math.PI * 2), v = rnd(30, 70);
+      s({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, gravity: 160, drag: 2.6, size: pick([1, 2, 2]),
+        grow: -2, life: rnd(0.3, 0.55), ramp });
     }
-    radial(s, x, y, 4, [50, 80], { shape: "sparkle", drag: 4, life: 0.4, ramp });
+    radial(s, x, y, 4, [40, 60], { shape: "sparkle", drag: 4, life: 0.35, ramp });
   },
 
   // Collectible twinkle: a few stars that pop and fade in place.
@@ -72,7 +74,7 @@ export const presets = {
   // Expanding stepped pixel ring.
   shockwave(s: Spawn, x: number, y: number, o: FxOpts = {}) {
     const c = o.color ?? "mustard";
-    s({ x, y, shape: "circle", size: 2, grow: 110, life: 0.32, ramp: [PALETTE.cream[0], ...r(c, 0, 2, 3)] });
+    s({ x, y, shape: "circle", size: 2, grow: 80, life: 0.28, ramp: r(c, 0, 2, 3) });
   },
 
   speedLines(s: Spawn, x: number, y: number, o: FxOpts = {}) {

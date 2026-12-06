@@ -37,8 +37,24 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .px-sprite[data-play] {
+  /* must also beat [data-play][data-then] so the key frame holds */
+  .px-sprite[data-play],
+  .px-sprite[data-play][data-then] {
     animation: none;
+  }
+}
+
+/* big screen: in-world sprites never below 3x, so they share the UI's 4px
+   art pixel more closely (docs/PIXEL_ART.md §1). 1x -> 2x, 2x -> 3x; whole
+   multiples of 32 only. !important beats PixelSprite's inline --s. Opt out
+   with .px-fixed-size (list UI, e.g. the scoreboard). Zero-weight :where so
+   per-view .px-tv3/.px-tv4/.px-s2 (games.css) still win. */
+@media (min-width: 1024px) {
+  .pixel :where(.px-sprite[data-s="32"]:not(.px-fixed-size)) {
+    --s: 64px !important;
+  }
+  .pixel :where(.px-sprite[data-s="64"]:not(.px-fixed-size)) {
+    --s: 96px !important;
   }
 }
 

@@ -28,10 +28,11 @@ export function CaptionBar({ caption, onSkip, label = "the host" }: { caption: s
           <button onClick={onSkip} title="Skip voice line" className="relative max-w-3xl">
             {/* bubble */}
             <span className="panel panel-grain block px-7 py-4 text-left">
-              <span className="font-hand text-xl leading-snug md:text-2xl" style={{ color: "#1a1626" }}>
+              <span className="font-hand text-xl leading-snug md:text-2xl" style={{ color: "var(--p-ink-4, #1a1626)" }}>
                 {caption}
               </span>
-              <span className="font-score mt-2 block text-[10px] uppercase tracking-[0.2em]" style={{ color: "#6b5a3e" }}>
+              {/* Press Start: 12px on phones, 16px on the big screen */}
+              <span className="font-score mt-2 block text-xs uppercase tracking-[0.2em] lg:text-base" style={{ color: "var(--p-cream-5)" }}>
                 {label} · tap to skip
               </span>
             </span>

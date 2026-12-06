@@ -93,7 +93,7 @@ export function Scoreboard({
           >
             {p.place}
           </span>
-          <AvatarBadge avatarId={p.avatarId} size={compact ? "sm" : "md"} />
+          <AvatarBadge avatarId={p.avatarId} size={compact ? "sm" : "md"} className="px-fixed-size" />
           <span
             className={cn("font-display flex-1 truncate uppercase tracking-wide", compact ? "text-base" : "text-xl")}
             style={{ color: "#1a1626" }}

@@ -28,7 +28,8 @@ export function PixelCounter({ value, className }: { value: number; className?: 
   const shown = useCountUp(value);
   const digits = String(shown).split("");
   return (
-    <span className={className} aria-label={String(value)} role="img" style={{ display: "inline-flex", fontVariantNumeric: "tabular-nums" }}>
+    <span className={className} style={{ display: "inline-flex", fontVariantNumeric: "tabular-nums" }}>
+      <span className="sr-only">{value}</span>
       {digits.map((d, i) => (
         <span key={`${digits.length - i}:${d}`} className="px-digit" aria-hidden>{d}</span>
       ))}

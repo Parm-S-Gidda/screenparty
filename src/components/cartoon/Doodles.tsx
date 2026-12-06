@@ -4,7 +4,6 @@
 // All stroke-based so they read as marker drawings, not icons.
 
 import { cn } from "@/lib/utils";
-import { PixelIcon } from "@/components/pixel/icons";
 
 const INK = "#221f30";
 const PX_INK = "#1a1626";
@@ -20,26 +19,17 @@ export function DoodleStar({
   className?: string;
   style?: React.CSSProperties;
 }) {
-  // pixel twin shows inside .pixel (StarField is also on the marketing page)
+  // cartoon-only: in-game (.pixel) panels carry no doodle decoration
   return (
-    <>
-      <svg viewBox="0 0 40 40" width={size} height={size} className={cn("cartoon-only", className)} style={style} aria-hidden>
-        <path
-          d="M20 3 L24 15 L37 16 L27 24 L30 37 L20 29 L10 37 L13 24 L3 16 L16 15 Z"
-          fill={color}
-          stroke={INK}
-          strokeWidth="2.5"
-          strokeLinejoin="round"
-        />
-      </svg>
-      <PixelIcon
-        name="star"
-        outline={PX_INK}
-        size={Math.max(32, Math.round(size / 16) * 16)}
-        className={cn("px-only", className)}
-        style={{ ...style, color, transform: undefined, rotate: "none" }}
+    <svg viewBox="0 0 40 40" width={size} height={size} className={cn("cartoon-only", className)} style={style} aria-hidden>
+      <path
+        d="M20 3 L24 15 L37 16 L27 24 L30 37 L20 29 L10 37 L13 24 L3 16 L16 15 Z"
+        fill={color}
+        stroke={INK}
+        strokeWidth="2.5"
+        strokeLinejoin="round"
       />
-    </>
+    </svg>
   );
 }
 

@@ -41,7 +41,7 @@ export function TimerBar({
       aria-label={`${left} seconds left`}
       className={cn("flex w-full max-w-3xl items-center gap-3", className)}
     >
-      <div className={cn("px-bar flex-1", flash && "px-flash")} data-tone={low ? "low" : undefined} aria-hidden>
+      <div className={cn("px-bar flex-1", flash && "px-bar-flash")} data-tone={low ? "low" : undefined} aria-hidden>
         {Array.from({ length: SEGMENTS }, (_, n) => (
           <span key={n} className="px-bar-seg" data-on={n < on ? "" : undefined} />
         ))}
