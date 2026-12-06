@@ -5,8 +5,8 @@ import type { RoomStatePlayer, TeamId } from "@/lib/game/types";
 import { cn } from "@/lib/utils";
 
 export const TEAM_META: Record<TeamId, { name: string; emoji: string; text: string; bg: string; ring: string }> = {
-  red: { name: "Team Red", emoji: "🔴", text: "text-red-400", bg: "bg-red-500/15", ring: "ring-red-500" },
-  blue: { name: "Team Blue", emoji: "🔵", text: "text-sky-400", bg: "bg-sky-500/15", ring: "ring-sky-500" },
+  red: { name: "Team Red", emoji: "🔴", text: "text-[var(--p-tomato-1,#f87171)]", bg: "bg-[var(--p-tomato-5,#7f1d1d)]", ring: "ring-[var(--p-tomato-3,#ef4444)]" },
+  blue: { name: "Team Blue", emoji: "🔵", text: "text-[var(--p-sky-2,#38bdf8)]", bg: "bg-[var(--p-sky-5,#0c4a6e)]", ring: "ring-[var(--p-sky-3,#0ea5e9)]" },
 };
 
 export function teamTotals(

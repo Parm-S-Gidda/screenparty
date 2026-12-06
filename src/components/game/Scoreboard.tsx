@@ -1,4 +1,5 @@
 "use client";
+import { PixelCounter } from "@/components/pixel/fx/PixelCounter";
 
 import { motion } from "framer-motion";
 import { AvatarBadge } from "./AvatarBadge";
@@ -106,7 +107,7 @@ export function Scoreboard({
             className={cn("font-score tabular-nums", compact ? "text-base" : "text-2xl")}
             style={{ color: "#1a1626" }}
           >
-            {p.score}
+            <PixelCounter value={p.score} />
           </span>
         </motion.div>
       ))}

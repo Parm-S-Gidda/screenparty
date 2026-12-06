@@ -1,4 +1,5 @@
 "use client";
+import { PixelCounter } from "@/components/pixel/fx/PixelCounter";
 
 // A contestant on stage: mascot + dark nameplate + optional score sticker.
 
@@ -53,7 +54,7 @@ export function PlayerStand({
         </span>
         {score !== undefined && (
           <span className="font-score text-base leading-tight tabular-nums" style={{ color: "var(--mustard)" }}>
-            {score}
+            <PixelCounter value={score} />
           </span>
         )}
       </div>
