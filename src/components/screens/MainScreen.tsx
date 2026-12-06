@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion, MotionConfig } from "framer-motion";
+import { AnimatePresence, motion, MotionConfig, useIsPresent } from "framer-motion";
 import { useRoomState } from "@/hooks/useRoomState";
 import { useVirtualHostDriver } from "@/hooks/useVirtualHostDriver";
 import { CaptionBar } from "@/components/game/CaptionBar";
@@ -31,13 +31,10 @@ import { RoughButton } from "@/components/cartoon/RoughButton";
 import { Mascot, type MascotExpression } from "@/components/cartoon/Mascot";
 import { PlayerStand } from "@/components/cartoon/PlayerStand";
 import { PhaseTimerBar } from "@/components/cartoon/TimerBar";
-import {
-  Burst,
-  DoodleStar,
-  ScribbleUnderline,
-  SpotRays,
-  StarField,
-} from "@/components/cartoon/Doodles";
+import { Burst, DoodleStar, ScribbleUnderline } from "@/components/cartoon/Doodles";
+import { PixelBackdrop, type BackdropScene } from "@/components/pixel/backdrops/PixelBackdrop";
+import { PixelSprite } from "@/components/pixel/PixelSprite";
+import { FxLayer, PixelCounter, ScreenTransition, afterimage, flash, fx, hitStop, shake } from "@/components/pixel/fx";
 import { cn } from "@/lib/utils";
 import {
   duckMusic,
@@ -135,10 +132,10 @@ export function MainScreen({ code, isOwner }: { code: string; isOwner: boolean }
     return (
       <Centered>
         <Panel tilt={-1} className="px-10 py-8 text-center">
-          <h1 className="font-display text-4xl" style={{ color: "#221f30" }}>
+          <h1 className="font-display text-4xl" style={{ color: "var(--ink)" }}>
             This room has expired
           </h1>
-          <p className="font-hand mt-2 text-xl" style={{ color: "#5a5370" }}>
+          <p className="font-hand mt-2 text-xl" style={{ color: "var(--ink-body)" }}>
             Create a new game from your dashboard.
           </p>
         </Panel>
@@ -154,24 +151,32 @@ export function MainScreen({ code, isOwner }: { code: string; isOwner: boolean }
   }
 
   const { session } = state;
-  const payload = session.payload;
   const tutorial = session.settings.tutorial !== false ? getTutorial(session.gameType, session.hostMode, session.settings) : null;
   const showTutorial = inTutorial && session.state === "LOBBY" && tutorial;
   const start = () => (tutorial ? setInTutorial(true) : act({ type: "START_GAME" }));
-  // remount + shake the stage when a new buzz lands
-  const shakeKey =
-    session.state === "PLAYER_BUZZED" && payload.buzz
-      ? `buzz-${payload.buzz.playerId}-${payload.buzz.attempt}`
-      : "steady";
+  const scene: BackdropScene =
+    session.state === "LOBBY" && !showTutorial
+      ? "lobby"
+      : session.state === "GAME_OVER"
+        ? "podium"
+        : session.gameType;
+  // buzz-in and buzzed share one wipe group so the buzz impact is never covered
+  const phaseKey = showTutorial
+    ? "tutorial"
+    : session.state === "PLAYER_BUZZED"
+      ? "BUZZ_OPEN"
+      : session.state;
+  const reveals = ["SHOW_ANSWER", "REVEAL", "HOL_REVEAL"];
 
   return (
     <MotionConfig reducedMotion="user">
       <main className="stage pixel stage-backdrop relative flex min-h-screen flex-col overflow-hidden p-5 md:p-7">
-        <SpotRays className="absolute left-0 top-0 h-full max-h-[100vh] w-[55vw]" />
-        <SpotRays flip className="absolute right-0 top-0 h-full max-h-[100vh] w-[55vw]" />
-        <StarField />
+        <PixelBackdrop scene={scene} />
+        <FxLayer />
+        <ScreenTransition trigger={phaseKey} variant={reveals.includes(session.state) ? "iris" : "dissolve"} />
 
         <header className="relative z-10 flex items-start justify-between gap-4">
+          <RoundStart roundKey={`${session.questionIndex}-${session.state === "LOBBY" || session.state === "GAME_OVER" ? session.state : "game"}`}>
           <RoundBanner
             title={GAME_TITLES[session.gameType]}
             subtitle={
@@ -184,19 +189,20 @@ export function MainScreen({ code, isOwner }: { code: string; isOwner: boolean }
                     : `${session.gameType === "buzz_trivia" ? "question" : "round"} ${session.questionIndex + 1} of ${session.questionCount}`
             }
           />
+          </RoundStart>
           <div className="flex items-start gap-3">
-            <TapedLabel tilt={1.5} color="#f5ecd4">
-              <span className="font-score block text-[10px] uppercase tracking-[0.3em]" style={{ color: "#8a7f63" }}>
+            <TapedLabel tilt={1.5} color="var(--cream)">
+              <span className="font-score block text-[8px] uppercase tracking-[0.3em]" style={{ color: "var(--ink-label)" }}>
                 room code
               </span>
-              <span className="font-display text-3xl tracking-[0.25em]" style={{ color: "#221f30" }}>
+              <span className="font-display text-3xl tracking-[0.25em]" style={{ color: "var(--ink)" }}>
                 {state.room.code}
               </span>
             </TapedLabel>
             {isOwner && session.state !== "LOBBY" && session.state !== "GAME_OVER" && (
               <button
                 onClick={() => act({ type: "END_GAME" })}
-                className="font-score mt-1 rounded-lg border-2 border-[var(--cream)]/40 px-2 py-1 text-xs uppercase tracking-widest opacity-60 transition hover:opacity-100"
+                className="px-btn font-score mt-1 bg-[var(--p-ink-3)] px-2 py-1 text-[8px] uppercase tracking-widest text-[var(--cream)] opacity-70 hover:opacity-100"
               >
                 End game
               </button>
@@ -204,7 +210,7 @@ export function MainScreen({ code, isOwner }: { code: string; isOwner: boolean }
             {isOwner && session.state === "LOBBY" && (
               <Link
                 href="/dashboard"
-                className="font-score mt-1 rounded-lg border-2 border-[var(--cream)]/40 px-2 py-1 text-xs uppercase tracking-widest opacity-60 transition hover:opacity-100"
+                className="px-btn font-score mt-1 bg-[var(--p-ink-3)] px-2 py-1 text-[8px] uppercase tracking-widest text-[var(--cream)] opacity-70 hover:opacity-100"
               >
                 ← Dashboard
               </Link>
@@ -212,7 +218,7 @@ export function MainScreen({ code, isOwner }: { code: string; isOwner: boolean }
             {session.state === "GAME_OVER" && (
               <Link
                 href={isOwner ? "/dashboard" : "/"}
-                className="font-score mt-1 rounded-lg border-2 border-[var(--cream)]/40 px-2 py-1 text-xs uppercase tracking-widest opacity-60 transition hover:opacity-100"
+                className="px-btn font-score mt-1 bg-[var(--p-ink-3)] px-2 py-1 text-[8px] uppercase tracking-widest text-[var(--cream)] opacity-70 hover:opacity-100"
               >
                 {isOwner ? "← Dashboard" : "← Leave"}
               </Link>
@@ -227,21 +233,19 @@ export function MainScreen({ code, isOwner }: { code: string; isOwner: boolean }
         )}
 
         <div
-          key={shakeKey}
           className={cn(
             "relative z-10 flex flex-1 flex-col items-center justify-center",
             // AI host: keep the stage clear of the fixed caption bubble at the
             // bottom so it never covers content (reserved even between lines
             // to avoid layout jumps). Two caption lines + tail ≈ 10rem.
-            (isVirtual || showTutorial) && "pb-40",
-            session.state === "PLAYER_BUZZED" && "anim-shake"
+            (isVirtual || showTutorial) && "pb-40"
           )}
         >
           <AnimatePresence mode="wait">
             <motion.div
               key={showTutorial ? "tutorial" : session.state}
-              initial={{ opacity: 0, y: 18, rotate: -0.5 }}
-              animate={{ opacity: 1, y: 0, rotate: 0 }}
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -18 }}
               transition={{ duration: 0.22 }}
               className="flex w-full max-w-5xl flex-col items-center"
@@ -277,7 +281,7 @@ function MusicVolumeSlider() {
   const [vol, setVol] = useState(() => getMusicVolume());
   return (
     <div className="absolute bottom-4 left-4 z-20 flex items-center gap-2 opacity-40 transition hover:opacity-100">
-      <span className="font-score text-[10px] uppercase tracking-[0.3em]" style={{ color: "var(--cream)" }}>
+      <span className="font-score text-[8px] uppercase tracking-[0.3em]" style={{ color: "var(--cream)" }}>
         music
       </span>
       <input
@@ -294,7 +298,7 @@ function MusicVolumeSlider() {
         }}
         className="music-slider h-1.5 w-28 cursor-pointer"
         style={{
-          background: `linear-gradient(to right, var(--mustard) ${vol * 100}%, rgba(245,236,212,.25) ${vol * 100}%)`,
+          background: `linear-gradient(to right, var(--mustard) ${vol * 100}%, var(--ink-soft) ${vol * 100}%)`,
         }}
       />
     </div>
@@ -304,9 +308,34 @@ function MusicVolumeSlider() {
 function Centered({ children }: { children: React.ReactNode }) {
   return (
     <main className="stage pixel stage-backdrop flex min-h-screen flex-col items-center justify-center p-6 text-center">
+      <PixelBackdrop scene="lobby" />
       {children}
     </main>
   );
+}
+
+// Round start: the header banner re-pops (stepped) with speed lines behind it
+// whenever the round/phase group changes, never on first paint.
+function RoundStart({ roundKey, children }: { roundKey: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    fx.at(ref.current, "speedLines", { color: "mustard" });
+  }, [roundKey]);
+  return (
+    <div ref={ref} key={roundKey} className="px-pop">
+      {children}
+    </div>
+  );
+}
+
+// a contestant's stand inside `root` (ContestantsRail tags them), for fx.at
+function standOf(root: HTMLElement | null, playerId: string | undefined) {
+  return root && playerId ? root.querySelector<HTMLElement>(`[data-stand="${playerId}"]`) : null;
 }
 
 export function StateView({
@@ -329,7 +358,8 @@ export function StateView({
     case "BUZZ_OPEN":
       return <BuzzOpenView state={state} isOwner={isOwner} act={act} />;
     case "PLAYER_BUZZED":
-      return <BuzzedView state={state} />;
+      // re-keyed per buzz so a steal replays the buzz pop, sound and FX once
+      return <BuzzedView key={`${session.payload.buzz?.playerId}-${session.payload.buzz?.attempt}`} state={state} />;
     case "SHOW_ANSWER":
       return <AnswerView state={state} />;
     case "COLLECTING":
@@ -420,15 +450,15 @@ function LobbyView({
   return (
     <div className="flex w-full flex-col items-center gap-8">
       <Panel tape tilt={-0.6} className="px-10 py-6 text-center md:px-16">
-        <p className="font-hand text-2xl" style={{ color: "#5a5370" }}>
-          Grab your phone → <span style={{ color: "#221f30" }}>{joinUrl}</span>
+        <p className="font-hand text-2xl" style={{ color: "var(--ink-body)" }}>
+          Grab your phone → <span style={{ color: "var(--ink)" }}>{joinUrl}</span>
         </p>
-        <p className="font-display mt-1 text-7xl tracking-[0.18em] md:text-8xl" style={{ color: "#221f30" }}>
+        <p className="font-display mt-1 text-7xl tracking-[0.18em] md:text-8xl" style={{ color: "var(--ink)" }}>
           {state.room.code}
         </p>
         <ScribbleUnderline className="mx-auto mt-1 w-2/3" />
-        <DoodleStar size={26} className="absolute -left-3 -top-4 -rotate-12" />
-        <DoodleStar size={20} color="#ee7c8e" className="absolute -bottom-3 -right-2 rotate-12" />
+        <DoodleStar size={26} className="absolute -left-3 -top-4" />
+        <DoodleStar size={20} color="var(--coral)" className="absolute -bottom-3 -right-2" />
       </Panel>
 
       {session.settings.teamsEnabled ? (
@@ -436,15 +466,12 @@ function LobbyView({
           {(["red", "blue"] as const).map((team) => (
             <div
               key={team}
-              className="panel-paper panel-grain p-4"
-              style={{
-                background: team === "red" ? "#3d2126" : "#1e2c40",
-                borderColor: team === "red" ? "#e2493b" : "#5aa9e6",
-              }}
+              className="px-frame px-dark p-4"
+              style={{ background: team === "red" ? "var(--p-tomato-5)" : "var(--p-sky-5)" }}
             >
               <p
                 className="font-display mb-3 text-center text-2xl uppercase tracking-wider"
-                style={{ color: team === "red" ? "#e2493b" : "#5aa9e6" }}
+                style={{ color: team === "red" ? "var(--p-tomato-2)" : "var(--p-sky-2)" }}
               >
                 {TEAM_META[team].name}
               </p>
@@ -452,8 +479,8 @@ function LobbyView({
                 <AnimatePresence>
                   {state.players
                     .filter((p) => p.team === team)
-                    .map((player, i) => (
-                      <LobbyPlayerCard key={player.id} player={player} state={state} isOwner={isOwner} act={act} tilt={i % 2 ? 1.5 : -1.5} />
+                    .map((player) => (
+                      <LobbyPlayerCard key={player.id} player={player} state={state} isOwner={isOwner} act={act} />
                     ))}
                 </AnimatePresence>
               </div>
@@ -463,8 +490,8 @@ function LobbyView({
       ) : (
         <div className="flex min-h-32 w-full flex-wrap items-end justify-center gap-5">
           <AnimatePresence>
-            {state.players.map((player, i) => (
-              <LobbyPlayerCard key={player.id} player={player} state={state} isOwner={isOwner} act={act} tilt={i % 2 ? 1.2 : -1.2} />
+            {state.players.map((player) => (
+              <LobbyPlayerCard key={player.id} player={player} state={state} isOwner={isOwner} act={act} />
             ))}
           </AnimatePresence>
           {state.players.length === 0 && (
@@ -508,47 +535,54 @@ function LobbyPlayerCard({
   state,
   isOwner,
   act,
-  tilt = 0,
 }: {
   player: RoomStateResponse["players"][number];
   state: RoomStateResponse;
   isOwner: boolean;
   act: (action: GameAction) => Promise<void>;
-  tilt?: number;
 }) {
   const session = state.session!;
+  const ref = useRef<HTMLDivElement>(null);
+  // AnimatePresence keeps a leaving card mounted: it plays despawn, then fades
+  const present = useIsPresent();
+  useEffect(() => {
+    fx.at(ref.current?.querySelector(".px-sprite"), present ? "spawnPoof" : "despawnPoof");
+  }, [present]);
   return (
     <motion.div
+      ref={ref}
       layout
-      initial={{ opacity: 0, scale: 0.4, y: 20 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.4 }}
-      transition={{ type: "spring", stiffness: 320, damping: 20 }}
-      className="group relative"
+      exit={{ opacity: 0, transition: { delay: 0.42, duration: 0 } }}
+      className="group relative flex flex-col items-center"
     >
-      <PlayerStand
+      <PixelSprite
         avatarId={player.avatarId}
-        name={player.username}
-        expression="idle"
-        tilt={tilt}
-        team={player.team}
-        highlight={player.isHost}
-      >
-        {player.isHost && (
-          <span
-            className="font-score absolute -right-3 -top-2 rotate-6 rounded-md border-2 border-[#221f30] px-1.5 py-0.5 text-[10px] uppercase tracking-widest"
-            style={{ background: "var(--mustard)", color: "#221f30", boxShadow: "2px 2px 0 rgba(0,0,0,.4)" }}
-          >
-            Host
-          </span>
+        animation={present ? "spawn" : "despawn"}
+        then={present ? "idle" : undefined}
+        size={64}
+      />
+      <div
+        className={cn(
+          "nameplate mt-1.5 flex min-w-20 flex-col items-center px-3 py-1",
+          player.isHost && "outline-4 outline-offset-2 outline-[var(--mustard)]"
         )}
-      </PlayerStand>
+        data-team={player.team ?? undefined}
+      >
+        <span className="font-display max-w-28 truncate text-sm uppercase leading-tight tracking-wide">
+          {player.username}
+        </span>
+      </div>
+      {player.isHost && (
+        <span className="px-badge font-score absolute -right-3 -top-2 px-1.5 py-0.5 text-[8px] uppercase tracking-widest" style={{ background: "var(--mustard)", color: "var(--ink)" }}>
+          Host
+        </span>
+      )}
       {isOwner && (
         <div className="absolute -top-6 left-1/2 flex -translate-x-1/2 gap-1 opacity-0 transition group-hover:opacity-100">
           {["buzz_trivia", "ttal"].includes(session.gameType) && session.hostMode === "self" && !player.isHost && (
             <button
               onClick={() => act({ type: "SELECT_HOST", playerId: player.id })}
-              className="font-score rounded border-2 border-[#221f30] bg-[var(--mustard)] px-1.5 py-0.5 text-[10px] uppercase text-[#221f30]"
+              className="px-btn font-score bg-[var(--mustard)] px-1.5 py-0.5 text-[8px] uppercase text-[var(--ink)]"
             >
               host
             </button>
@@ -558,7 +592,7 @@ function LobbyPlayerCard({
               onClick={() =>
                 act({ type: "SET_TEAM", playerId: player.id, team: player.team === "red" ? "blue" : "red" })
               }
-              className="font-score rounded border-2 border-[#221f30] bg-[var(--paper)] px-1.5 py-0.5 text-[10px] uppercase text-[#221f30]"
+              className="px-btn font-score bg-[var(--paper)] px-1.5 py-0.5 text-[8px] uppercase text-[var(--ink)]"
             >
               ⇄
             </button>
@@ -571,7 +605,7 @@ function LobbyPlayerCard({
                 body: JSON.stringify({ playerId: player.id }),
               });
             }}
-            className="font-score rounded border-2 border-[#221f30] bg-[var(--tomato)] px-1.5 py-0.5 text-[10px] uppercase text-[var(--cream)]"
+            className="px-btn font-score bg-[var(--tomato)] px-1.5 py-0.5 text-[8px] uppercase text-[var(--cream)]"
           >
             kick
           </button>
@@ -600,18 +634,18 @@ function ContestantsRail({ state }: { state: RoomStateResponse }) {
 
   return (
     <div className="mt-8 flex w-full flex-wrap items-end justify-center gap-4 md:gap-6">
-      {state.players.map((p, i) => (
-        <PlayerStand
-          key={p.id}
-          avatarId={p.avatarId}
-          name={p.username}
-          score={scoreOf.get(p.id) ?? 0}
-          expression={expressionFor(p.id)}
-          size={64}
-          tilt={i % 2 ? 1 : -1}
-          team={p.team}
-          highlight={payload.buzz?.playerId === p.id && session.state === "PLAYER_BUZZED"}
-        />
+      {state.players.map((p) => (
+        <div key={p.id} data-stand={p.id}>
+          <PlayerStand
+            avatarId={p.avatarId}
+            name={p.username}
+            score={scoreOf.get(p.id) ?? 0}
+            expression={expressionFor(p.id)}
+            size={64}
+            team={p.team}
+            highlight={payload.buzz?.playerId === p.id && session.state === "PLAYER_BUZZED"}
+          />
+        </div>
       ))}
     </div>
   );
@@ -633,7 +667,7 @@ function QuestionBoard({
         color="var(--mustard)"
         className="absolute -top-5 left-8 z-10"
       >
-        <span className="font-display text-lg uppercase tracking-wider" style={{ color: "#221f30" }}>
+        <span className="font-display text-lg uppercase tracking-wider" style={{ color: "var(--ink)" }}>
           {label}
         </span>
       </TapedLabel>
@@ -643,12 +677,12 @@ function QuestionBoard({
             "font-display text-balance leading-tight",
             small ? "text-3xl md:text-4xl" : "text-4xl md:text-6xl"
           )}
-          style={{ color: "#221f30" }}
+          style={{ color: "var(--ink)" }}
         >
           {text}
         </h2>
-        <DoodleStar size={22} className="absolute -left-2 top-6 -rotate-12 opacity-80" color="#2fa8a0" />
-        <DoodleStar size={18} className="absolute -right-2 bottom-5 rotate-12 opacity-80" color="#ee7c8e" />
+        <DoodleStar size={22} className="absolute -left-2 top-6 opacity-80" color="var(--teal)" />
+        <DoodleStar size={18} className="absolute -right-2 bottom-5 opacity-80" color="var(--coral)" />
       </Panel>
     </div>
   );
@@ -660,7 +694,7 @@ function PreviewView({ state }: { state: RoomStateResponse }) {
     <div className="flex flex-col items-center gap-6 text-center">
       <div className="anim-wobble">
         <TapedLabel tilt={0} color="var(--cream)" className="px-8 py-4">
-          <span className="font-display text-4xl" style={{ color: "#221f30" }}>
+          <span className="font-display text-4xl" style={{ color: "var(--ink)" }}>
             Question {session.questionIndex + 1} of {session.questionCount}
           </span>
         </TapedLabel>
@@ -723,6 +757,16 @@ function BuzzOpenView({
     ? state.players.find((p) => p.id === payload.lastResult!.playerId)
     : null;
 
+  // wrong answer reopened the buzzers: smoke puff on the missed player's stand
+  const rootRef = useRef<HTMLDivElement>(null);
+  const wrongAt = wrongPlayer ? payload.lastResult!.at : null;
+  const wrongId = wrongPlayer?.id;
+  useEffect(() => {
+    if (!wrongAt) return;
+    fx.at(standOf(rootRef.current, wrongId), "smoke");
+    shake(1);
+  }, [wrongAt, wrongId]);
+
   // question-revealed sting on a fresh question (not on steal reopens, which
   // get the wrong-answer pop instead)
   const freshQuestion = !payload.lastResult;
@@ -733,7 +777,7 @@ function BuzzOpenView({
   }, []);
 
   return (
-    <div className="flex w-full flex-col items-center gap-6">
+    <div ref={rootRef} className="flex w-full flex-col items-center gap-6">
       <QuestionBoard text={payload.question?.text ?? ""} label={`Question ${session.questionIndex + 1}`} />
       <PhaseTimerBar state={state} />
 
@@ -744,14 +788,14 @@ function BuzzOpenView({
       )}
 
       <motion.div
-        animate={{ scale: [1, 1.07, 1], rotate: [-1, 1, -1] }}
-        transition={{ repeat: Infinity, duration: 1.1 }}
+        animate={{ scale: [1, 1.07, 1] }}
+        transition={{ repeat: Infinity, duration: 1.1, ease: (t) => Math.round(t * 4) / 4 }}
         className="text-center"
       >
         <p className="font-display text-4xl uppercase tracking-wider md:text-5xl" style={{ color: "var(--mustard)" }}>
           Buzz in now!
         </p>
-        <ScribbleUnderline className="mx-auto w-52" color="#f0b429" />
+        <ScribbleUnderline className="mx-auto w-52" color="var(--mustard)" />
       </motion.div>
 
       <ContestantsRail state={state} />
@@ -773,42 +817,66 @@ function BuzzedView({ state }: { state: RoomStateResponse }) {
   );
   const bannerDelay = directSteal ? 2.6 : 1.7;
 
+  // buzz lands (once per mount; StateView re-keys this view per buzz): freeze
+  // frame, impact + speed lines on the buzzer's stand, a 1 art px shake. A direct
+  // steal is a miss first: smoke on the player who just got it wrong.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const bannerRef = useRef<HTMLDivElement>(null);
+  const missedId = directSteal ? payload.lastResult?.playerId : undefined;
+  const buzzerId = buzzer?.id;
+  useEffect(() => {
+    // let the phase enter (0.22s) settle so particles land on the stands
+    const t = setTimeout(() => {
+      const stand = standOf(rootRef.current, missedId ?? buzzerId);
+      if (missedId) {
+        fx.at(stand, "smoke");
+        shake(1);
+        return;
+      }
+      hitStop(70);
+      fx.at(stand, "impactFlash", { color: "mustard" });
+      fx.at(stand, "speedLines", { color: "mustard" });
+      shake(1);
+    }, 260);
+    const a = setTimeout(() => afterimage(bannerRef.current, 250), bannerDelay * 1000);
+    return () => {
+      clearTimeout(t);
+      clearTimeout(a);
+    };
+  }, [missedId, buzzerId, bannerDelay]);
+
   if (!buzzer) return null;
 
   return (
-    <div className="relative flex w-full flex-col items-center gap-6">
+    <div ref={rootRef} className="relative flex w-full flex-col items-center gap-6">
       <div className="w-full max-w-4xl">
         <QuestionBoard text={payload.question?.text ?? ""} label={`Question ${session.questionIndex + 1}`} />
       </div>
 
       <motion.div
+        ref={bannerRef}
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: bannerDelay }}
       >
         <Panel tilt={-1} className="flex items-center gap-4 px-6 py-3">
-          <motion.div
-            animate={{ rotate: [-4, 4, -4] }}
-            transition={{ repeat: Infinity, duration: 1.4 }}
-          >
-            <Mascot avatarId={buzzer.avatarId} expression="buzzed" size={60} />
-          </motion.div>
+          <Mascot avatarId={buzzer.avatarId} expression="buzzed" size={64} />
           <div className="text-left">
             <p
               className={cn(
                 "font-display uppercase leading-none",
                 buzzer.username.length > 10 ? "text-xl md:text-2xl" : "text-2xl md:text-3xl"
               )}
-              style={{ color: "#221f30" }}
+              style={{ color: "var(--ink)" }}
             >
               {directSteal ? `${buzzer.username}'s turn!` : `${buzzer.username} buzzed in!`}
             </p>
-            <p className="font-hand animate-pulse text-xl leading-tight" style={{ color: "#8a2f24" }}>
+            <p className="font-hand animate-pulse text-xl leading-tight" style={{ color: "var(--p-tomato-4)" }}>
               {session.hostMode === "virtual"
                 ? "waiting on their answer…"
                 : "answer out loud!"}
             </p>
-            <p className="font-score text-[10px] uppercase tracking-[0.25em]" style={{ color: "#5a5370" }}>
+            <p className="font-score text-[8px] uppercase tracking-[0.25em]" style={{ color: "var(--ink-body)" }}>
               {ordinal(payload.buzz?.buzzOrder ?? 1)} to buzz
               {payload.buzz && payload.buzz.attempt > 1 && ` · attempt ${payload.buzz.attempt}`}
             </p>
@@ -844,8 +912,35 @@ function AnswerView({ state }: { state: RoomStateResponse }) {
     return () => clearTimeout(timer);
   }, [revealDelay]);
 
+  // verdict FX on mount (in step with the StampPop sound), then a shockwave
+  // on the answer card as it lands. Mounts once per SHOW_ANSWER.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const answerRef = useRef<HTMLDivElement>(null);
+  const verdict = payload.skipped ? "skip" : resultPlayer && result ? (result.correct ? "right" : "wrong") : null;
+  const verdictId = result?.playerId;
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const stand = standOf(rootRef.current, verdictId);
+      if (verdict === "right") {
+        hitStop(80);
+        flash();
+        fx.at(stand, "burst", { color: "teal" });
+        fx.at(stand, "shockwave", { color: "teal" });
+        fx.at(stand, "sparkle", { color: "mustard" });
+      } else if (verdict === "wrong") {
+        fx.at(stand, "smoke");
+        shake(1);
+      }
+    }, 260);
+    const r = setTimeout(() => fx.at(answerRef.current, "shockwave", { color: "leaf" }), revealDelay * 1000 + 200);
+    return () => {
+      clearTimeout(t);
+      clearTimeout(r);
+    };
+  }, [verdict, verdictId, revealDelay]);
+
   return (
-    <div className="flex w-full flex-col items-center gap-5">
+    <div ref={rootRef} className="flex w-full flex-col items-center gap-5">
       <div className="w-full max-w-3xl opacity-70">
         <QuestionBoard small text={payload.question?.text ?? ""} label={`Question ${session.questionIndex + 1}`} />
       </div>
@@ -869,7 +964,7 @@ function AnswerView({ state }: { state: RoomStateResponse }) {
           animate={{ opacity: 1 }}
           transition={{ delay: revealDelay }}
           className="font-hand text-2xl"
-          style={{ color: result.correct ? "#a9d18e" : "var(--coral)" }}
+          style={{ color: result.correct ? "var(--p-leaf-2)" : "var(--coral)" }}
         >
           {result.points > 0 ? `+${result.points} points` : `${result.points} points`}
         </motion.p>
@@ -877,16 +972,17 @@ function AnswerView({ state }: { state: RoomStateResponse }) {
 
       {/* answer reveal */}
       <motion.div
-        initial={{ y: 26, opacity: 0, rotate: 2 }}
-        animate={{ y: 0, opacity: 1, rotate: 0.8 }}
+        ref={answerRef}
+        initial={{ y: 26, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
         transition={{ delay: revealDelay, type: "spring", stiffness: 300, damping: 18 }}
         className="relative"
       >
-        <TapedLabel tilt={0.8} color="#dff0d0" className="px-8 py-4">
-          <span className="font-score block text-xs uppercase tracking-[0.3em]" style={{ color: "#3e8e2f" }}>
+        <TapedLabel tilt={0.8} color="var(--p-leaf-1)" className="px-8 py-4">
+          <span className="font-score block text-[8px] uppercase tracking-[0.3em]" style={{ color: "var(--p-leaf-5)" }}>
             the answer
           </span>
-          <span className="font-display text-4xl md:text-5xl" style={{ color: "#221f30" }}>
+          <span className="font-display text-4xl md:text-5xl" style={{ color: "var(--ink)" }}>
             {payload.answer?.text}
           </span>
         </TapedLabel>
@@ -919,7 +1015,7 @@ function ScoreboardView({
     <div className="flex w-full max-w-2xl flex-col items-center gap-4">
       <div className="relative">
         <h2 className="font-display text-5xl uppercase tracking-wide">Scoreboard</h2>
-        <ScribbleUnderline className="w-full" color="#2fa8a0" />
+        <ScribbleUnderline className="w-full" color="var(--teal)" />
       </div>
       {session.settings.teamsEnabled && <TeamTotalsBar players={state.players} scores={state.scores} />}
       <Scoreboard players={state.players} scores={state.scores} />
@@ -947,34 +1043,50 @@ function GameOverView({ state, isOwner }: { state: RoomStateResponse; isOwner: b
     : null;
   const ranked = rankPlayers(players, scores);
 
+  // winner moment, once on mount: burst + shockwave on the winner, one flash
+  // and a shake, then a slow star drift while the podium stays up
+  const winRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      flash();
+      fx.at(winRef.current, "burst", { color: "mustard" });
+      fx.at(winRef.current, "shockwave", { color: "mustard" });
+      shake(2);
+    }, 400);
+    const stop = fx.ambient("stars");
+    return () => {
+      clearTimeout(t);
+      stop();
+    };
+  }, []);
+
   if (teamResult) {
     const winnerTeam = teamResult.winner;
     return (
       <div className="flex w-full flex-col items-center gap-7">
         <Confetti />
-        <Burst color={winnerTeam === "tie" ? "var(--teal)" : winnerTeam === "red" ? "#e2493b" : "#5aa9e6"} className="min-w-80">
-          <p className="font-display text-4xl uppercase leading-tight md:text-5xl" style={{ color: "#221f30" }}>
+        <div ref={winRef}>
+        <Burst color={winnerTeam === "tie" ? "var(--teal)" : winnerTeam === "red" ? "var(--tomato)" : "var(--sky)"} className="min-w-80">
+          <p className="font-display text-4xl uppercase leading-tight md:text-5xl" style={{ color: "var(--ink)" }}>
             {winnerTeam === "tie" ? "Dead heat!" : `${TEAM_META[winnerTeam].name} wins!`}
           </p>
         </Burst>
+        </div>
         <div className="flex items-end gap-8">
           {(["red", "blue"] as const).map((team) => (
             <div
               key={team}
-              className="panel-paper panel-grain flex w-64 flex-col items-center gap-3 p-6"
+              className="px-frame px-dark flex w-64 flex-col items-center gap-3 p-6"
               style={{
-                background: team === "red" ? "#e2493b" : "#5aa9e6",
-                transform: `rotate(${team === "red" ? -1.5 : 1.5}deg)`,
-                outline: winnerTeam === team ? "5px solid var(--mustard)" : undefined,
-                outlineOffset: 4,
+                background: team === "red" ? "var(--tomato)" : "var(--sky)",
+                outline: winnerTeam === team ? "var(--px) solid var(--mustard)" : undefined,
+                outlineOffset: "calc(var(--px) * 2)",
               }}
             >
-              <p className="font-display text-2xl uppercase" style={{ color: "#f5ecd4" }}>
+              <p className="font-display text-2xl uppercase" style={{ color: "var(--cream)" }}>
                 {TEAM_META[team].name}
               </p>
-              <p className="font-score text-6xl tabular-nums" style={{ color: "#221f30" }}>
-                {teamResult.totals[team]}
-              </p>
+              <PixelCounter value={teamResult.totals[team]} className="font-score text-5xl" />
               <div className="flex flex-wrap justify-center gap-1">
                 {players
                   .filter((p) => p.team === team)
@@ -983,8 +1095,7 @@ function GameOverView({ state, isOwner }: { state: RoomStateResponse; isOwner: b
                       key={p.id}
                       avatarId={p.avatarId}
                       expression={winnerTeam === team ? "winner" : "incorrect"}
-                      size={44}
-                      animate={false}
+                      size={64}
                     />
                   ))}
               </div>
@@ -992,7 +1103,7 @@ function GameOverView({ state, isOwner }: { state: RoomStateResponse; isOwner: b
           ))}
         </div>
         <div className="w-full max-w-md">
-          <p className="font-score mb-2 text-center text-xs uppercase tracking-[0.3em]" style={{ color: "var(--muted-foreground)" }}>
+          <p className="font-score mb-2 text-center text-[8px] uppercase tracking-[0.3em]" style={{ color: "var(--muted-foreground)" }}>
             top scorers
           </p>
           <Scoreboard players={players} scores={scores} compact />
@@ -1006,6 +1117,7 @@ function GameOverView({ state, isOwner }: { state: RoomStateResponse; isOwner: b
     <div className="flex w-full flex-col items-center gap-8">
       <Confetti />
       <motion.div
+        ref={winRef}
         initial={{ scale: 0.6, opacity: 0, y: 14 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
         transition={{ type: "spring", stiffness: 260, damping: 15 }}
@@ -1021,7 +1133,7 @@ function GameOverView({ state, isOwner }: { state: RoomStateResponse; isOwner: b
             "font-display uppercase leading-tight",
             (winnerNames?.length ?? 0) > 12 ? "text-4xl md:text-6xl" : "text-6xl md:text-8xl"
           )}
-          style={{ color: "var(--cream)", textShadow: "4px 4px 0 #221f30" }}
+          style={{ color: "var(--cream)" }}
         >
           {winnerNames ?? "Game over!"}
         </h2>
@@ -1030,7 +1142,7 @@ function GameOverView({ state, isOwner }: { state: RoomStateResponse; isOwner: b
             {winners!.playerIds.length > 1 ? "tie for the win!" : "takes the crown!"}
           </p>
         )}
-        <ScribbleUnderline className="mx-auto w-64" color="#f0b429" />
+        <ScribbleUnderline className="mx-auto w-64" color="var(--mustard)" />
       </motion.div>
       <Podium podium={podium} players={players} />
       {ranked.length > 3 && (

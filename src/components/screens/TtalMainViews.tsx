@@ -7,12 +7,25 @@ import { Button } from "@/components/ui/button";
 import { AvatarBadge } from "@/components/game/AvatarBadge";
 import { PhaseTimerBar } from "@/components/cartoon/TimerBar";
 import { playSfx, preloadSfx } from "@/lib/sfx";
+import { PixelCounter, fx, hitStop, flash } from "@/components/pixel/fx";
 import type { GameAction, RoomStateResponse } from "@/lib/game/types";
 import { cn } from "@/lib/utils";
 
 // Two Truths and a Lie, main screen views.
 
 const LETTERS = ["A", "B", "C"];
+
+// statement letter chip (A/B/C)
+export function LetterChip({ letter, className, style }: { letter: string; className?: string; style?: React.CSSProperties }) {
+  return (
+    <span
+      className={cn("px-badge font-display flex shrink-0 items-center justify-center", className)}
+      style={{ background: "var(--mustard)", color: "var(--ink)", ...style }}
+    >
+      {letter}
+    </span>
+  );
+}
 
 export function oddLabel(state: RoomStateResponse, capital = false): string {
   const twoLies = state.session?.settings.variation === "two_lies";
@@ -23,16 +36,30 @@ export function oddLabel(state: RoomStateResponse, capital = false): string {
 export function TtalCollectingView({ state }: { state: RoomStateResponse }) {
   const submitted = new Set(state.ttal?.submittedPlayerIds ?? []);
   const twoLies = state.session?.settings.variation === "two_lies";
+
+  // statements locked in: sparkle on each newly-ready player (ids, so polls never refire)
+  const rootRef = useRef<HTMLDivElement>(null);
+  const seen = useRef<Set<string> | null>(null);
+  const submittedKey = [...submitted].sort().join(",");
+  useEffect(() => {
+    const ids = submittedKey ? submittedKey.split(",") : [];
+    const prev = seen.current;
+    seen.current = new Set(ids);
+    if (!prev) return;
+    for (const id of ids) {
+      if (!prev.has(id)) fx.at(rootRef.current?.querySelector(`[data-chip="${id}"]`), "sparkle", { count: 3 });
+    }
+  }, [submittedKey]);
   const rounds = state.session?.settings.rounds ?? 1;
   const turnsPerRound = rounds > 0 ? (state.session?.questionCount ?? 0) / rounds : 0;
   const roundNumber =
     turnsPerRound > 0 ? Math.floor((state.session?.questionIndex ?? 0) / turnsPerRound) + 1 : 1;
 
   return (
-    <div className="flex w-full flex-col items-center gap-8">
+    <div ref={rootRef} className="flex w-full flex-col items-center gap-8">
       <div className="text-center">
         {rounds > 1 && (
-          <p className="font-score text-lg uppercase tracking-[0.3em] text-muted-foreground">
+          <p className="font-score text-base uppercase tracking-[0.3em] text-muted-foreground">
             Round {roundNumber} of {rounds}
           </p>
         )}
@@ -47,7 +74,7 @@ export function TtalCollectingView({ state }: { state: RoomStateResponse }) {
       <div className="flex flex-wrap justify-center gap-4">
         {state.players.map((p) => (
           <div key={p.id} className="flex w-24 flex-col items-center gap-2">
-            <div className="relative">
+            <div data-chip={p.id} className={cn("relative", submitted.has(p.id) && "px-bounce")}>
               <AvatarBadge avatarId={p.avatarId} size="lg" className={cn(!submitted.has(p.id) && "opacity-50")} />
               {submitted.has(p.id) && <DoneCheck />}
             </div>
@@ -103,12 +130,7 @@ export function TtalVotingView({
             transition={{ delay: i * 0.25 }}
             className="panel-paper panel-grain flex items-center gap-4 bg-card px-6 py-4"
           >
-            <span
-              className="font-display flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-[3px] border-[#221f30] pt-1 text-2xl"
-              style={{ background: "var(--mustard)", color: "#221f30", boxShadow: "2px 2px 0 rgba(0,0,0,.35)" }}
-            >
-              {LETTERS[i]}
-            </span>
+            <LetterChip letter={LETTERS[i]} className="h-11 w-11 text-2xl" />
             <p className="font-hand text-3xl leading-snug">{s.text}</p>
           </motion.div>
         ))}
@@ -119,7 +141,7 @@ export function TtalVotingView({
       <div className="flex flex-col items-center gap-3">
         <div className="flex items-center gap-6">
           <p className="font-score text-xl uppercase tracking-wider tabular-nums text-muted-foreground">
-            {ttal?.votesIn ?? 0} of {ttal?.votersNeeded ?? 0} votes in
+            <PixelCounter value={ttal?.votesIn ?? 0} /> of {ttal?.votersNeeded ?? 0} votes in
           </p>
           {isOwner && session.hostMode === "self" && !hasPlayerHost && (ttal?.votesIn ?? 0) > 0 && (
             <Button variant="outline" onClick={() => act({ type: "REVEAL_ROUND" })}>
@@ -170,6 +192,8 @@ export function TtalRevealView({
   // identities; timers only clear on unmount so staggered pops aren't cut off.
   const playedPhase = useRef(0);
   const soundTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const card = (id: string) => rootRef.current?.querySelector(`[data-stmt="${id}"]`);
   useEffect(() => {
     const timers = soundTimers.current;
     return () => timers.forEach(clearTimeout);
@@ -194,6 +218,15 @@ export function TtalRevealView({
           // truth in two-lies), it gets the "correct" chime, the decoys buzz,
           // regardless of which badge label they carry
           playSfx(id === reveal.oddStatementId ? "correct" : "error");
+          // the odd one out lands hard; decoys just puff
+          if (id === reveal.oddStatementId) {
+            hitStop(75);
+            flash();
+            fx.at(card(id), "impactFlash", { color: "mustard" });
+            fx.at(card(id), "burst", { color: twoLies ? "leaf" : "tomato" });
+          } else {
+            fx.at(card(id), "dust");
+          }
         }
       } else {
         // final beat: guessers cash in, then the subject's coins rain down
@@ -203,8 +236,15 @@ export function TtalRevealView({
         reveal.fooledVoterIds.forEach((_, i) => {
           soundTimers.current.push(setTimeout(() => playSfx("collect"), 1000 + i * 350));
         });
+        if (reveal.subjectPoints > 0) {
+          const n = reveal.fooledVoterIds.length;
+          soundTimers.current.push(
+            setTimeout(() => fx.at(rootRef.current?.querySelector("[data-subject]"), "sparkle", { color: "mustard" }), 1000 + n * 350)
+          );
+        }
       }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- card/twoLies are stable per round
   }, [phase, sequence, reveal]);
 
   if (!round || !reveal) return null;
@@ -213,7 +253,7 @@ export function TtalRevealView({
   const done = phase >= totalPhases;
 
   return (
-    <div className="flex w-full flex-col items-center gap-5">
+    <div ref={rootRef} className="flex w-full flex-col items-center gap-5">
       <h2 className="font-display text-3xl uppercase tracking-wide md:text-4xl">
         {subject?.username}&apos;s results are…
       </h2>
@@ -226,25 +266,20 @@ export function TtalRevealView({
           const votersShown = phase > step * 2;
           const stamped = phase > step * 2 + 1;
           const voters = reveal.votes.filter((v) => v.statementId === s.id);
-          const verdictColor = isTrue ? "#3e8e2f" : "#c93a2c";
+          const verdictColor = isTrue ? "var(--p-leaf-4)" : "var(--p-tomato-3)";
           return (
             <div
               key={s.id}
-              className="panel-paper panel-grain relative flex items-center gap-4 px-6 py-4"
+              data-stmt={s.id}
+              className="panel-paper relative flex items-center gap-4 px-6 py-4"
               style={{
                 background: "var(--cream)",
-                borderWidth: 6,
-                borderColor: stamped ? verdictColor : undefined,
-                transition: "border-color 0.25s ease",
-              }}
->
-              <span
-                className="font-display flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-[3px] border-[#221f30] pt-1 text-2xl"
-                style={{ background: "var(--mustard)", color: "#221f30", boxShadow: "2px 2px 0 rgba(0,0,0,.35)" }}
-              >
-                {LETTERS[i]}
-              </span>
-              <p className="font-hand flex-1 text-2xl leading-snug md:text-3xl" style={{ color: "#221f30" }}>
+                // the frame itself turns the verdict colour, 1 art px wider
+                ...(stamped ? { "--frame": verdictColor, outline: `var(--px) solid ${verdictColor}` } : {}),
+              } as React.CSSProperties}
+            >
+              <LetterChip letter={LETTERS[i]} className="h-11 w-11 text-2xl" />
+              <p className="font-hand flex-1 text-2xl leading-snug md:text-3xl" style={{ color: "var(--ink)" }}>
                 {s.text}
               </p>
               <div className="flex min-h-9 -space-x-2">
@@ -274,12 +309,8 @@ export function TtalRevealView({
                     initial={{ y: "-110%" }}
                     animate={{ y: 0 }}
                     transition={{ type: "spring", stiffness: 380, damping: 22 }}
-                    className="font-display rounded-b-lg px-5 pb-1 pt-0.5 text-xl uppercase tracking-wider"
-                    style={{
-                      background: verdictColor,
-                      color: "var(--cream)",
-                      boxShadow: "2px 2px 0 rgba(0,0,0,.25)",
-                    }}
+                    className="font-display px-5 pb-1 pt-0.5 text-xl uppercase tracking-wider"
+                    style={{ background: verdictColor, color: "var(--cream)" }}
                   >
                     {isTrue ? "True" : "False"}
                   </motion.div>
@@ -287,11 +318,11 @@ export function TtalRevealView({
               )}
               {done && isOdd && reveal.correctVoterIds.length > 0 && (
                 <motion.div
-                  initial={{ scale: 0, rotate: 30 }}
-                  animate={{ scale: 1, rotate: 10 }}
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
                   transition={{ type: "spring", stiffness: 380, damping: 14, delay: 0.3 }}
-                  className="font-score pointer-events-none absolute -right-4 -top-5 rounded-lg border-[3px] border-[#221f30] px-3 py-0.5 text-2xl tabular-nums"
-                  style={{ background: "#3e8e2f", color: "var(--cream)", boxShadow: "2px 2px 0 rgba(0,0,0,.4)" }}
+                  className="px-badge font-score pointer-events-none absolute -right-4 -top-5 px-3 py-0.5 text-2xl tabular-nums"
+                  style={{ background: "var(--p-leaf-4)", color: "var(--cream)" }}
                 >
                   +{reveal.guesserPoints}
                   {reveal.correctVoterIds.length > 1 && ` ×${reveal.correctVoterIds.length}`}
@@ -308,7 +339,7 @@ export function TtalRevealView({
           animate={{ opacity: 1, y: 0 }}
           className="flex flex-col items-center gap-1"
         >
-          <div className="relative">
+          <div data-subject className="relative">
             <AvatarBadge
               avatarId={subject?.avatarId ?? ""}
               size="md"
@@ -322,7 +353,7 @@ export function TtalRevealView({
                   animate={{ opacity: [0, 1, 1, 0], y: 0, scale: [1, 1, 1, 0.4] }}
                   transition={{ duration: 0.9, delay: 0.4 + i * 0.35, ease: "easeIn" }}
                   className="font-score block text-3xl tabular-nums"
-                  style={{ color: "var(--mustard)", textShadow: "2px 2px 0 rgba(0,0,0,.5)" }}
+                  style={{ color: "var(--mustard)" }}
                 >
                   +{reveal.fooledVoterIds.length > 0 ? reveal.subjectPoints / reveal.fooledVoterIds.length : 0}
                 </motion.span>
@@ -338,8 +369,8 @@ export function TtalRevealView({
                   damping: 14,
                   delay: 0.4 + reveal.fooledVoterIds.length * 0.35 + 0.6,
                 }}
-                className="font-score absolute -right-10 -top-2 rotate-6 rounded-lg border-[3px] border-[#221f30] px-2 py-0.5 text-xl tabular-nums"
-                style={{ background: "var(--mustard)", color: "#221f30", boxShadow: "2px 2px 0 rgba(0,0,0,.4)" }}
+                className="px-badge font-score absolute -right-10 -top-2 px-2 py-0.5 text-xl tabular-nums"
+                style={{ background: "var(--mustard)", color: "var(--ink)" }}
               >
                 +{reveal.subjectPoints}
               </motion.span>

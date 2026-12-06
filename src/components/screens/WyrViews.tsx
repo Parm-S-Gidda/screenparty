@@ -1,18 +1,19 @@
 "use client";
 
 import { PhaseTimerBar } from "@/components/cartoon/TimerBar";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { AvatarBadge } from "@/components/game/AvatarBadge";
 import { sendAction } from "@/lib/gameClient";
 import type { GameAction, RoomStateResponse } from "@/lib/game/types";
 import { cn } from "@/lib/utils";
+import { PixelCounter, fx, hitStop, shake } from "@/components/pixel/fx";
 
 // Majority Would You Rather, main screen + phone views.
 
 // flat screen-print paper colours per side
-const SIDE_FILL = { a: "#2fa8a0", b: "#e2493b" } as const;
+const SIDE_FILL = { a: "var(--teal)", b: "var(--tomato)" } as const;
 
 // --- main screen -------------------------------------------------------------
 
@@ -46,7 +47,7 @@ export function WyrChoosingView({
       </p>
       <div className="flex items-center gap-6">
         <p className="font-score text-xl uppercase tracking-wider tabular-nums text-muted-foreground">
-          {answered} of {state.players.length} answered
+          <PixelCounter value={answered} /> of {state.players.length} answered
         </p>
         {isOwner && session.hostMode === "self" && answered > 0 && (
           <Button variant="outline" onClick={() => act({ type: "REVEAL_ROUND" })}>
@@ -72,30 +73,27 @@ function OptionPanel({
 }) {
   return (
     <motion.div
-      initial={{ opacity: 0, x: side === "a" ? -24 : 24, rotate: side === "a" ? -2 : 2 }}
-      animate={{ opacity: dim ? 0.45 : 1, x: 0, rotate: side === "a" ? -0.8 : 0.8 }}
+      data-side={side}
+      initial={{ opacity: 0, x: side === "a" ? -24 : 24 }}
+      animate={{ opacity: dim ? 0.45 : 1, x: 0 }}
       className={cn(
-        "panel-paper panel-grain flex min-h-36 items-center justify-center p-6 text-center",
+        "panel-paper px-dark relative flex min-h-36 items-center justify-center p-6 text-center",
         dim && "saturate-50"
       )}
       style={{ background: SIDE_FILL[side] }}
     >
-      <p className="font-display text-balance text-3xl leading-tight md:text-4xl" style={{ color: "#f5ecd4" }}>
+      <p className="font-display text-balance text-3xl leading-tight md:text-4xl" style={{ color: "var(--cream)" }}>
         {text}
       </p>
       {pct !== undefined && (
         <motion.span
-          initial={{ scale: 0, rotate: 14 }}
-          animate={{ scale: 1, rotate: 6 }}
+          initial={{ scale: 0 }}
+          animate={{ scale: 1 }}
           transition={{ delay: 0.5, type: "spring", stiffness: 380, damping: 15 }}
-          className="font-score absolute -right-3 -top-4 rounded-lg border-[3px] border-[#221f30] px-2 py-0.5 text-2xl tabular-nums"
-          style={{
-            background: dim ? "var(--cream)" : "var(--mustard)",
-            color: "#221f30",
-            boxShadow: "2px 2px 0 rgba(0,0,0,.4)",
-          }}
+          className="px-badge font-score absolute -right-3 -top-4 px-2 py-0.5 text-2xl tabular-nums"
+          style={{ background: dim ? "var(--cream)" : "var(--mustard)", color: "var(--ink)" }}
         >
-          {pct}%
+          <PixelCounter value={pct} />%
         </motion.span>
       )}
     </motion.div>
@@ -114,6 +112,27 @@ export function WyrRevealView({
   const session = state.session!;
   const round = session.payload.wyrRound;
   const reveal = session.payload.wyrReveal;
+  // majority lands (once per round): freeze, shockwave + confetti burst from
+  // the winning side; a tie just puffs dust over both
+  const rootRef = useRef<HTMLDivElement>(null);
+  const majority = reveal?.majority;
+  const roundIdx = session.questionIndex;
+  useEffect(() => {
+    if (!majority) return;
+    const t = setTimeout(() => {
+      const panel = (side: string) => rootRef.current?.querySelector(`[data-side="${side}"]`);
+      if (majority === "tie") {
+        fx.at(panel("a"), "dust");
+        fx.at(panel("b"), "dust");
+        return;
+      }
+      hitStop(75);
+      fx.at(panel(majority), "shockwave", { color: "mustard" });
+      fx.at(panel(majority), "confetti");
+      shake(1);
+    }, 500);
+    return () => clearTimeout(t);
+  }, [majority, roundIdx]);
   if (!round || !reveal) return null;
   const isLast = session.questionIndex + 1 >= session.questionCount;
 
@@ -123,7 +142,7 @@ export function WyrRevealView({
   const pctOf = (count: number) => (totalVotes > 0 ? Math.round((count / totalVotes) * 100) : 0);
 
   return (
-    <div className="flex w-full flex-col items-center gap-8">
+    <div ref={rootRef} className="flex w-full flex-col items-center gap-8">
       <h2 className="font-display text-4xl uppercase tracking-wide">
         {reveal.majority === "tie" ? "It's a dead tie!" : "The majority says…"}
       </h2>
@@ -143,12 +162,10 @@ export function WyrRevealView({
               transition={{ delay: 0.5 }}
               className="flex flex-col items-center gap-2"
             >
-              <span
-                className="font-score text-5xl tabular-nums"
-                style={reveal.majority === side ? { color: "var(--mustard)" } : undefined}
-              >
-                {side === "a" ? reveal.countA : reveal.countB}
-              </span>
+              <PixelCounter
+                value={side === "a" ? reveal.countA : reveal.countB}
+                className={cn("font-score text-5xl", reveal.majority === side && "text-[var(--mustard)]")}
+              />
               <div className="flex flex-wrap justify-center gap-1">
                 {sideOf(side).map((playerId) => {
                   const p = state.players.find((pl) => pl.id === playerId);
@@ -170,7 +187,7 @@ export function WyrRevealView({
           transition={{ delay: 0.8 }}
           className="font-hand flex gap-6 text-2xl"
         >
-          <span className="text-red-400">
+          <span style={{ color: "var(--p-tomato-2)" }}>
             Red picked{" "}
             {reveal.teamMajorities.red === "tie"
               ? "a split"
@@ -178,7 +195,7 @@ export function WyrRevealView({
                 ? round.optionA
                 : round.optionB}
           </span>
-          <span className="text-sky-400">
+          <span style={{ color: "var(--p-sky-2)" }}>
             Blue picked{" "}
             {reveal.teamMajorities.blue === "tie"
               ? "a split"
@@ -198,7 +215,7 @@ export function WyrRevealView({
         {!reveal.teamMajorities && reveal.majority === "tie" ? (
           <span className="text-muted-foreground">No majority, nobody scores this round!</span>
         ) : (
-          <span style={{ color: "#a9d18e" }}>
+          <span style={{ color: "var(--p-leaf-2)" }}>
             {reveal.correctPredictorIds.length} called it (+{reveal.predictorPoints} each)
           </span>
         )}
@@ -232,13 +249,23 @@ export function WyrChoosePanel({
   const [prediction, setPrediction] = useState<"a" | "b" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // locked in: dust off the button, sparkle on the stamp (phones never shake)
+  const lockRef = useRef<HTMLButtonElement>(null);
+  const lockedRef = useRef<HTMLParagraphElement>(null);
+  const locked = Boolean(state.me?.hasSubmitted);
+  const wasLocked = useRef(locked);
+  useEffect(() => {
+    if (!locked || wasLocked.current) return;
+    wasLocked.current = true;
+    fx.at(lockedRef.current, "sparkle", { count: 4, color: "mustard" });
+  }, [locked]);
   if (!round) return null;
 
   if (state.me?.hasSubmitted) {
     const answered = state.wyr?.submittedPlayerIds.length ?? 0;
     return (
-      <div className="flex flex-col items-center gap-3 text-center">
-        <p className="font-display text-3xl uppercase">Locked in!</p>
+      <div className="px-pop flex flex-col items-center gap-3 text-center">
+        <p ref={lockedRef} className="font-display text-3xl uppercase">Locked in!</p>
         <p className="font-hand animate-pulse text-xl text-muted-foreground">
           Waiting for the rest… {answered} of {state.players.length}
         </p>
@@ -248,6 +275,7 @@ export function WyrChoosePanel({
 
   async function submit() {
     if (!choice || !prediction || busy) return;
+    fx.at(lockRef.current, "dust");
     setBusy(true);
     setError(null);
     try {
@@ -258,38 +286,13 @@ export function WyrChoosePanel({
     }
   }
 
-  const OptionButton = ({
-    side,
-    selected,
-    onPick,
-  }: {
-    side: "a" | "b";
-    selected: boolean;
-    onPick: () => void;
-  }) => (
-    <button
-      type="button"
-      onClick={onPick}
-      className={cn(
-        "panel-paper font-hand flex-1 p-3 text-center text-lg leading-snug transition active:translate-y-1"
-      )}
-      style={
-        selected
-          ? { background: SIDE_FILL[side], color: "#f5ecd4", transform: `rotate(${side === "a" ? -1 : 1}deg)` }
-          : { background: "var(--cream)", color: "#221f30", transform: `rotate(${side === "a" ? -0.5 : 0.5}deg)` }
-      }
-    >
-      {side === "a" ? round.optionA : round.optionB}
-    </button>
-  );
-
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
         <p className="font-display text-center text-2xl uppercase tracking-wide">Which would YOU rather?</p>
         <div className="flex gap-2">
-          <OptionButton side="a" selected={choice === "a"} onPick={() => setChoice("a")} />
-          <OptionButton side="b" selected={choice === "b"} onPick={() => setChoice("b")} />
+          <OptionButton text={round.optionA} side="a" selected={choice === "a"} onPick={() => setChoice("a")} />
+          <OptionButton text={round.optionB} side="b" selected={choice === "b"} onPick={() => setChoice("b")} />
         </div>
       </div>
 
@@ -300,13 +303,14 @@ export function WyrChoosePanel({
             : "What will the majority pick?"}
         </p>
         <div className="flex gap-2">
-          <OptionButton side="a" selected={prediction === "a"} onPick={() => setPrediction("a")} />
-          <OptionButton side="b" selected={prediction === "b"} onPick={() => setPrediction("b")} />
+          <OptionButton text={round.optionA} side="a" selected={prediction === "a"} onPick={() => setPrediction("a")} />
+          <OptionButton text={round.optionB} side="b" selected={prediction === "b"} onPick={() => setPrediction("b")} />
         </div>
       </div>
 
       {error && <p className="text-center text-sm text-destructive">{error}</p>}
       <Button
+        ref={lockRef}
         size="lg"
         className="h-14 text-lg font-bold"
         disabled={!choice || !prediction || busy}
@@ -315,6 +319,30 @@ export function WyrChoosePanel({
         {busy ? "Sending…" : "Lock it in"}
       </Button>
     </div>
+  );
+}
+
+function OptionButton({
+  side,
+  text,
+  selected,
+  onPick,
+}: {
+  side: "a" | "b";
+  text: string;
+  selected: boolean;
+  onPick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onPick}
+      aria-pressed={selected}
+      className={cn("panel-paper font-hand flex-1 p-3 text-center text-lg leading-snug active:translate-y-1", selected && "px-dark px-pop")}
+      style={selected ? { background: SIDE_FILL[side], color: "var(--cream)" } : { background: "var(--cream)", color: "var(--ink)" }}
+    >
+      {text}
+    </button>
   );
 }
 
@@ -355,11 +383,11 @@ export function WyrRevealPanel({ state }: { state: RoomStateResponse }) {
   const teams = Boolean(reveal.teamMajorities);
 
   return (
-    <div className="flex flex-col items-center gap-4 text-center">
+    <div className="px-pop flex flex-col items-center gap-4 text-center">
       {!teams && reveal.majority === "tie" ? (
         <p className="font-display text-3xl uppercase text-muted-foreground">Dead tie, no points!</p>
       ) : calledIt ? (
-        <p className="font-display text-3xl uppercase" style={{ color: "#a9d18e" }}>
+        <p className="font-display text-3xl uppercase" style={{ color: "var(--p-leaf-2)" }}>
           You called {teams ? "the other team" : "the majority"}! +{reveal.predictorPoints}
         </p>
       ) : (

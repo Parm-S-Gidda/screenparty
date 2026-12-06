@@ -698,3 +698,23 @@
   outline: var(--px) solid var(--p-mustard-2);
   outline-offset: calc(var(--px) * 2);
 }
+
+/* ==== integration (screens/join wiring, agent A) ==== */
+/* phone buzzer: a chunky tomato arcade key with a deep lip */
+.pixel.pixel .buzz-btn {
+  --lip: calc(var(--px) * 6);
+  background: var(--p-tomato-3);
+  color: var(--p-cream-1);
+  text-shadow: var(--tsh);
+}
+.pixel.pixel .buzz-btn:hover:not(:disabled) {
+  --lip: calc(var(--px) * 7);
+}
+.pixel.pixel .buzz-btn:active:not(:disabled) {
+  --lip: var(--px);
+  transform: translateY(calc(var(--px) * 5));
+}
+.pixel.pixel .buzz-btn[data-state="cooldown"]:disabled {
+  background: var(--p-tomato-4) !important;
+  color: var(--p-cream-2) !important;
+}

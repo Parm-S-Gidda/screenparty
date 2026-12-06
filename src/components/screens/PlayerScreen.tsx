@@ -1,7 +1,7 @@
 "use client";
 
 import { PhaseTimerBar } from "@/components/cartoon/TimerBar";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, MotionConfig } from "framer-motion";
 import { useRoomState } from "@/hooks/useRoomState";
@@ -27,7 +27,9 @@ import { Mascot } from "@/components/cartoon/Mascot";
 import { Panel, TapedLabel } from "@/components/cartoon/Panel";
 import { Stamp } from "@/components/cartoon/Stamp";
 import { RoughButton } from "@/components/cartoon/RoughButton";
-import { DoodleStar, ScribbleUnderline, SpotRays, StarField } from "@/components/cartoon/Doodles";
+import { DoodleStar, ScribbleUnderline } from "@/components/cartoon/Doodles";
+import { PixelBackdrop } from "@/components/pixel/backdrops/PixelBackdrop";
+import { FxLayer, PixelCounter, fx } from "@/components/pixel/fx";
 import type { RoomStateResponse } from "@/lib/game/types";
 
 export function PlayerScreen({ code, initialSession }: { code: string; initialSession?: PlayerSession }) {
@@ -92,14 +94,13 @@ function PlayerScreenInner({ code, player }: { code: string; player: PlayerSessi
 
   return (
     <MotionConfig reducedMotion="user">
-      <main
-        className="stage pixel stage-backdrop relative flex min-h-screen w-full flex-col overflow-hidden p-4"
-        style={{ ["--stage-bg" as string]: "#241d38" }}
-      >
-        {/* fill wide desktop viewports so the controller doesn't float in a void */}
-        <SpotRays className="absolute left-0 top-0 hidden h-full max-h-[100vh] w-[55vw] md:block" />
-        <SpotRays flip className="absolute right-0 top-0 hidden h-full max-h-[100vh] w-[55vw] md:block" />
-        <StarField />
+      <main className="stage pixel stage-backdrop relative flex min-h-screen w-full flex-col overflow-hidden p-4">
+        {/* same place as the big screen, dimmed so phone controls stay crisp */}
+        <PixelBackdrop
+          scene={session.state === "LOBBY" ? "lobby" : session.state === "GAME_OVER" ? "podium" : session.gameType}
+          className="opacity-60"
+        />
+        <FxLayer />
 
         <div className="relative z-10 mx-auto flex w-full max-w-md flex-1 flex-col md:max-w-xl">
         <PlayerHeader state={state} player={player} />
@@ -108,11 +109,11 @@ function PlayerScreenInner({ code, player }: { code: string; player: PlayerSessi
         <div className="relative z-10 flex flex-1 flex-col justify-center py-6">
           {session.state === "LOBBY" && (
             <div className="flex flex-col items-center gap-4 text-center">
-              <Mascot avatarId={player.avatarId} expression="idle" size={130} />
+              <Mascot avatarId={player.avatarId} expression="idle" size={128} />
               <p className="font-display text-3xl uppercase tracking-wide">{player.username}</p>
               {isHost ? (
                 <TapedLabel tilt={-1.5} color="var(--mustard)">
-                  <span className="font-display text-lg" style={{ color: "#221f30" }}>
+                  <span className="font-display text-lg" style={{ color: "var(--ink)" }}>
                     {session.gameType === "ttal"
                       ? "You're the host! You play too, the round controls pop up here."
                       : "You're the host! Run it from here."}
@@ -123,7 +124,7 @@ function PlayerScreenInner({ code, player }: { code: string; player: PlayerSessi
                   You&apos;re in! Eyes on the big screen…
                 </p>
               )}
-              <button onClick={leave} className="font-score mt-2 text-xs uppercase tracking-[0.25em] opacity-50">
+              <button onClick={leave} className="font-score mt-2 text-[8px] uppercase tracking-[0.25em] opacity-50">
                 leave room
               </button>
             </div>
@@ -156,7 +157,7 @@ function PlayerScreenInner({ code, player }: { code: string; player: PlayerSessi
         {inGame && (
           <button
             onClick={leave}
-            className="font-score mx-auto mb-1 w-fit text-[10px] uppercase tracking-[0.3em] opacity-40 transition hover:opacity-80"
+            className="font-score mx-auto mb-1 w-fit text-[8px] uppercase tracking-[0.3em] opacity-40 transition hover:opacity-80"
           >
             leave game
           </button>
@@ -169,11 +170,8 @@ function PlayerScreenInner({ code, player }: { code: string; player: PlayerSessi
 
 function PhoneShell({ children }: { children: React.ReactNode }) {
   return (
-    <main
-      className="stage pixel stage-backdrop relative flex min-h-screen flex-col items-center justify-center overflow-hidden p-6 text-center"
-      style={{ ["--stage-bg" as string]: "#241d38" }}
-    >
-      <StarField />
+    <main className="stage pixel stage-backdrop relative flex min-h-screen flex-col items-center justify-center overflow-hidden p-6 text-center">
+      <PixelBackdrop scene="lobby" className="opacity-60" />
       <div className="relative z-10 flex flex-col items-center">{children}</div>
     </main>
   );
@@ -190,33 +188,29 @@ function PlayerHeader({ state, player }: { state: RoomStateResponse; player: Pla
 
   return (
     <header
-      className="panel-paper panel-grain relative z-10 flex items-center justify-between px-3 py-2 md:px-5 md:py-3"
+      className="panel-paper relative z-10 flex items-center justify-between px-3 py-2 md:px-5 md:py-3"
       style={{
         background: "var(--cream)",
-        transform: "rotate(-0.5deg)",
-        borderColor: team === "red" ? "#e2493b" : team === "blue" ? "#5aa9e6" : undefined,
+        ["--frame" as string]: team === "red" ? "var(--tomato)" : team === "blue" ? "var(--sky)" : undefined,
       }}
     >
       <div className="flex items-center gap-2">
-        <Mascot avatarId={player.avatarId} size={38} animate={false} />
-        <span className="font-display text-lg uppercase tracking-wide md:text-2xl" style={{ color: "#221f30" }}>
+        <Mascot avatarId={player.avatarId} size={32} animate={false} />
+        <span className="font-display text-lg uppercase tracking-wide md:text-2xl" style={{ color: "var(--ink)" }}>
           {player.username}
         </span>
       </div>
       {inGame && mine ? (
         <div className="flex items-center gap-2">
-          <span className="font-score text-sm uppercase" style={{ color: "#8a7f63" }}>
+          <span className="font-score text-[8px] uppercase" style={{ color: "var(--ink-label)" }}>
             {ordinal(mine.place)}
           </span>
-          <span
-            className="font-score rounded-lg border-[3px] border-[#221f30] px-2 py-0.5 text-xl tabular-nums md:text-2xl"
-            style={{ background: "var(--mustard)", color: "#221f30", transform: "rotate(2deg)", boxShadow: "2px 2px 0 rgba(0,0,0,.35)" }}
-          >
-            {mine.score}
+          <span className="px-badge font-score px-2 py-0.5 text-base md:text-2xl" style={{ background: "var(--mustard)", color: "var(--ink)" }}>
+            <PixelCounter value={mine.score} />
           </span>
         </div>
       ) : (
-        <span className="font-display text-base tracking-[0.2em] md:text-xl" style={{ color: "#8a7f63" }}>
+        <span className="font-display text-base tracking-[0.2em] md:text-xl" style={{ color: "var(--ink-label)" }}>
           {state.room.code}
         </span>
       )}
@@ -301,7 +295,7 @@ export function PlayerGameView({
       }
       return (
         <div className="flex flex-col items-center gap-3 text-center">
-          <Mascot avatarId={player.avatarId} size={110} />
+          <Mascot avatarId={player.avatarId} size={96} />
           <p className="font-hand animate-pulse text-2xl opacity-80">
             Get ready for question {session.questionIndex + 1}…
           </p>
@@ -321,11 +315,11 @@ export function PlayerGameView({
           );
         }
         return (
-          <div className="flex flex-col items-center gap-3 text-center">
-            <Mascot avatarId={player.avatarId} expression="buzzed" size={120} />
+          <div className="px-pop flex flex-col items-center gap-3 text-center">
+            <Mascot avatarId={player.avatarId} expression="buzzed" size={128} />
             <motion.p
               animate={{ scale: [1, 1.08, 1] }}
-              transition={{ repeat: Infinity, duration: 0.9 }}
+              transition={{ repeat: Infinity, duration: 0.9, ease: (t) => Math.round(t * 4) / 4 }}
               className="font-display text-4xl uppercase"
               style={{ color: "var(--mustard)" }}
             >
@@ -345,23 +339,24 @@ export function PlayerGameView({
         <div className="flex flex-col items-center gap-4 text-center">
           {mineResult ? (
             mineResult.correct ? (
-              <>
-                <Mascot avatarId={player.avatarId} expression="correct" size={110} />
+              <div className="px-pop flex flex-col items-center gap-4">
+                <FxOnMount preset="sparkle" color="leaf" />
+                <Mascot avatarId={player.avatarId} expression="correct" size={128} />
                 <Stamp color="green" size="lg">+{mineResult.points}!</Stamp>
-              </>
+              </div>
             ) : (
-              <>
-                <Mascot avatarId={player.avatarId} expression="incorrect" size={110} />
+              <div className="px-shake flex flex-col items-center gap-4">
+                <Mascot avatarId={player.avatarId} expression="incorrect" size={128} />
                 <Stamp color="red" size="lg">
                   {mineResult.points < 0 ? `${mineResult.points}!` : "Nope!"}
                 </Stamp>
-              </>
+              </div>
             )
           ) : (
             <p className="font-hand text-2xl opacity-70">The answer was…</p>
           )}
-          <TapedLabel tilt={1} color="#dff0d0">
-            <span className="font-display text-3xl" style={{ color: "#221f30" }}>
+          <TapedLabel tilt={1} color="var(--p-leaf-1)">
+            <span className="font-display text-3xl" style={{ color: "var(--ink)" }}>
               {payload.answer?.text}
             </span>
           </TapedLabel>
@@ -417,11 +412,9 @@ function AnswerInput({
 
   if (!open) {
     return (
-      <div className="flex flex-col items-center gap-3 text-center">
-        <Mascot avatarId={avatarId} expression="buzzed" size={120} />
+      <div className="px-pop flex flex-col items-center gap-3 text-center">
+        <Mascot avatarId={avatarId} expression="buzzed" size={128} />
         <motion.p
-          animate={{ rotate: [-1, 1, -1] }}
-          transition={{ repeat: Infinity, duration: 1.4 }}
           className="font-display text-3xl uppercase leading-tight"
           style={{ color: "var(--mustard)" }}
         >
@@ -437,8 +430,6 @@ function AnswerInput({
   return (
     <form onSubmit={submit} className="flex flex-col items-center gap-4">
       <motion.p
-        animate={{ rotate: [-1, 1, -1] }}
-        transition={{ repeat: Infinity, duration: 1.4 }}
         className="font-display text-center text-3xl uppercase leading-tight"
         style={{ color: "var(--mustard)" }}
       >
@@ -455,9 +446,9 @@ function AnswerInput({
           autoComplete="off"
           autoCorrect="off"
           className="font-hand h-12 w-full bg-transparent text-center text-2xl outline-none placeholder:opacity-40"
-          style={{ color: "#221f30" }}
+          style={{ color: "var(--ink)" }}
         />
-        <ScribbleUnderline className="mx-auto w-4/5" color="#2fa8a0" />
+        <ScribbleUnderline className="mx-auto w-4/5" color="var(--teal)" />
       </Panel>
       <RoughButton type="submit" className="w-full py-4 text-2xl" disabled={busy || !text.trim()}>
         {busy ? "Checking…" : "Send it!"}
@@ -490,8 +481,10 @@ function BuzzButton({
     return "BUZZ!";
   }, [buzzed, buzzOrder]);
 
+  const btnRef = useRef<HTMLButtonElement>(null);
   async function buzz() {
     if (disabled) return;
+    fx.at(btnRef.current, "dust");
     setCooldown(true);
     setError(null);
     // 2-second visual cooldown so it can't be spammed (PRD §17)
@@ -513,27 +506,17 @@ function BuzzButton({
   return (
     <div className="flex flex-col items-center gap-5">
       {/* the big physical button: base ring + cap that visibly depresses */}
-      <motion.button
-        whileTap={disabled ? undefined : { scale: 0.96 }}
+      <button
+        ref={btnRef}
         onClick={buzz}
         disabled={disabled}
         aria-label={label}
-        className="font-display relative h-60 w-60 select-none rounded-full text-5xl uppercase tracking-wide md:h-72 md:w-72 md:text-6xl"
-        style={{
-          background: buzzed ? "#8f8a7a" : cooldown ? "#b23327" : "#e2493b",
-          color: "#f5ecd4",
-          border: "6px solid #221f30",
-          boxShadow: disabled
-            ? "0 3px 0 #221f30, inset 0 -6px 0 rgba(0,0,0,.25)"
-            : "0 12px 0 #221f30, inset 0 -10px 0 rgba(0,0,0,.25)",
-          transform: disabled ? "translateY(10px)" : "translateY(0)",
-          transition: "transform 100ms ease, box-shadow 100ms ease, background 200ms ease",
-          textShadow: "2px 2px 0 rgba(34,31,48,.6)",
-        }}
+        className="px-btn buzz-btn font-display relative h-60 w-60 select-none text-5xl uppercase tracking-wide md:h-72 md:w-72 md:text-6xl"
+        data-state={buzzed ? "buzzed" : cooldown ? "cooldown" : undefined}
       >
         <span className="px-4 leading-tight">{label}</span>
-        <DoodleStar size={20} className="absolute right-6 top-8 rotate-12" color="#f5ecd4" />
-      </motion.button>
+        <DoodleStar size={20} className="absolute right-6 top-8" color="var(--cream)" />
+      </button>
       {buzzed && (
         <p className="font-hand animate-pulse text-2xl opacity-80">
           {buzzOrder === 1 ? "Answer out loud!" : "Waiting for your turn…"}
@@ -567,13 +550,13 @@ function GameOverPhone({
     <div className="flex flex-col items-center gap-4 text-center">
       {won && <Confetti count={50} />}
       {myAvatar && (
-        <Mascot avatarId={myAvatar} expression={won ? "winner" : "idle"} size={110} />
+        <Mascot avatarId={myAvatar} expression={won ? "winner" : "idle"} size={128} />
       )}
       <p className="font-display text-4xl uppercase">Game over!</p>
       {mine && !isHost && (
         <p className="font-hand text-2xl">
           You finished <span className="font-display" style={{ color: "var(--mustard)" }}>{ordinal(mine.place)}</span>{" "}
-          with <span className="font-display">{mine.score}</span> points
+          with <PixelCounter value={mine.score} className="font-display" /> points
         </p>
       )}
       <Scoreboard players={players} scores={scores} highlightPlayerId={state.me?.playerId} compact />
@@ -588,4 +571,13 @@ function ordinal(n: number): string {
   const s = ["th", "st", "nd", "rd"];
   const v = n % 100;
   return n + (s[(v - 20) % 10] ?? s[v] ?? s[0]);
+}
+
+// fires one FX preset at its parent once, on mount (phones: sparkles/pops only, never shake)
+function FxOnMount({ preset, color }: { preset: "sparkle" | "dust"; color?: "leaf" | "mustard" }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    fx.at(ref.current?.parentElement, preset, { color });
+  }, [preset, color]);
+  return <span ref={ref} hidden />;
 }

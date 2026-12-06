@@ -6,6 +6,11 @@ import { Select as SelectPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
 
+// Portals render under <body>, outside the in-game `.pixel` root: re-enter the
+// pixel skin when a game screen is showing (dashboards have no .pixel, so stay cartoon)
+const pixelScope = () =>
+  typeof document !== "undefined" && document.querySelector(".pixel") ? "pixel" : "contents"
+
 function Select({
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Root>) {
@@ -59,6 +64,7 @@ function SelectContent({
 }: React.ComponentProps<typeof SelectPrimitive.Content>) {
   return (
     <SelectPrimitive.Portal>
+      <div className={pixelScope()}>
       <SelectPrimitive.Content
         data-slot="select-content"
         className={cn(
@@ -83,6 +89,7 @@ function SelectContent({
         </SelectPrimitive.Viewport>
         <SelectScrollDownButton />
       </SelectPrimitive.Content>
+      </div>
     </SelectPrimitive.Portal>
   )
 }

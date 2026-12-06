@@ -5,6 +5,11 @@ import { XIcon } from "lucide-react"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
+
+// Portals render under <body>, outside the in-game `.pixel` root: re-enter the
+// pixel skin when a game screen is showing (dashboards have no .pixel, so stay cartoon)
+const pixelScope = () =>
+  typeof document !== "undefined" && document.querySelector(".pixel") ? "pixel" : "contents"
 import { Button } from "@/components/ui/button"
 
 function Dialog({
@@ -57,6 +62,7 @@ function DialogContent({
 }) {
   return (
     <DialogPortal data-slot="dialog-portal">
+      <div className={pixelScope()}>
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
@@ -77,6 +83,7 @@ function DialogContent({
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Content>
+      </div>
     </DialogPortal>
   )
 }

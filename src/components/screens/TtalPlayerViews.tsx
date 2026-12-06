@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { sendAction } from "@/lib/gameClient";
 import { LIMITS } from "@/lib/constants";
 import type { RoomStateResponse } from "@/lib/game/types";
 import { cn } from "@/lib/utils";
-import { oddLabel } from "./TtalMainViews";
+import { LetterChip, oddLabel } from "./TtalMainViews";
+import { fx } from "@/components/pixel/fx";
 
 const LETTERS = ["A", "B", "C"];
 
@@ -43,7 +44,7 @@ export function TtalStatementForm({
   if (state.me?.hasSubmitted) {
     const submitted = new Set(state.ttal?.submittedPlayerIds ?? []);
     return (
-      <div className="flex flex-col items-center gap-3 text-center">
+      <div className="px-pop flex flex-col items-center gap-3 text-center">
         <p className="font-display text-3xl uppercase">You&apos;re in!</p>
         <p className="font-hand animate-pulse text-xl text-muted-foreground">
           Waiting for the others… {submitted.size} of {state.players.length} ready
@@ -88,10 +89,10 @@ export function TtalStatementForm({
       {slots.map((slot, i) => (
         <div key={i} className="flex flex-col gap-1">
           <span
-            className="font-score self-start px-2 py-0.5 text-xs uppercase tracking-[0.2em]"
+            className="font-score self-start px-2 py-0.5 text-[8px] uppercase tracking-[0.2em]"
             style={
               slot.odd
-                ? { background: "var(--mustard)", color: "#221f30" }
+                ? { background: "var(--mustard)", color: "var(--ink)" }
                 : { background: "var(--teal)", color: "var(--cream)" }
             }
           >
@@ -109,7 +110,7 @@ export function TtalStatementForm({
             placeholder={slot.hint}
             className="panel-paper font-hand w-full resize-none bg-card p-3 text-xl leading-snug outline-none placeholder:opacity-40"
           />
-          <p className="font-score text-right text-xs tabular-nums text-muted-foreground">
+          <p className="font-score text-right text-[8px] tabular-nums text-muted-foreground">
             {statements[i].length}/{LIMITS.statementMaxLength}
           </p>
         </div>
@@ -137,10 +138,20 @@ export function TtalVotePanel({
   const round = session.payload.ttalRound;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const myVote = state.me?.myVoteStatementId ?? null;
+  // vote locked: a dust puff + sparkle on the picked card (phones never shake)
+  const listRef = useRef<HTMLDivElement>(null);
+  const hadVote = useRef(Boolean(myVote));
+  useEffect(() => {
+    if (!myVote || hadVote.current) return;
+    hadVote.current = true;
+    const el = listRef.current?.querySelector(`[data-stmt="${myVote}"]`);
+    fx.at(el, "dust");
+    fx.at(el, "sparkle", { count: 3, color: "mustard" });
+  }, [myVote]);
   if (!round) return null;
 
   const isSubject = state.me?.playerId === round.subjectId;
-  const myVote = state.me?.myVoteStatementId ?? null;
 
   if (isSubject) {
     return (
@@ -173,7 +184,7 @@ export function TtalVotePanel({
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div ref={listRef} className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
         <p className="font-display text-2xl uppercase tracking-wide">
           Which one is the {oddLabel(state)}?
@@ -182,21 +193,18 @@ export function TtalVotePanel({
       {round.statements.map((s, i) => (
         <button
           key={s.id}
+          data-stmt={s.id}
           disabled={busy || Boolean(myVote)}
           onClick={() => vote(s.id)}
           className={cn(
-            "panel-paper panel-grain flex items-center gap-3 p-4 text-left transition active:translate-y-1",
-            myVote && myVote !== s.id && "opacity-50 saturate-50"
+            "panel-paper flex items-center gap-3 p-4 text-left active:translate-y-1",
+            myVote && myVote !== s.id && "opacity-50 saturate-50",
+            myVote === s.id && "px-pop"
           )}
           style={{ background: myVote === s.id ? "var(--mustard)" : "var(--cream)" }}
         >
-          <span
-            className="font-display flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-[3px] border-[#221f30] pt-0.5 text-lg"
-            style={{ background: "var(--teal)", color: "var(--cream)" }}
-          >
-            {LETTERS[i]}
-          </span>
-          <span className="font-hand text-xl leading-snug" style={{ color: "#221f30" }}>
+          <LetterChip letter={LETTERS[i]} className="h-9 w-9 text-lg" style={{ background: "var(--teal)", color: "var(--cream)" }} />
+          <span className="font-hand text-xl leading-snug" style={{ color: "var(--ink)" }}>
             {s.text}
           </span>
         </button>
@@ -269,7 +277,7 @@ export function TtalHostControls({
 
   const section = (
     <div className="mt-8 flex flex-col items-center gap-2">
-      <p className="font-score text-[10px] uppercase tracking-[0.3em] opacity-50">host controls</p>
+      <p className="font-score text-[8px] uppercase tracking-[0.3em] opacity-50">host controls</p>
       {button}
       {error && <p className="font-hand text-center text-lg text-destructive">{error}</p>}
     </div>
@@ -329,7 +337,7 @@ export function TtalRevealPanel({ state }: { state: RoomStateResponse }) {
   const oddText = round.statements.find((s) => s.id === reveal.oddStatementId)?.text;
 
   return (
-    <div className="flex flex-col items-center gap-4 text-center">
+    <div className="px-pop flex flex-col items-center gap-4 text-center">
       {isSubject ? (
         reveal.subjectPoints > 0 ? (
           <p className="font-display text-3xl uppercase" style={{ color: "var(--mustard)" }}>
@@ -341,7 +349,7 @@ export function TtalRevealPanel({ state }: { state: RoomStateResponse }) {
           </p>
         )
       ) : reveal.correctVoterIds.includes(me ?? "") ? (
-        <p className="font-display text-3xl uppercase" style={{ color: "#a9d18e" }}>
+        <p className="font-display text-3xl uppercase" style={{ color: "var(--p-leaf-2)" }}>
           You caught the {oddLabel(state)}! +{reveal.guesserPoints}
         </p>
       ) : reveal.fooledVoterIds.includes(me ?? "") ? (
@@ -349,11 +357,11 @@ export function TtalRevealPanel({ state }: { state: RoomStateResponse }) {
       ) : (
         <p className="font-hand text-xl text-muted-foreground">No vote this round</p>
       )}
-      <div className="panel-paper panel-grain px-5 py-3" style={{ background: "var(--mustard)" }}>
-        <p className="font-score text-xs uppercase tracking-[0.25em]" style={{ color: "#8a2f24" }}>
+      <div className="panel-paper px-5 py-3" style={{ background: "var(--mustard)" }}>
+        <p className="font-score text-[8px] uppercase tracking-[0.25em]" style={{ color: "var(--p-tomato-5)" }}>
           the {oddLabel(state)}
         </p>
-        <p className="font-hand text-2xl leading-snug" style={{ color: "#221f30" }}>
+        <p className="font-hand text-2xl leading-snug" style={{ color: "var(--ink)" }}>
           {oddText}
         </p>
       </div>

@@ -99,24 +99,20 @@ export function TutorialPlayer({
     <div className="flex w-full flex-col items-center gap-6">
       <div className="flex w-full max-w-4xl items-center justify-between gap-4">
         <div className="flex items-center gap-2" aria-label={`Step ${i + 1} of ${steps.length}`}>
-          <span className="font-score text-xs uppercase tracking-[0.2em]" style={{ color: "var(--cream-muted)" }}>
+          <span className="font-score text-[8px] uppercase tracking-[0.2em]" style={{ color: "var(--cream-muted)" }}>
             how to play
           </span>
-          <span className="flex gap-1.5" aria-hidden>
+          <span className="px-bar w-40" aria-hidden>
             {steps.map((_, n) => (
-              <span
-                key={n}
-                className="h-2.5 rounded-full border-2 transition-all duration-300"
-                style={{ width: n === i ? 28 : 10, borderColor: "var(--ink)", background: n <= i ? "var(--mustard)" : "var(--ink-soft)" }}
-              />
+              <span key={n} className="px-bar-seg" data-on={n <= i ? "" : undefined} />
             ))}
           </span>
         </div>
         <button
           type="button"
           onClick={onDone}
-          className="font-score min-h-11 rounded-lg border-2 px-4 text-xs uppercase tracking-[0.2em] transition-colors hover:bg-[var(--ink-soft)] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[var(--mustard)]"
-          style={{ borderColor: "var(--cream-muted)", color: "var(--cream)" }}
+          className="px-btn font-score min-h-11 px-4 text-[8px] uppercase tracking-[0.2em]"
+          style={{ background: "var(--ink-soft)", color: "var(--cream)" }}
         >
           Skip tutorial
         </button>
