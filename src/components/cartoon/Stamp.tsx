@@ -102,11 +102,11 @@ export function StampPop({
               color={color}
               size="xl"
               className={cn(
-                "max-w-full text-center",
+                "max-w-full whitespace-normal break-words text-center",
                 caps === "short"
-                  ? "text-[24px] md:text-[32px] lg:text-[48px]"
+                  ? "text-[16px] sm:text-[24px] md:text-[32px] lg:text-[48px]"
                   : caps === "long"
-                    ? "text-[16px] md:text-[24px] lg:text-[32px]"
+                    ? "text-[12px] sm:text-[16px] md:text-[24px] lg:text-[32px]"
                     : "text-3xl md:text-5xl lg:text-6xl"
               )}
             >

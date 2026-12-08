@@ -35,11 +35,10 @@ export function TeamTotalsBar({
         <motion.div
           key={team}
           layout
-          className={cn("panel-paper panel-grain tilt flex flex-1 items-center justify-between gap-3 px-4 py-2")}
+          className={cn("panel-paper flex min-w-0 flex-1 items-center justify-between gap-3 px-4 py-2")}
           style={
             {
-              background: team === "red" ? "#e2493b" : "#5aa9e6",
-              "--tilt": `${team === "red" ? -0.8 : 0.8}deg`,
+              background: team === "red" ? "var(--p-tomato-3, #e2493b)" : "var(--p-sky-3, #5aa9e6)",
               // cream name on the team colour keeps its hard pixel shadow
               "--tsh": `var(--px) var(--px) 0 ${team === "red" ? "#6e1f22" : "#24467a"}`,
             } as React.CSSProperties
