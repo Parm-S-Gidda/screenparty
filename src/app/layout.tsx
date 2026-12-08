@@ -35,20 +35,18 @@ const scoreFont = Oswald({
 });
 
 // In-game pixel-art skin fonts (see .pixel in src/styles/pixel/ui.css).
-// Not preloaded: marketing/dashboard pages never use them, and game pages
-// fetch them on first use via the @font-face rules.
+// Preloaded: the website nav/footer and home page use them too, and a late
+// swap shifts the hero headline.
 const pixelFont = Pixelify_Sans({
   variable: "--font-pixel",
   weight: ["400", "500", "700"],
   subsets: ["latin"],
-  preload: false,
 });
 
 const pixelScoreFont = Press_Start_2P({
   variable: "--font-pixel-score",
   weight: "400",
   subsets: ["latin"],
-  preload: false,
 });
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
