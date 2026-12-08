@@ -27,6 +27,16 @@ time-outs come from `src/lib/game/phaseTimer.ts`), RoughButton, PlayerStand). `A
 Dashboard/marketing pages must NOT get `.stage`. New game views should compose
 these primitives rather than styling from scratch.
 
+## In-game pixel-art skin
+The game screens (MainScreen, PlayerScreen, JoinFlow, tutorials) also carry
+`.pixel`, which re-skins the cartoon classes as 16-bit pixel art (see
+`docs/PIXEL_ART.md` and `docs/pixel-art/OVERHAUL_SUMMARY.md`). Use palette tokens
+(`var(--p-<ramp>-<1..5>)`), `.px-frame`/`.px-btn`/`.px-plate`/`.px-dim`, pixel
+icons (`src/components/pixel/icons.tsx`), sprite sizes in multiples of 32, and the
+FX API (`src/components/pixel/fx/README.md`) for game moments. No rotation,
+rounded corners, blur or opacity-dimmed panels inside `.pixel`. Art is generated
+by `scripts/pixel/gen-*.mjs`; never hand-edit the PNGs.
+
 Team mode (trivia + WYR, not TTAL): `room_players.team` ('red'|'blue'),
 auto-balanced on join, owner moves players via SET_TEAM (lobby only). Scores
 stay per-player; `endGame` adds `teamResult` totals when
