@@ -125,3 +125,15 @@ export function afterimage(target: HTMLElement | null, ms = 250) {
     }, t);
   }
 }
+
+/** Rect just above an element's sprite head (or the element), so effects never paint over faces. */
+export function aboveHead(el: Element | null | undefined): DOMRect | null {
+  const r = (el?.querySelector(".px-sprite") ?? el)?.getBoundingClientRect();
+  return r ? new DOMRect(r.x, r.y - r.height / 2, r.width, r.height / 2) : null;
+}
+
+/** Rect along an element's bottom edge, for dust/smoke at the feet. */
+export function atFeet(el: Element | null | undefined): DOMRect | null {
+  const r = (el?.querySelector(".px-sprite") ?? el)?.getBoundingClientRect();
+  return r ? new DOMRect(r.x, r.bottom - r.height / 4, r.width, r.height / 4) : null;
+}

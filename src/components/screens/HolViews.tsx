@@ -7,7 +7,7 @@ import { Stamp, StampPop } from "@/components/cartoon/Stamp";
 import { RoughButton } from "@/components/cartoon/RoughButton";
 import { PhaseTimerBar } from "@/components/cartoon/TimerBar";
 import { Mascot } from "@/components/cartoon/Mascot";
-import { fx, hitStop, shake } from "@/components/pixel/fx";
+import { fx, hitStop, shake, aboveHead, atFeet } from "@/components/pixel/fx";
 import { IconArrowDown, IconArrowUp } from "@/components/pixel/icons";
 import { LockedStamp, RollIn } from "@/components/screens/NumViews";
 import { sendAction } from "@/lib/gameClient";
@@ -106,7 +106,7 @@ export function HolRevealView({
       shake(1);
       fx.at(arrowRef.current, "shockwave", { color: reveal.majority === reveal.correctAnswer ? "teal" : "tomato" });
       votersRef.current?.querySelectorAll<HTMLElement>("[data-pid]").forEach((el) => {
-        fx.at(el, el.dataset.right ? "sparkle" : "smoke", el.dataset.right ? { color: "leaf", count: 8 } : {});
+        fx.at(el.dataset.right ? aboveHead(el) : atFeet(el), el.dataset.right ? "sparkle" : "smoke", el.dataset.right ? { color: "leaf", count: 8 } : {});
       });
     }, 40);
     return () => clearTimeout(t);

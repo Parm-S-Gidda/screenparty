@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { afterimage, fx, hitStop, shake } from "@/components/pixel/fx";
+import { afterimage, fx, hitStop, shake, aboveHead, atFeet } from "@/components/pixel/fx";
 import { LockedStamp, RollIn } from "@/components/screens/NumViews";
 import { Panel, TapedLabel } from "@/components/cartoon/Panel";
 import { Stamp, StampPop } from "@/components/cartoon/Stamp";
@@ -75,12 +75,12 @@ export function CharadesRevealView({
       if (winnerRef.current) {
         hitStop(80);
         shake(1);
-        fx.at(winnerRef.current, "burst", { color: "teal" });
+        fx.at(aboveHead(winnerRef.current), "burst", { color: "teal" });
         fx.at(winnerRef.current, "shockwave", { color: "teal" });
         fx.at(actorRef.current, "teleport");
         if (actorRef.current) afterimage(actorRef.current, 250);
       } else {
-        fx.at(actorRef.current, "smoke");
+        fx.at(atFeet(actorRef.current), "smoke");
       }
     }, 300);
     return () => clearTimeout(t);

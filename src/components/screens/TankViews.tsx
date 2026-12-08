@@ -7,7 +7,7 @@ import { RoughButton } from "@/components/cartoon/RoughButton";
 import { Mascot } from "@/components/cartoon/Mascot";
 import { PhaseTimerBar } from "@/components/cartoon/TimerBar";
 import { useEffect, useRef } from "react";
-import { fx, hitStop, shake, flash } from "@/components/pixel/fx";
+import { fx, hitStop, shake, flash, aboveHead, atFeet } from "@/components/pixel/fx";
 import { IconCheck, IconX } from "@/components/pixel/icons";
 import { LockedStamp, RollIn } from "@/components/screens/NumViews";
 import { sendAction } from "@/lib/gameClient";
@@ -126,20 +126,21 @@ export function TankRevealView({
     const els = Array.from(sharksRef.current?.querySelectorAll<HTMLElement>("[data-pid]") ?? []);
     els.forEach((el, i) => {
       timers.push(setTimeout(() => {
-        fx.at(el, el.dataset.in ? "sparkle" : "smoke", el.dataset.in ? { color: "mustard", count: 10 } : {});
+        if (el.dataset.in) fx.at(aboveHead(el), "sparkle", { color: "mustard", count: 10 });
+        else fx.at(atFeet(el), "dust");
       }, 300 + i * 220));
     });
     timers.push(setTimeout(() => {
       if (reveal.investorCount > 0) {
         hitStop(80);
         shake(1);
-        fx.at(pitcherRef.current, "burst", { color: "mustard" });
+        fx.at(aboveHead(pitcherRef.current), "burst", { color: "mustard" });
         if (reveal.investorCount === reveal.investments.length) {
           flash();
-          fx.at(pitcherRef.current, "confetti");
+          fx.at(aboveHead(pitcherRef.current), "confetti");
         }
       } else {
-        fx.at(pitcherRef.current, "smoke");
+        fx.at(atFeet(pitcherRef.current), "smoke");
       }
     }, 300 + els.length * 220 + 120));
     return () => timers.forEach(clearTimeout);

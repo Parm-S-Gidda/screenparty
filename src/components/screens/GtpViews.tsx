@@ -3,7 +3,7 @@
 import { PhaseTimerBar } from "@/components/cartoon/TimerBar";
 import { DoneCheck } from "@/components/cartoon/DoneCheck";
 import { useEffect, useRef, useState } from "react";
-import { fx, hitStop, shake } from "@/components/pixel/fx";
+import { fx, hitStop, shake, aboveHead, atFeet } from "@/components/pixel/fx";
 import { IconCheck, IconX } from "@/components/pixel/icons";
 import { LockedStamp, useLockInSparkle } from "@/components/screens/NumViews";
 import { motion, AnimatePresence } from "framer-motion";
@@ -136,10 +136,10 @@ export function GtpRevealView({
     const t = setTimeout(() => {
       hitStop(80);
       shake(1);
-      fx.at(authorRef.current, "impactFlash");
-      fx.at(authorRef.current, "burst", { color: "mustard" });
+      fx.at(aboveHead(authorRef.current), "impactFlash");
+      fx.at(aboveHead(authorRef.current), "burst", { color: "mustard" });
       guessersRef.current?.querySelectorAll<HTMLElement>("[data-pid]").forEach((el) => {
-        fx.at(el, el.dataset.right ? "sparkle" : "smoke", el.dataset.right ? { color: "leaf", count: 8 } : {});
+        fx.at(el.dataset.right ? aboveHead(el) : atFeet(el), el.dataset.right ? "sparkle" : "smoke", el.dataset.right ? { color: "leaf", count: 8 } : {});
       });
     }, 300);
     return () => clearTimeout(t);

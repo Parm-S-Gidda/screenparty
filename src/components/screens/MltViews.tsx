@@ -8,7 +8,7 @@ import { RoughButton } from "@/components/cartoon/RoughButton";
 import { Mascot } from "@/components/cartoon/Mascot";
 import { PhaseTimerBar } from "@/components/cartoon/TimerBar";
 import { useEffect, useRef } from "react";
-import { fx, hitStop, shake } from "@/components/pixel/fx";
+import { fx, hitStop, shake, aboveHead } from "@/components/pixel/fx";
 import { IconCheck } from "@/components/pixel/icons";
 import { LockedStamp, useLockInSparkle } from "@/components/screens/NumViews";
 import { sendAction } from "@/lib/gameClient";
@@ -102,9 +102,9 @@ export function MltRevealView({
       hitStop(75);
       shake(1);
       rowRef.current?.querySelectorAll("[data-top]").forEach((el) => {
-        fx.at(el, "burst", { color: "mustard" });
+        fx.at(aboveHead(el), "burst", { color: "mustard" });
         fx.at(el, "shockwave", { color: "mustard" });
-        fx.at(el, "sparkle", { color: "cream" });
+        fx.at(aboveHead(el), "sparkle", { color: "cream" });
       });
     }, 350);
     return () => clearTimeout(t);

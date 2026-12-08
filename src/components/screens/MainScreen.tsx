@@ -34,7 +34,7 @@ import { PhaseTimerBar } from "@/components/cartoon/TimerBar";
 import { Burst, ScribbleUnderline } from "@/components/cartoon/Doodles";
 import { PixelBackdrop, type BackdropScene } from "@/components/pixel/backdrops/PixelBackdrop";
 import { PixelSprite } from "@/components/pixel/PixelSprite";
-import { FxLayer, PixelCounter, ScreenTransition, afterimage, flash, fx, hitStop, shake } from "@/components/pixel/fx";
+import { FxLayer, PixelCounter, ScreenTransition, aboveHead, afterimage, atFeet, flash, fx, hitStop, shake } from "@/components/pixel/fx";
 import { cn } from "@/lib/utils";
 import {
   duckMusic,
@@ -761,7 +761,7 @@ function BuzzOpenView({
   const wrongId = wrongPlayer?.id;
   useEffect(() => {
     if (!wrongAt) return;
-    fx.at(standOf(rootRef.current, wrongId), "smoke");
+    fx.at(atFeet(standOf(rootRef.current, wrongId)), "smoke");
     shake(1);
   }, [wrongAt, wrongId]);
 
@@ -827,12 +827,13 @@ function BuzzedView({ state }: { state: RoomStateResponse }) {
     const t = setTimeout(() => {
       const stand = standOf(rootRef.current, missedId ?? buzzerId);
       if (missedId) {
-        fx.at(stand, "smoke");
+        fx.at(atFeet(stand), "smoke");
         shake(1);
         return;
       }
       hitStop(70);
-      fx.at(stand, "impactFlash", { color: "mustard" });
+      // around the buzzer, never over their face or nameplate
+      fx.at(aboveHead(stand), "impactFlash", { color: "mustard" });
       fx.at(stand, "speedLines", { color: "mustard" });
       shake(1);
     }, 260);
@@ -921,13 +922,12 @@ function AnswerView({ state }: { state: RoomStateResponse }) {
       const stand = standOf(rootRef.current, verdictId);
       if (verdict === "right") {
         // celebrate above the head: no white flash (reads as "hurt"), nothing over the nameplate
-        const head = stand?.querySelector(".px-sprite")?.getBoundingClientRect();
-        const above = head && new DOMRect(head.x, head.y - head.height / 2, head.width, head.height / 2);
+        const above = aboveHead(stand);
         hitStop(80);
         fx.at(above, "burst", { color: "mustard" });
         fx.at(above, "sparkle", { color: "leaf" });
       } else if (verdict === "wrong") {
-        fx.at(stand, "smoke");
+        fx.at(atFeet(stand), "smoke");
         shake(1);
       }
     }, 260);
@@ -1048,7 +1048,7 @@ function GameOverView({ state, isOwner }: { state: RoomStateResponse; isOwner: b
   useEffect(() => {
     const t = setTimeout(() => {
       flash();
-      fx.at(winRef.current, "burst", { color: "mustard" });
+      fx.at(aboveHead(winRef.current), "burst", { color: "mustard" });
       fx.at(winRef.current, "shockwave", { color: "mustard" });
       shake(2);
     }, 400);

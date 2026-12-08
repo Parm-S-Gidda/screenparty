@@ -10,7 +10,7 @@ import { RoughButton } from "@/components/cartoon/RoughButton";
 import { Mascot } from "@/components/cartoon/Mascot";
 import { sendAction } from "@/lib/gameClient";
 import { cn } from "@/lib/utils";
-import { fx, hitStop, useCountUp } from "@/components/pixel/fx";
+import { fx, hitStop, useCountUp, aboveHead } from "@/components/pixel/fx";
 import { IconArrowDown } from "@/components/pixel/icons";
 import type { RoomStateResponse, GameAction } from "@/lib/game/types";
 
@@ -43,7 +43,7 @@ export function useLockInSparkle(root: React.RefObject<HTMLElement | null>, ids:
     for (const id of ids) {
       if (prev.has(id)) continue;
       const el = root.current?.querySelector(`[data-pid="${CSS.escape(id)}"]`);
-      fx.at(el, "sparkle", { count: 6, color: "teal" });
+      fx.at(aboveHead(el), "sparkle", { count: 6, color: "teal" });
       // data-bounce (games.css) is not React-owned, so a re-render can't drop it mid-bounce
       el?.removeAttribute("data-bounce");
       void (el as HTMLElement | undefined)?.offsetWidth;

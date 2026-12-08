@@ -112,7 +112,7 @@ function PlayerScreenInner({ code, player }: { code: string; player: PlayerSessi
               <Mascot avatarId={player.avatarId} expression="idle" size={128} />
               <p className="font-display text-3xl uppercase tracking-wide">{player.username}</p>
               {isHost ? (
-                <TapedLabel tilt={-1.5} color="var(--mustard)">
+                <TapedLabel color="var(--mustard)">
                   <span className="font-display text-lg" style={{ color: "var(--ink)" }}>
                     {session.gameType === "ttal"
                       ? "You're the host! You play too, the round controls pop up here."
@@ -355,7 +355,7 @@ export function PlayerGameView({
           ) : (
             <p className="font-hand text-2xl opacity-70">The answer was…</p>
           )}
-          <TapedLabel tilt={1} color="var(--p-leaf-1)">
+          <TapedLabel color="var(--p-leaf-1)">
             <span className="font-display text-3xl" style={{ color: "var(--ink)" }}>
               {payload.answer?.text}
             </span>
@@ -436,7 +436,7 @@ function AnswerInput({
         You buzzed first!
       </motion.p>
       <p className="font-hand -mt-2 text-xl opacity-80">Scribble your answer:</p>
-      <Panel tilt={-0.8} className="w-full p-3">
+      <Panel className="w-full p-3">
         <input
           autoFocus
           value={text}

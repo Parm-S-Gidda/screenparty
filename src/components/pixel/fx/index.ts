@@ -1,4 +1,4 @@
-export { fx, shake, hitStop, flash, afterimage, reducedMotion } from "./fx.ts";
+export { fx, shake, hitStop, flash, afterimage, reducedMotion, aboveHead, atFeet } from "./fx.ts";
 export { presets, ambients, type PresetName, type AmbientName, type FxOpts } from "./presets.ts";
 export { PALETTE, NIGHT, type RampName } from "./engine.ts";
 export { FxLayer } from "./FxLayer.tsx";

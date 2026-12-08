@@ -123,12 +123,12 @@ export function JoinFlow() {
   return (
     <main className="pixel mx-auto flex w-full max-w-md flex-1 flex-col px-5 pb-8 pt-6">
       <PixelBackdrop scene="lobby" className="opacity-60" />
-      <header className="flex items-center justify-between">
-        <Link href="/" className="font-display text-2xl uppercase leading-none md:text-4xl" aria-label={`${BRAND_NAME} home`}>
+      <header className="flex items-center justify-between gap-3">
+        <Link href="/" className="font-display text-2xl uppercase leading-none md:text-3xl" aria-label={`${BRAND_NAME} home`}>
           <span style={{ color: "var(--mustard)" }}>{BRAND_NAME.slice(0, 6)}</span>
           <span style={{ color: "var(--coral)" }}>{BRAND_NAME.slice(6)}</span>
         </Link>
-        <span className="font-score text-xs uppercase tracking-[0.2em] md:text-base" style={{ color: "var(--cream-muted)" }}>
+        <span className="font-score shrink-0 whitespace-nowrap text-xs uppercase md:text-sm" style={{ color: "var(--cream-muted)" }}>
           Step {step === "code" ? 1 : 2} of 2
         </span>
       </header>
