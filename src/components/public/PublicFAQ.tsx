@@ -33,7 +33,7 @@ export function PublicFAQ({ items, withSchema = false }: PublicFAQProps) {
         {items.map(({ q, a }) => (
           <details
             key={q}
-            className="panel-paper panel-grain group p-4"
+            className="panel-paper panel-grain site-faq group p-4"
             style={{ background: "var(--cream)" }}
           >
             <summary
@@ -44,7 +44,7 @@ export function PublicFAQ({ items, withSchema = false }: PublicFAQProps) {
               <svg
                 aria-hidden
                 viewBox="0 0 24 24"
-                className="h-6 w-6 shrink-0 transition-transform duration-200 group-open:rotate-180"
+                className="cartoon-only h-6 w-6 shrink-0 transition-transform duration-200 group-open:rotate-180"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth={3}
@@ -53,6 +53,8 @@ export function PublicFAQ({ items, withSchema = false }: PublicFAQProps) {
               >
                 <path d="M6 9l6 6 6-6" />
               </svg>
+              {/* pixel twin: a stepped plus that loses its upright when open */}
+              <span aria-hidden className="px-only site-faq-icon" />
             </summary>
             <p className="font-hand mt-3 max-w-[65ch] text-lg leading-snug" style={{ color: "var(--ink-body)" }}>
               {a}

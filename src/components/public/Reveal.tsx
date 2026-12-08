@@ -2,17 +2,18 @@
 
 import { motion, useReducedMotion, type Variants } from "framer-motion";
 
-// DESIGN.md › Motion: spring entrances that play once when scrolled into view.
-// Content renders visible by default under reduced motion (fade only).
-const SPRING = { type: "spring", stiffness: 420, damping: 26 } as const;
+// Stepped pixel entrances (docs/PIXEL_ART.md §7): 4 held frames over 160ms,
+// played once when scrolled into view. Reduced motion: no entrance at all.
+const steps = (n: number) => (t: number) => (t >= 1 ? 1 : Math.floor(t * n) / n);
+const POP = { duration: 0.16, ease: steps(4) };
 
 const item: Variants = {
-  hidden: { opacity: 0, y: 24, scale: 0.96 },
-  show: { opacity: 1, y: 0, scale: 1, transition: SPRING },
+  hidden: { opacity: 0, y: 16 },
+  show: { opacity: 1, y: 0, transition: POP },
 };
 const itemReduced: Variants = {
-  hidden: { opacity: 0 },
-  show: { opacity: 1, transition: { duration: 0.15 } },
+  hidden: { opacity: 1 },
+  show: { opacity: 1 },
 };
 
 type Props = { children: React.ReactNode; className?: string; as?: "div" | "ul" | "ol" };

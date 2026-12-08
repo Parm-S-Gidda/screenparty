@@ -31,8 +31,8 @@ export function LandingJoinForm() {
   }
 
   return (
-    <form onSubmit={submit} noValidate className="panel panel-grain flex flex-col gap-4 p-6" style={{ transform: "rotate(-0.6deg)" }}>
-      <label htmlFor="code" className="font-score text-center text-xs uppercase tracking-[0.3em]" style={{ color: "#6b6248" }}>
+    <form onSubmit={submit} noValidate className="panel site-join flex flex-col gap-4 p-5 sm:p-6">
+      <label htmlFor="code" className="font-score site-join-label text-center">
         Got a room code?
       </label>
       <input
@@ -50,15 +50,14 @@ export function LandingJoinForm() {
         maxLength={6}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? "code-error" : undefined}
-        className="font-display h-16 rounded-xl border-4 border-[#221f30] bg-[#fffdf3] text-center text-4xl uppercase tracking-[0.35em] outline-none placeholder:text-[#221f30]/30 focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-[var(--mustard)]"
-        style={{ color: "#221f30", boxShadow: "3px 3px 0 rgba(0,0,0,.3)" }}
+        className="px-input font-score site-join-input h-16 w-full text-center"
       />
       {error && (
-        <p id="code-error" role="alert" className="font-hand -my-1 text-center text-lg" style={{ color: "#b8321f" }}>
+        <p id="code-error" role="alert" className="font-hand -my-1 text-center text-lg" style={{ color: "var(--p-tomato-4)" }}>
           {error}
         </p>
       )}
-      <button type="submit" className="btn-rough px-6 py-4 text-2xl" disabled={busy}>
+      <button type="submit" className="px-btn site-btn site-btn--mustard site-btn--big" disabled={busy}>
         {busy ? "Checking…" : "Join the game!"}
       </button>
     </form>

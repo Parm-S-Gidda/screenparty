@@ -4,7 +4,9 @@ import { BRAND_NAME, LIMITS } from "@/lib/constants";
 import { AVAILABLE_GAMES } from "@/lib/games";
 import { Mascot } from "@/components/cartoon/Mascot";
 import { LandingJoinForm } from "@/components/LandingJoinForm";
-import { SpotRays, StarField } from "@/components/cartoon/Doodles";
+import { PixelBackdrop } from "@/components/pixel/backdrops/PixelBackdrop";
+import { PixelSprite } from "@/components/pixel/PixelSprite";
+import { IconCrown } from "@/components/pixel/icons";
 import { PublicGameCard } from "@/components/public/PublicGameCard";
 import { PublicFAQ } from "@/components/public/PublicFAQ";
 import { HeroStage } from "@/components/public/HeroStage";
@@ -45,26 +47,30 @@ const FAQS = [
   },
 ];
 
-// How-it-works storyboard: each step is drawn as the real UI it describes.
+// How-it-works storyboard: each step is drawn as the real (pixel) UI it describes.
+const BOARD = [
+  { name: "Sam", pts: "1,250", avatar: "pirate" },
+  { name: "Alex", pts: "980", avatar: "alien" },
+  { name: "Priya", pts: "760", avatar: "artist" },
+];
+
 const STEPS = [
   {
     step: "Open a room on the big screen",
     detail: "Any browser on a TV, laptop or projector. A room code appears.",
     visual: (
-      <div className="flex flex-col items-center">
-        <div
-          className="flex h-[88px] w-40 flex-col items-center justify-center gap-0.5 rounded-lg border-4"
-          style={{ borderColor: "var(--ink)", background: "var(--stage-bg)" }}
-        >
-          <span className="font-score text-xs uppercase tracking-[0.2em]" style={{ color: "var(--cream-muted)" }}>
-            Room code
-          </span>
-          <span className="font-display text-3xl tracking-[0.2em]" style={{ color: "var(--mustard)" }}>
-            H4YU
+      <div className="site-tv site-tv--mini">
+        <div className="site-tv-screen site-mini-code">
+          <span className="font-score site-mini-label">Room code</span>
+          <span className="font-score site-mini-value">H4YU</span>
+          <i className="site-tv-glass" />
+        </div>
+        <div className="site-tv-controls">
+          <span className="site-tv-grille" />
+          <span className="site-tv-knobs">
+            <b className="site-tv-led" />
           </span>
         </div>
-        <div className="h-2 w-6" style={{ background: "var(--ink)" }} />
-        <div className="h-1.5 w-16 rounded-full" style={{ background: "var(--ink)" }} />
       </div>
     ),
   },
@@ -72,27 +78,18 @@ const STEPS = [
     step: "Friends join on their phones",
     detail: "They type the code, pick a character, and the phone becomes their controller.",
     visual: (
-      <div
-        className="flex h-[112px] w-[72px] flex-col items-center justify-center gap-2 rounded-2xl border-4 px-1.5"
-        style={{ borderColor: "var(--ink)", background: "var(--card-white)" }}
-      >
-        <div className="flex gap-0.5">
-          {"H4YU".split("").map((ch) => (
-            <span
-              key={ch}
-              className="font-display flex h-5 w-3.5 items-center justify-center rounded-[3px] border-2 text-xs"
-              style={{ borderColor: "var(--ink)", color: "var(--ink)" }}
-            >
-              {ch}
-            </span>
-          ))}
+      <div className="site-phone site-phone--mini">
+        <div className="site-phone-screen">
+          <span className="site-mini-boxes">
+            {"H4YU".split("").map((ch, i) => (
+              <span key={ch} className="px-input font-score site-mini-box">
+                {ch}
+                {i === 3 && <i className="site-caret" />}
+              </span>
+            ))}
+          </span>
+          <span className="px-btn site-phone-btn" data-tone="mustard">Join</span>
         </div>
-        <span
-          className="font-display w-full rounded-md border-2 py-0.5 text-center text-xs"
-          style={{ borderColor: "var(--ink)", background: "var(--mustard)", color: "var(--ink)" }}
-        >
-          Join
-        </span>
       </div>
     ),
   },
@@ -100,31 +97,27 @@ const STEPS = [
     step: "Play, laugh, crown a winner",
     detail: "Run the show yourself, or let the Virtual Host run it so you can play too.",
     visual: (
-      <ol className="flex w-44 flex-col gap-1.5">
-        {[
-          { name: "Sam", pts: "1,250", lead: true },
-          { name: "Alex", pts: "980" },
-          { name: "Priya", pts: "760" },
-        ].map((row, i) => (
-          <li
-            key={row.name}
-            className="font-score flex items-center justify-between rounded-md border-[3px] px-2 py-0.5 text-sm"
-            style={{
-              borderColor: "var(--ink)",
-              background: row.lead ? "var(--mustard)" : "var(--paper)",
-              color: "var(--ink)",
-            }}
-          >
-            <span>
-              {i + 1}. {row.name}
+      <ol className="site-board">
+        {BOARD.map((row, i) => (
+          <li key={row.name} className="nameplate site-board-row" data-rank={i + 1}>
+            <span className="px-badge font-score site-board-rank">
+              {i === 0 ? <IconCrown size={16} /> : i + 1}
             </span>
-            <span>{row.pts}</span>
+            <PixelSprite avatarId={row.avatar} size={32} paused className="px-fixed-size" />
+            <span className="font-display site-board-name">{row.name}</span>
+            <span className="font-score site-board-pts">{row.pts}</span>
           </li>
         ))}
       </ol>
     ),
   },
 ];
+
+// stepped speech-bubble tail (same 8 x 6 art px shape as the in-game CaptionBar)
+const TAIL = ["occcccco", "occcco..", "occco...", "occo....", "oco.....", "oo......"];
+const TAIL_RECTS = TAIL.flatMap((row, y) =>
+  [...row].flatMap((c, x) => (c === "." ? [] : [{ x, y, fill: c === "o" ? "var(--p-ink-4)" : "var(--p-cream-2)" }]))
+);
 
 const PLANS = [
   {
@@ -190,30 +183,25 @@ export default function HomePage() {
   };
 
   return (
-    <div className="relative">
+    <div className="pixel site-page relative">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 
-      {/* ── Hero ── */}
-      <section className="relative z-10 overflow-hidden px-6 pb-20 pt-10 md:pt-16">
-        <SpotRays className="pointer-events-none absolute left-0 top-0 h-full w-[55vw] opacity-40 [mask-image:linear-gradient(to_bottom,black_45%,transparent_95%)]" />
-        <SpotRays flip className="pointer-events-none absolute right-0 top-0 h-full w-[55vw] opacity-40 [mask-image:linear-gradient(to_bottom,black_45%,transparent_95%)]" />
-        <StarField />
+      {/* ── Hero: the rooftop lobby, with a live round on the TV ── */}
+      <section className="site-hero relative z-10 overflow-hidden px-6 pb-16 pt-10 md:pt-16 lg:pb-24 lg:pt-28">
+        <PixelBackdrop scene="lobby" contained />
 
-        <div className="relative z-10 mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+        <div className="relative z-10 mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
           <div className="flex flex-col items-center gap-6 text-center lg:items-start lg:text-left">
-            <h1
-              className="font-display text-balance text-[clamp(2.5rem,7vw,4.5rem)] uppercase leading-[0.95]"
-              style={{ color: "var(--cream)" }}
-            >
-              Party games for the <span style={{ color: "var(--mustard)" }}>big screen</span>
+            <h1 className="font-display site-h1 text-balance">
+              Party games for the <span style={{ color: "var(--p-mustard-2)" }}>big screen</span>
             </h1>
-            <p className="font-hand max-w-md text-balance text-xl leading-snug" style={{ color: "var(--muted-foreground)" }}>
+            <p className="font-hand site-lede max-w-md text-balance">
               Put a game on your TV or laptop. Everyone plays from their own phone with a room code.
               No app, no console. Free for up to {LIMITS.free.maxPlayers} players.
             </p>
-            <div className="flex w-full max-w-sm flex-col gap-4">
+            <div className="flex w-full max-w-sm flex-col gap-5">
               <LandingJoinForm />
-              <Link href="/signup" className="btn-rough flex items-center justify-center px-6 py-3 text-xl" style={{ background: "var(--teal)" }}>
+              <Link href="/signup" className="px-btn site-btn site-btn--teal">
                 Host a free game
               </Link>
             </div>
@@ -222,74 +210,79 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ── How it works ── */}
-      {/* curtain band: hard break between the hero stage and the explainer */}
-      <section aria-labelledby="how-heading" className="band-curtain px-6 py-16 md:py-24">
+      {/* ── How it works: backstage brick band ── */}
+      <section aria-labelledby="how-heading" className="site-band site-band--bricks px-6 py-16 md:py-24">
         <div className="mx-auto w-full max-w-5xl">
-        <SectionHeading id="how-heading">On the air in minutes</SectionHeading>
-        {/* One storyboard strip, not three cards: the steps read as a sequence */}
-        <ol className="panel panel-grain grid md:grid-cols-3">
-          {STEPS.map((item, i) => (
-            <li
-              key={item.step}
-              className="relative flex flex-col items-center gap-3 border-dashed px-6 py-8 text-center max-md:[&:not(:first-child)]:border-t-[3px] md:[&:not(:first-child)]:border-l-[3px]"
-            >
-              <div aria-hidden className="flex h-[124px] items-center justify-center">
-                {item.visual}
-              </div>
-              <h3 className="font-display mt-2 text-balance text-xl leading-tight" style={{ color: "var(--ink)" }}>
-                <span style={{ color: "var(--tomato)" }}>{i + 1}.</span> {item.step}
-              </h3>
-              <p className="font-hand max-w-[26ch] text-lg leading-snug" style={{ color: "#4a4460" }}>
-                {item.detail}
-              </p>
-            </li>
-          ))}
-        </ol>
+          <SectionHeading id="how-heading">On the air in minutes</SectionHeading>
+          {/* One storyboard strip, not three cards: the steps read as a sequence */}
+          <ol className="panel site-story grid md:grid-cols-3">
+            {STEPS.map((item, i) => (
+              <li key={item.step} className="site-story-step relative flex flex-col items-center gap-3 px-6 py-8 text-center">
+                <div aria-hidden className="flex h-[136px] items-center justify-center">
+                  {item.visual}
+                </div>
+                <h3 className="font-display mt-2 flex flex-col items-center gap-3 text-balance text-xl leading-tight" style={{ color: "var(--p-ink-4)" }}>
+                  <span aria-hidden className="px-badge font-score site-step-num">{i + 1}</span>
+                  {item.step}
+                </h3>
+                <p className="font-hand max-w-[26ch] text-lg leading-snug" style={{ color: "var(--p-ink-2)" }}>
+                  {item.detail}
+                </p>
+              </li>
+            ))}
+          </ol>
         </div>
       </section>
 
       {/* ── Games ── */}
-      <section aria-labelledby="games-heading" className="mx-auto w-full max-w-5xl px-6 py-16 md:py-24">
-        <SectionHeading id="games-heading" sub="Trivia, bluffing, acting, voting, pitching and more. Pick one and press play.">
-          {AVAILABLE_GAMES.length} games, one room code
-        </SectionHeading>
-        <RevealList className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {AVAILABLE_GAMES.map((game) => (
-            <RevealItem key={game.slug} className="flex">
-              <PublicGameCard game={game} />
-            </RevealItem>
-          ))}
-        </RevealList>
+      <section aria-labelledby="games-heading" className="site-night">
+        <div className="mx-auto w-full max-w-5xl px-6 py-16 md:py-24">
+          <SectionHeading id="games-heading" sub="Trivia, bluffing, acting, voting, pitching and more. Pick one and press play.">
+            {AVAILABLE_GAMES.length} games, one room code
+          </SectionHeading>
+          <RevealList className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
+            {AVAILABLE_GAMES.map((game) => (
+              <RevealItem key={game.slug} className="flex">
+                <PublicGameCard game={game} />
+              </RevealItem>
+            ))}
+          </RevealList>
+        </div>
       </section>
 
-      {/* ── Virtual Host ── */}
-      {/* curtain band: spotlight on the host */}
-      <section aria-labelledby="vh-heading" className="band-curtain px-6 py-16 md:py-24">
-        <div className="mx-auto grid w-full max-w-5xl items-center gap-10 md:grid-cols-2">
-          <div>
-            <h2 id="vh-heading" className="font-display text-balance text-3xl uppercase md:text-4xl" style={{ color: "var(--cream)" }}>
+      {/* ── Virtual Host: the wizard's wallpaper band ── */}
+      <section aria-labelledby="vh-heading" className="site-band site-band--host px-6 py-16 md:py-24">
+        <div className="mx-auto grid w-full max-w-5xl items-center gap-12 md:grid-cols-2">
+          <div className="flex flex-col items-start gap-5">
+            <h2 id="vh-heading" className="font-display text-balance text-3xl leading-[1.05] md:text-4xl" style={{ color: "var(--p-cream-1)" }}>
               Let the Virtual Host run the show
             </h2>
-            <p className="font-hand mt-4 text-xl leading-snug" style={{ color: "var(--cream)" }}>
+            <p className="font-hand text-xl leading-snug" style={{ color: "var(--p-cream-2)" }}>
               Turn it on and play along with everyone else. It reads every question out loud, reacts to
               buzzes and answers, announces results and keeps the night moving.
             </p>
-            <Link href="/virtual-host" className="btn-rough mt-6 inline-flex px-5 py-2.5 text-lg" style={{ background: "var(--ink)", color: "var(--cream)", borderColor: "var(--cream)" }}>
+            <Link href="/virtual-host" className="px-btn site-btn site-btn--cream mt-1">
               Meet the Virtual Host
             </Link>
           </div>
-          <RevealList className="flex items-center justify-center">
-            <RevealItem className="panel relative p-8">
-              <div className="flex flex-col items-center gap-4">
-                <Mascot avatarId="wizard" size={96} expression="winner" animate={false} />
-                <div className="panel-paper px-4 py-2 text-center" style={{ background: "var(--paper)" }}>
-                  <p className="font-hand text-xl" style={{ color: "var(--ink)" }}>
+          <RevealList className="flex justify-center">
+            <RevealItem className="site-host">
+              <div className="site-bubble">
+                <p className="panel site-bubble-body">
+                  <span className="font-hand block text-xl leading-snug" style={{ color: "var(--p-ink-4)" }}>
                     &ldquo;Ooh, that was close,
                     <br />
                     but not close enough!&rdquo;
-                  </p>
-                </div>
+                  </span>
+                </p>
+                <svg viewBox="0 0 8 6" shapeRendering="crispEdges" className="site-bubble-tail" aria-hidden>
+                  {TAIL_RECTS.map((r) => (
+                    <rect key={`${r.x}-${r.y}`} x={r.x} y={r.y} width={1} height={1} style={{ fill: r.fill }} />
+                  ))}
+                </svg>
+              </div>
+              <div className="site-host-spot">
+                <Mascot avatarId="wizard" size={128} expression="winner" />
               </div>
             </RevealItem>
           </RevealList>
@@ -297,69 +290,78 @@ export default function HomePage() {
       </section>
 
       {/* ── Pricing ── */}
-      <section aria-labelledby="pricing-heading" className="mx-auto w-full max-w-5xl px-6 py-16 md:py-24" id="pricing">
-        <SectionHeading id="pricing-heading" sub="Start free. Pay only when the party gets bigger.">
-          Free game nights, bigger ones when you want
-        </SectionHeading>
-        <RevealList className="grid gap-6 md:grid-cols-3">
-          {PLANS.map((plan) => (
-            <RevealItem
-              key={plan.name}
-              className="panel-paper panel-grain relative flex flex-col gap-2 p-6"
-            >
-              {plan.featured && (
-                <span
-                  className="font-score absolute -top-3.5 left-5 rounded-md border-2 px-3 py-0.5 text-xs uppercase tracking-[0.15em]"
-                  style={{ background: "var(--mustard)", color: "var(--ink)", borderColor: "var(--ink)" }}
-                >
-                  Best for one night
-                </span>
-              )}
-              <h3 className="font-display text-xl" style={{ color: "var(--ink)" }}>
-                {plan.name}
-              </h3>
-              <p>
-                <span className="font-score text-3xl" style={{ color: "var(--ink)" }}>{plan.price}</span>{" "}
-                <span className="font-hand text-lg" style={{ color: "#6b6248" }}>{plan.cadence}</span>
-              </p>
-              <p className="font-hand text-lg leading-snug" style={{ color: "#4a4460" }}>{plan.line}</p>
-            </RevealItem>
-          ))}
-        </RevealList>
-        <p className="font-hand mt-8 text-center text-lg" style={{ color: "var(--muted-foreground)" }}>
-          Running bigger events? Pro Host covers up to {LIMITS.pro_host.maxPlayers} players.{" "}
-          <Link href="/pricing" className="font-score text-base uppercase tracking-[0.1em] underline decoration-2 underline-offset-4" style={{ color: "var(--cream)" }}>
-            Compare all plans
-          </Link>
-        </p>
+      <section aria-labelledby="pricing-heading" className="site-night" id="pricing">
+        <div className="mx-auto w-full max-w-5xl px-6 py-16 md:py-24">
+          <SectionHeading id="pricing-heading" sub="Start free. Pay only when the party gets bigger.">
+            Free game nights, bigger ones when you want
+          </SectionHeading>
+          <RevealList className="grid gap-8 md:grid-cols-3">
+            {PLANS.map((plan) => (
+              <RevealItem
+                key={plan.name}
+                className="panel site-plan relative flex flex-col gap-3 p-6 pt-7"
+                style={plan.featured ? { ["--frame" as string]: "var(--p-mustard-3)" } : undefined}
+              >
+                {plan.featured && (
+                  <span className="px-badge font-score site-plan-badge">Best for one night</span>
+                )}
+                <h3 className="font-display text-2xl" style={{ color: "var(--p-ink-4)" }}>
+                  {plan.name}
+                </h3>
+                <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <span className="font-score site-price">{plan.price}</span>
+                  <span className="font-hand text-lg" style={{ color: "var(--p-cream-5)" }}>{plan.cadence}</span>
+                </p>
+                <p className="font-hand text-lg leading-snug" style={{ color: "var(--p-ink-2)" }}>{plan.line}</p>
+              </RevealItem>
+            ))}
+          </RevealList>
+          <p className="font-hand mt-10 text-center text-lg" style={{ color: "var(--p-cream-3)" }}>
+            Running bigger events? Pro Host covers up to {LIMITS.pro_host.maxPlayers} players.{" "}
+            <Link href="/pricing" className="link-label" style={{ color: "var(--p-mustard-2)" }}>
+              Compare all plans
+            </Link>
+          </p>
+        </div>
       </section>
 
       {/* ── FAQ ── */}
-      <section aria-labelledby="faq-heading" className="mx-auto w-full max-w-3xl px-6 py-16 md:py-24">
-        <SectionHeading id="faq-heading">Before the buzzer</SectionHeading>
-        <PublicFAQ items={FAQS} withSchema={false} />
+      <section aria-labelledby="faq-heading" className="site-night">
+        <div className="mx-auto w-full max-w-3xl px-6 pb-16 md:pb-24">
+          <SectionHeading id="faq-heading">Before the buzzer</SectionHeading>
+          <PublicFAQ items={FAQS} withSchema={false} />
+        </div>
       </section>
 
-      {/* ── Final CTA ── */}
-      <section className="mx-auto w-full max-w-2xl px-6 pb-24 pt-8 text-center">
-        <RevealList>
-          <RevealItem className="panel panel-grain flex flex-col items-center gap-5 p-8 md:p-12">
-            <h2 className="font-display text-3xl uppercase md:text-4xl" style={{ color: "var(--ink)" }}>
-              Ready to play?
-            </h2>
-            <p className="font-hand text-xl leading-snug" style={{ color: "#4a4460" }}>
-              Set up a room in under a minute. Your friends just need their phones.
-            </p>
-            <div className="flex flex-col items-center gap-4 sm:flex-row">
-              <Link href="/signup" className="btn-rough px-8 py-3 text-xl">
-                Host a free game
-              </Link>
-              <Link href="/join" className="font-score text-base uppercase tracking-[0.1em] underline decoration-2 underline-offset-4" style={{ color: "var(--ink)" }}>
-                Join a game
-              </Link>
-            </div>
-          </RevealItem>
-        </RevealList>
+      {/* ── Final CTA: an arcade attract screen ── */}
+      <section className="site-night">
+        <div className="mx-auto w-full max-w-2xl px-6 pb-24 pt-20 text-center">
+          <RevealList>
+            <RevealItem className="site-arcade">
+              <div aria-hidden className="site-arcade-cast">
+                {["ghost", "knight", "chef", "zombie", "nerd"].map((id) => (
+                  <PixelSprite key={id} avatarId={id} size={32} paused className="px-s2" />
+                ))}
+              </div>
+              <div className="px-frame site-arcade-screen flex flex-col items-center gap-5 px-6 py-10 md:px-12 md:py-12">
+                <h2 className="font-display text-4xl md:text-5xl" style={{ color: "var(--p-cream-1)" }}>
+                  Ready to play?<i aria-hidden className="site-caret site-caret--big" />
+                </h2>
+                <p className="font-hand max-w-[34ch] text-xl leading-snug" style={{ color: "var(--p-cream-3)" }}>
+                  Set up a room in under a minute. Your friends just need their phones.
+                </p>
+                <div className="flex w-full flex-col items-center gap-5 sm:w-auto sm:flex-row">
+                  <Link href="/signup" className="px-btn site-btn site-btn--mustard w-full sm:w-auto">
+                    Host a free game
+                  </Link>
+                  <Link href="/join" className="px-btn site-btn site-btn--ink w-full sm:w-auto">
+                    Join a game
+                  </Link>
+                </div>
+              </div>
+            </RevealItem>
+          </RevealList>
+        </div>
       </section>
     </div>
   );

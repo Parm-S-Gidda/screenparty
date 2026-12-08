@@ -37,34 +37,24 @@ const LEGAL_LINKS = [
 
 export function PublicFooter() {
   return (
-    <footer
-      className="mt-auto border-t"
-      style={{ borderColor: "rgba(245,236,212,0.12)", background: "rgba(25,22,36,0.6)" }}
-    >
+    // pixel site chrome: a rooftop ground strip along the top (src/styles/pixel/site.css)
+    <footer className="pixel site-footer mt-auto">
       <div className="mx-auto max-w-7xl px-5 py-12">
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
           {/* Brand */}
           <div className="flex flex-col gap-4">
-            <Link href="/" className="font-display text-2xl uppercase leading-none tracking-wide">
-              <span style={{ color: "var(--mustard)" }}>{BRAND_NAME.slice(0, 6)}</span>
-              <span style={{ color: "var(--coral)" }}>{BRAND_NAME.slice(6)}</span>
+            <Link href="/" className="site-logo font-display self-start leading-none">
+              <span style={{ color: "var(--p-mustard-2)" }}>{BRAND_NAME.slice(0, 6)}</span>
+              <span style={{ color: "var(--p-coral-2)" }}>{BRAND_NAME.slice(6)}</span>
             </Link>
-            <p className="font-hand text-xl leading-snug" style={{ color: "var(--muted-foreground)" }}>
+            <p className="font-hand text-xl leading-snug" style={{ color: "var(--p-cream-3)" }}>
               Browser party games for the big screen, controlled from everyone&apos;s phones.
             </p>
-            <div className="flex flex-col gap-2">
-              <Link
-                href="/signup"
-                className="btn-rough inline-flex items-center justify-center px-5 py-2 text-sm"
-                style={{ background: "var(--mustard)", color: "#221f30" }}
-              >
+            <div className="mt-1 flex flex-col gap-4 sm:max-w-60">
+              <Link href="/signup" className="px-btn site-btn site-btn--mustard site-btn--sm">
                 Host Free
               </Link>
-              <Link
-                href="/join"
-                className="font-score inline-flex items-center justify-center rounded-md border-2 border-current px-5 py-2 text-xs uppercase tracking-[0.2em] opacity-70 transition hover:opacity-100"
-                style={{ color: "var(--cream)" }}
-              >
+              <Link href="/join" className="px-btn site-btn site-btn--ink site-btn--sm">
                 Join a Game
               </Link>
             </div>
@@ -73,18 +63,16 @@ export function PublicFooter() {
           {/* Games */}
           <div>
             <h3
-              className="font-score mb-3 text-xs uppercase tracking-[0.3em]"
-              style={{ color: "var(--mustard)" }}
+              className="font-score site-footer-h mb-4"
             >
               Games
             </h3>
-            <ul className="flex flex-col gap-2">
+            <ul className="flex flex-col">
               {GAMES_LINKS.map(({ label, href }) => (
                 <li key={href}>
                   <Link
                     href={href}
-                    className="font-hand text-lg opacity-70 transition hover:opacity-100"
-                    style={{ color: "var(--cream)" }}
+                    className="site-footer-link font-hand"
                   >
                     {label}
                   </Link>
@@ -96,18 +84,16 @@ export function PublicFooter() {
           {/* Product */}
           <div>
             <h3
-              className="font-score mb-3 text-xs uppercase tracking-[0.3em]"
-              style={{ color: "var(--mustard)" }}
+              className="font-score site-footer-h mb-4"
             >
               Product
             </h3>
-            <ul className="flex flex-col gap-2">
+            <ul className="flex flex-col">
               {PRODUCT_LINKS.map(({ label, href }) => (
                 <li key={href}>
                   <Link
                     href={href}
-                    className="font-hand text-lg opacity-70 transition hover:opacity-100"
-                    style={{ color: "var(--cream)" }}
+                    className="site-footer-link font-hand"
                   >
                     {label}
                   </Link>
@@ -116,18 +102,16 @@ export function PublicFooter() {
             </ul>
 
             <h3
-              className="font-score mb-3 mt-6 text-xs uppercase tracking-[0.3em]"
-              style={{ color: "var(--mustard)" }}
+              className="font-score site-footer-h mb-4 mt-8"
             >
               Occasions
             </h3>
-            <ul className="flex flex-col gap-2">
+            <ul className="flex flex-col">
               {OCCASIONS_LINKS.map(({ label, href }) => (
                 <li key={href}>
                   <Link
                     href={href}
-                    className="font-hand text-lg opacity-70 transition hover:opacity-100"
-                    style={{ color: "var(--cream)" }}
+                    className="site-footer-link font-hand"
                   >
                     {label}
                   </Link>
@@ -139,17 +123,15 @@ export function PublicFooter() {
           {/* Account + Legal */}
           <div>
             <h3
-              className="font-score mb-3 text-xs uppercase tracking-[0.3em]"
-              style={{ color: "var(--mustard)" }}
+              className="font-score site-footer-h mb-4"
             >
               Account
             </h3>
-            <ul className="flex flex-col gap-2">
+            <ul className="flex flex-col">
               <li>
                 <Link
                   href="/login"
-                  className="font-hand text-lg opacity-70 transition hover:opacity-100"
-                  style={{ color: "var(--cream)" }}
+                  className="site-footer-link font-hand"
                 >
                   Log In
                 </Link>
@@ -157,8 +139,7 @@ export function PublicFooter() {
               <li>
                 <Link
                   href="/signup"
-                  className="font-hand text-lg opacity-70 transition hover:opacity-100"
-                  style={{ color: "var(--cream)" }}
+                  className="site-footer-link font-hand"
                 >
                   Sign Up
                 </Link>
@@ -166,8 +147,7 @@ export function PublicFooter() {
               <li>
                 <Link
                   href="/dashboard"
-                  className="font-hand text-lg opacity-70 transition hover:opacity-100"
-                  style={{ color: "var(--cream)" }}
+                  className="site-footer-link font-hand"
                 >
                   Dashboard
                 </Link>
@@ -175,18 +155,16 @@ export function PublicFooter() {
             </ul>
 
             <h3
-              className="font-score mb-3 mt-6 text-xs uppercase tracking-[0.3em]"
-              style={{ color: "var(--mustard)" }}
+              className="font-score site-footer-h mb-4 mt-8"
             >
               Legal
             </h3>
-            <ul className="flex flex-col gap-2">
+            <ul className="flex flex-col">
               {LEGAL_LINKS.map(({ label, href }) => (
                 <li key={href}>
                   <Link
                     href={href}
-                    className="font-hand text-lg opacity-70 transition hover:opacity-100"
-                    style={{ color: "var(--cream)" }}
+                    className="site-footer-link font-hand"
                   >
                     {label}
                   </Link>
@@ -196,17 +174,11 @@ export function PublicFooter() {
           </div>
         </div>
 
-        <div
-          className="mt-10 flex flex-col items-center gap-2 border-t pt-8 text-center"
-          style={{ borderColor: "rgba(245,236,212,0.12)" }}
-        >
-          <p className="font-hand text-xl" style={{ color: "var(--muted-foreground)" }}>
+        <div className="site-footer-base mt-10 flex flex-col items-center gap-3 pt-8 text-center">
+          <p className="font-hand text-xl" style={{ color: "var(--p-cream-3)" }}>
             {BRAND_NAME}, bring the game show home.
           </p>
-          <p
-            className="font-score text-xs uppercase tracking-[0.25em]"
-            style={{ color: "var(--muted-foreground)" }}
-          >
+          <p className="font-score site-footer-h" style={{ color: "var(--p-cream-4)" }}>
             No app · No console · Just browsers
           </p>
         </div>
