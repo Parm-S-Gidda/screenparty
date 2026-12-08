@@ -30,8 +30,8 @@ export function CharadesActingView({
   return (
     <div className="flex w-full flex-col items-center gap-8">
       <div className="px-pop flex flex-col items-center gap-2">
-        {actor && <div className="px-float"><Mascot avatarId={actor.avatarId} size={96} expression="buzzed" /></div>}
-        <p className="font-score text-base uppercase tracking-[0.2em]" style={{ color: "var(--cream-muted)" }}>Acting out</p>
+        {actor && <div className="px-float"><Mascot avatarId={actor.avatarId} size={96} expression="buzzed" className="px-tv4" /></div>}
+        <p className="px-plate font-score text-base uppercase tracking-[0.2em]">Acting out</p>
         <p className="nameplate font-display px-4 text-3xl" style={{ color: "var(--mustard)" }}>{actor?.username}</p>
       </div>
 
@@ -43,7 +43,7 @@ export function CharadesActingView({
 
       <PhaseTimerBar state={state} />
 
-      <p className="font-hand text-xl" style={{ color: "var(--cream-muted)" }}>Guesses coming in on phones…</p>
+      <p className="px-plate font-hand text-xl">Guesses coming in on phones…</p>
 
       {isOwner && (
         <RoughButton onClick={() => act({ type: "REVEAL_ROUND" })} className="mt-2 px-8 py-3 text-xl">
@@ -94,19 +94,19 @@ export function CharadesRevealView({
   return (
     <div className="flex w-full flex-col items-center gap-6">
       <TapedLabel color="var(--mustard)" className="px-pop text-center">
-        <p className="font-score text-xs uppercase tracking-widest" style={{ color: "var(--p-mustard-5)" }}>The word was…</p>
+        <p className="font-score text-xs uppercase tracking-widest" style={{ color: "var(--ink)" }}>The word was…</p>
         <p className="font-display text-5xl">{reveal.word}</p>
       </TapedLabel>
 
-      <div className="flex items-end gap-10">
+      <div className="flex flex-wrap items-end justify-center gap-6 sm:gap-10">
         <div className="px-pop flex flex-col items-center gap-2" style={{ "--i": 2 } as React.CSSProperties}>
-          <div ref={actorRef}>{actor && <Mascot avatarId={actor.avatarId} size={96} expression={winner ? "correct" : "incorrect"} />}</div>
+          <div ref={actorRef}>{actor && <Mascot avatarId={actor.avatarId} size={96} expression={winner ? "correct" : "incorrect"} className="px-tv4" />}</div>
           <span className="chip">{actor?.username} · actor</span>
           {winner && <Stamp color="green" size="md">+<RollIn value={reveal.actorPoints} delay={400} /></Stamp>}
         </div>
         {winner && (
           <div className="px-pop flex flex-col items-center gap-2" style={{ "--i": 3 } as React.CSSProperties}>
-            <div ref={winnerRef}><Mascot avatarId={winner.avatarId} size={96} expression="winner" /></div>
+            <div ref={winnerRef}><Mascot avatarId={winner.avatarId} size={96} expression="winner" className="px-tv4" /></div>
             <span className="chip" style={{ background: "var(--p-leaf-4)" }}>{winner.username}</span>
             <Stamp color="green" size="md">+<RollIn value={reveal.guesserPoints} delay={400} /></Stamp>
           </div>

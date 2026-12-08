@@ -89,7 +89,7 @@ export function TtalStatementForm({
       {slots.map((slot, i) => (
         <div key={i} className="flex flex-col gap-1">
           <span
-            className="font-score self-start px-2 py-0.5 text-[8px] uppercase tracking-[0.2em]"
+            className="font-score self-start px-2 py-0.5 text-xs uppercase tracking-[0.2em]"
             style={
               slot.odd
                 ? { background: "var(--mustard)", color: "var(--ink)" }
@@ -110,7 +110,7 @@ export function TtalStatementForm({
             placeholder={slot.hint}
             className="panel-paper font-hand w-full resize-none bg-card p-3 text-xl leading-snug outline-none placeholder:opacity-40"
           />
-          <p className="font-score text-right text-[8px] tabular-nums text-muted-foreground">
+          <p className="font-score text-right text-xs tabular-nums text-muted-foreground">
             {statements[i].length}/{LIMITS.statementMaxLength}
           </p>
         </div>
@@ -198,10 +198,10 @@ export function TtalVotePanel({
           onClick={() => vote(s.id)}
           className={cn(
             "panel-paper flex items-center gap-3 p-4 text-left active:translate-y-1",
-            myVote && myVote !== s.id && "opacity-50 saturate-50",
             myVote === s.id && "px-pop"
           )}
-          style={{ background: myVote === s.id ? "var(--mustard)" : "var(--cream)" }}
+          // opaque palette dim for the statements you didn't pick
+          style={{ background: myVote === s.id ? "var(--mustard)" : myVote ? "var(--p-cream-3)" : "var(--cream)" }}
         >
           <LetterChip letter={LETTERS[i]} className="h-9 w-9 text-lg" style={{ background: "var(--teal)", color: "var(--cream)" }} />
           <span className="font-hand text-xl leading-snug" style={{ color: "var(--ink)" }}>
@@ -254,7 +254,7 @@ export function TtalHostControls({
     // the server reveals on its own once every vote is in
     if (!allIn) {
       button = (
-        <Button variant="outline" disabled={busy} onClick={() => act({ type: "REVEAL_ROUND" })}>
+        <Button variant="outline" className="min-h-11 text-base" disabled={busy} onClick={() => act({ type: "REVEAL_ROUND" })}>
           Reveal now ({state.ttal?.votesIn} of {state.ttal?.votersNeeded} votes in)
         </Button>
       );
@@ -262,13 +262,13 @@ export function TtalHostControls({
   } else if (session.state === "REVEAL") {
     const isLast = session.questionIndex + 1 >= session.questionCount;
     button = (
-      <Button size="lg" className="font-bold" disabled={busy} onClick={() => act({ type: "SHOW_SCOREBOARD" })}>
+      <Button size="lg" className="min-h-11 font-bold" disabled={busy} onClick={() => act({ type: "SHOW_SCOREBOARD" })}>
         {isLast ? "Final results" : "Show scoreboard"}
       </Button>
     );
   } else if (session.state === "SCOREBOARD") {
     button = (
-      <Button size="lg" className="font-bold" disabled={busy} onClick={() => act({ type: "NEXT_ROUND" })}>
+      <Button size="lg" className="min-h-11 font-bold" disabled={busy} onClick={() => act({ type: "NEXT_ROUND" })}>
         Next round!
       </Button>
     );
@@ -277,7 +277,7 @@ export function TtalHostControls({
 
   const section = (
     <div className="mt-8 flex flex-col items-center gap-2">
-      <p className="font-score text-[8px] uppercase tracking-[0.3em] opacity-50">host controls</p>
+      <p className="font-score text-xs uppercase tracking-[0.3em] text-[var(--cream-muted)]">host controls</p>
       {button}
       {error && <p className="font-hand text-center text-lg text-destructive">{error}</p>}
     </div>
@@ -358,7 +358,7 @@ export function TtalRevealPanel({ state }: { state: RoomStateResponse }) {
         <p className="font-hand text-xl text-muted-foreground">No vote this round</p>
       )}
       <div className="panel-paper px-5 py-3" style={{ background: "var(--mustard)" }}>
-        <p className="font-score text-[8px] uppercase tracking-[0.25em]" style={{ color: "var(--p-tomato-5)" }}>
+        <p className="font-score text-xs uppercase tracking-[0.25em]" style={{ color: "var(--p-tomato-5)" }}>
           the {oddLabel(state)}
         </p>
         <p className="font-hand text-2xl leading-snug" style={{ color: "var(--ink)" }}>

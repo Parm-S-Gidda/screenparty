@@ -27,7 +27,7 @@ import { Mascot } from "@/components/cartoon/Mascot";
 import { Panel, TapedLabel } from "@/components/cartoon/Panel";
 import { Stamp } from "@/components/cartoon/Stamp";
 import { RoughButton } from "@/components/cartoon/RoughButton";
-import { DoodleStar, ScribbleUnderline } from "@/components/cartoon/Doodles";
+import { ScribbleUnderline } from "@/components/cartoon/Doodles";
 import { PixelBackdrop } from "@/components/pixel/backdrops/PixelBackdrop";
 import { FxLayer, PixelCounter, fx } from "@/components/pixel/fx";
 import type { RoomStateResponse } from "@/lib/game/types";
@@ -124,7 +124,7 @@ function PlayerScreenInner({ code, player }: { code: string; player: PlayerSessi
                   You&apos;re in! Eyes on the big screen…
                 </p>
               )}
-              <button onClick={leave} className="font-score mt-2 text-[8px] uppercase tracking-[0.25em] opacity-50">
+              <button onClick={leave} className="font-score mt-2 min-h-11 px-3 text-xs uppercase tracking-[0.25em] text-[var(--cream-muted)]">
                 leave room
               </button>
             </div>
@@ -157,7 +157,7 @@ function PlayerScreenInner({ code, player }: { code: string; player: PlayerSessi
         {inGame && (
           <button
             onClick={leave}
-            className="font-score mx-auto mb-1 w-fit text-[8px] uppercase tracking-[0.3em] opacity-40 transition hover:opacity-80"
+            className="font-score mx-auto mb-1 min-h-11 w-fit px-3 text-xs uppercase tracking-[0.3em] text-[var(--cream-muted)] hover:text-[var(--cream)]"
           >
             leave game
           </button>
@@ -202,7 +202,7 @@ function PlayerHeader({ state, player }: { state: RoomStateResponse; player: Pla
       </div>
       {inGame && mine ? (
         <div className="flex items-center gap-2">
-          <span className="font-score text-[8px] uppercase" style={{ color: "var(--ink-label)" }}>
+          <span className="font-score text-xs uppercase" style={{ color: "var(--ink-label)" }}>
             {ordinal(mine.place)}
           </span>
           <span className="px-badge font-score px-2 py-0.5 text-base md:text-2xl" style={{ background: "var(--mustard)", color: "var(--ink)" }}>
@@ -515,7 +515,6 @@ function BuzzButton({
         data-state={buzzed ? "buzzed" : cooldown ? "cooldown" : undefined}
       >
         <span className="px-4 leading-tight">{label}</span>
-        <DoodleStar size={20} className="absolute right-6 top-8" color="var(--cream)" />
       </button>
       {buzzed && (
         <p className="font-hand animate-pulse text-2xl opacity-80">

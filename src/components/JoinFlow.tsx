@@ -124,11 +124,11 @@ export function JoinFlow() {
     <main className="pixel mx-auto flex w-full max-w-md flex-1 flex-col px-5 pb-8 pt-6">
       <PixelBackdrop scene="lobby" className="opacity-60" />
       <header className="flex items-center justify-between">
-        <Link href="/" className="font-display text-2xl uppercase leading-none" aria-label={`${BRAND_NAME} home`}>
+        <Link href="/" className="font-display text-2xl uppercase leading-none md:text-4xl" aria-label={`${BRAND_NAME} home`}>
           <span style={{ color: "var(--mustard)" }}>{BRAND_NAME.slice(0, 6)}</span>
           <span style={{ color: "var(--coral)" }}>{BRAND_NAME.slice(6)}</span>
         </Link>
-        <span className="font-score text-[8px] uppercase tracking-[0.2em]" style={{ color: "var(--cream-muted)" }}>
+        <span className="font-score text-xs uppercase tracking-[0.2em] md:text-base" style={{ color: "var(--cream-muted)" }}>
           Step {step === "code" ? 1 : 2} of 2
         </span>
       </header>
@@ -152,7 +152,7 @@ export function JoinFlow() {
                 </p>
               </div>
               <div className="panel flex flex-col gap-4 p-5">
-                <label htmlFor="room-code" className="font-score text-center text-[8px] uppercase tracking-[0.3em]" style={{ color: "var(--ink-label)" }}>
+                <label htmlFor="room-code" className="font-score text-center text-xs uppercase tracking-[0.3em]" style={{ color: "var(--ink-label)" }}>
                   Room code
                 </label>
                 <input
@@ -172,7 +172,7 @@ export function JoinFlow() {
                   disabled={checking && Boolean(initialCode)}
                   aria-invalid={error ? true : undefined}
                   aria-describedby={error ? "join-error" : undefined}
-                  className="px-input font-display h-20 w-full text-center text-5xl uppercase tracking-[0.3em] outline-none placeholder:text-[var(--ink)]/25"
+                  className="px-input font-display h-20 w-full text-center text-5xl uppercase tracking-[0.3em] outline-none"
                 />
                 {errorLine}
                 <button type="submit" className="btn-rough px-6 py-4 text-2xl" disabled={checking}>
@@ -181,7 +181,7 @@ export function JoinFlow() {
               </div>
               <p className="font-hand text-center text-lg" style={{ color: "var(--cream-muted)" }}>
                 Hosting tonight?{" "}
-                <Link href="/login" className="font-score text-[8px] uppercase tracking-[0.12em] underline decoration-2 underline-offset-4" style={{ color: "var(--cream)" }}>
+                <Link href="/login" className="font-score inline-flex min-h-11 items-center px-1 text-xs uppercase tracking-[0.12em] underline decoration-2 underline-offset-4" style={{ color: "var(--cream)" }}>
                   Sign in
                 </Link>
               </p>
@@ -191,7 +191,7 @@ export function JoinFlow() {
               {/* you, on stage: the room ticket and a live preview of your character */}
               <div className="flex items-center justify-between gap-3">
                 <div className="flex flex-col">
-                  <span className="font-score text-[8px] uppercase tracking-[0.2em]" style={{ color: "var(--cream-muted)" }}>
+                  <span className="font-score text-xs uppercase tracking-[0.2em]" style={{ color: "var(--cream-muted)" }}>
                     Joining room
                   </span>
                   <span className="font-display text-3xl tracking-[0.2em]" style={{ color: "var(--mustard)" }}>
@@ -205,7 +205,7 @@ export function JoinFlow() {
                     setRoomCode(null);
                     setError(null);
                   }}
-                  className="font-score min-h-11 px-2 text-[8px] uppercase tracking-[0.12em] underline decoration-2 underline-offset-4 focus-visible:outline-[3px] focus-visible:outline-[var(--mustard)]"
+                  className="font-score min-h-11 px-2 text-xs uppercase tracking-[0.12em] underline decoration-2 underline-offset-4 focus-visible:outline-[3px] focus-visible:outline-[var(--mustard)]"
                   style={{ color: "var(--cream)" }}
                 >
                   Wrong room?
@@ -230,7 +230,7 @@ export function JoinFlow() {
                   </AnimatePresence>
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                  <label htmlFor="player-name" className="font-score text-[8px] uppercase tracking-[0.2em]" style={{ color: "var(--ink-label)" }}>
+                  <label htmlFor="player-name" className="font-score text-xs uppercase tracking-[0.2em]" style={{ color: "var(--ink-label)" }}>
                     Your name
                   </label>
                   <input
@@ -252,7 +252,7 @@ export function JoinFlow() {
               </div>
 
               <fieldset>
-                <legend className="font-score mb-3 text-[8px] uppercase tracking-[0.2em]" style={{ color: "var(--cream-muted)" }}>
+                <legend className="font-score mb-3 text-xs uppercase tracking-[0.2em]" style={{ color: "var(--cream-muted)" }}>
                   Pick your character
                 </legend>
                 <div className="grid grid-cols-4 gap-3 sm:grid-cols-5">

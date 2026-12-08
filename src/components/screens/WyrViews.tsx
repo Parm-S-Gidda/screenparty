@@ -14,6 +14,11 @@ import { PixelCounter, fx, hitStop, shake } from "@/components/pixel/fx";
 
 // flat screen-print paper colours per side
 const SIDE_FILL = { a: "var(--teal)", b: "var(--tomato)" } as const;
+// losing side: same hue two ramp steps down, opaque (never opacity, QA #6)
+const SIDE_DIM = {
+  a: { background: "var(--p-teal-5)", color: "var(--p-teal-2)" },
+  b: { background: "var(--p-tomato-5)", color: "var(--p-tomato-2)" },
+} as const;
 
 // --- main screen -------------------------------------------------------------
 
@@ -33,20 +38,20 @@ export function WyrChoosingView({
 
   return (
     <div className="flex w-full flex-col items-center gap-8">
-      <h2 className="font-display text-5xl uppercase tracking-wide">Would you rather…</h2>
-      <div className="grid w-full max-w-4xl grid-cols-[1fr_auto_1fr] items-stretch gap-4">
+      <h2 className="font-display text-center text-3xl uppercase tracking-wide sm:text-5xl">Would you rather…</h2>
+      <div className="grid w-full max-w-4xl grid-cols-1 items-stretch gap-4 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         <OptionPanel side="a" text={round.optionA} />
-        <div className="font-display flex items-center text-4xl" style={{ color: "var(--mustard)" }}>
+        <div className="font-display flex items-center justify-center text-4xl" style={{ color: "var(--mustard)" }}>
           VS
         </div>
         <OptionPanel side="b" text={round.optionB} />
       </div>
       <PhaseTimerBar state={state} />
-      <p className="font-hand text-2xl text-muted-foreground">
+      <p className="px-plate font-hand text-center text-xl sm:text-2xl">
         Pick your side and call the majority on your phone!
       </p>
-      <div className="flex items-center gap-6">
-        <p className="font-score text-xl uppercase tracking-wider tabular-nums text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-center gap-6">
+        <p className="px-plate font-score text-base uppercase tracking-wider tabular-nums sm:text-xl">
           <PixelCounter value={answered} /> of {state.players.length} answered
         </p>
         {isOwner && session.hostMode === "self" && answered > 0 && (
@@ -72,31 +77,23 @@ function OptionPanel({
   pct?: number;
 }) {
   return (
-    <motion.div
+    <div
       data-side={side}
-      initial={{ opacity: 0, x: side === "a" ? -24 : 24 }}
-      animate={{ opacity: dim ? 0.45 : 1, x: 0 }}
-      className={cn(
-        "panel-paper px-dark relative flex min-h-36 items-center justify-center p-6 text-center",
-        dim && "saturate-50"
-      )}
-      style={{ background: SIDE_FILL[side] }}
+      className="panel-paper px-dark px-pop relative flex min-h-28 min-w-0 items-center justify-center p-4 text-center sm:min-h-36 sm:p-6"
+      style={dim ? SIDE_DIM[side] : { background: SIDE_FILL[side], color: "var(--cream)" }}
     >
-      <p className="font-display text-balance text-3xl leading-tight md:text-4xl" style={{ color: "var(--cream)" }}>
+      <p className="font-display text-balance break-words text-2xl leading-tight sm:text-3xl md:text-4xl">
         {text}
       </p>
       {pct !== undefined && (
-        <motion.span
-          initial={{ scale: 0 }}
-          animate={{ scale: 1 }}
-          transition={{ delay: 0.5, type: "spring", stiffness: 380, damping: 15 }}
-          className="px-badge font-score absolute -right-3 -top-4 px-2 py-0.5 text-2xl tabular-nums"
-          style={{ background: dim ? "var(--cream)" : "var(--mustard)", color: "var(--ink)" }}
+        <span
+          className="px-badge px-pop font-score absolute -right-3 -top-4 px-2 py-0.5 text-2xl tabular-nums"
+          style={{ background: dim ? "var(--cream)" : "var(--mustard)", color: "var(--ink)", "--i": 8 } as React.CSSProperties}
         >
           <PixelCounter value={pct} />%
-        </motion.span>
+        </span>
       )}
-    </motion.div>
+    </div>
   );
 }
 
@@ -143,13 +140,13 @@ export function WyrRevealView({
 
   return (
     <div ref={rootRef} className="flex w-full flex-col items-center gap-8">
-      <h2 className="font-display text-4xl uppercase tracking-wide">
+      <h2 className="font-display text-center text-3xl uppercase tracking-wide sm:text-4xl">
         {reveal.majority === "tie" ? "It's a dead tie!" : "The majority says…"}
       </h2>
 
-      <div className="grid w-full max-w-4xl grid-cols-[1fr_auto_1fr] items-stretch gap-4">
+      <div className="grid w-full max-w-4xl grid-cols-1 items-stretch gap-4 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         {(["a", "b"] as const).map((side, i) => (
-          <div key={side} className={cn("flex flex-col gap-3", i === 1 && "order-3")}>
+          <div key={side} className={cn("flex min-w-0 flex-col gap-3", i === 1 && "order-3")}>
             <OptionPanel
               side={side}
               text={side === "a" ? round.optionA : round.optionB}
@@ -166,16 +163,16 @@ export function WyrRevealView({
                 value={side === "a" ? reveal.countA : reveal.countB}
                 className={cn("font-score text-5xl", reveal.majority === side && "text-[var(--mustard)]")}
               />
-              <div className="flex flex-wrap justify-center gap-1">
+              <div className="flex flex-wrap justify-center gap-2">
                 {sideOf(side).map((playerId) => {
                   const p = state.players.find((pl) => pl.id === playerId);
-                  return p ? <AvatarBadge key={playerId} avatarId={p.avatarId} size="sm" /> : null;
+                  return p ? <AvatarBadge key={playerId} avatarId={p.avatarId} size="sm" className="px-s2 px-tv3" /> : null;
                 })}
               </div>
             </motion.div>
           </div>
         ))}
-        <div className="font-display order-2 flex items-start justify-center pt-12 text-4xl" style={{ color: "var(--mustard)" }}>
+        <div className="font-display order-2 flex items-start justify-center text-4xl sm:pt-12" style={{ color: "var(--mustard)" }}>
           VS
         </div>
       </div>
@@ -185,9 +182,9 @@ export function WyrRevealView({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.8 }}
-          className="font-hand flex gap-6 text-2xl"
+          className="font-hand flex flex-wrap justify-center gap-4 text-xl sm:text-2xl"
         >
-          <span style={{ color: "var(--p-tomato-2)" }}>
+          <span className="px-plate" style={{ color: "var(--p-tomato-2)" }}>
             Red picked{" "}
             {reveal.teamMajorities.red === "tie"
               ? "a split"
@@ -195,7 +192,7 @@ export function WyrRevealView({
                 ? round.optionA
                 : round.optionB}
           </span>
-          <span style={{ color: "var(--p-sky-2)" }}>
+          <span className="px-plate" style={{ color: "var(--p-sky-2)" }}>
             Blue picked{" "}
             {reveal.teamMajorities.blue === "tie"
               ? "a split"
@@ -210,7 +207,7 @@ export function WyrRevealView({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 1 }}
-        className="font-hand text-2xl"
+        className="px-plate font-hand text-center text-xl sm:text-2xl"
       >
         {!reveal.teamMajorities && reveal.majority === "tie" ? (
           <span className="text-muted-foreground">No majority, nobody scores this round!</span>
@@ -338,7 +335,7 @@ function OptionButton({
       type="button"
       onClick={onPick}
       aria-pressed={selected}
-      className={cn("panel-paper font-hand flex-1 p-3 text-center text-lg leading-snug active:translate-y-1", selected && "px-dark px-pop")}
+      className={cn("panel-paper font-hand min-h-11 min-w-0 flex-1 break-words p-3 text-center text-base leading-snug active:translate-y-1 sm:text-lg", selected && "px-dark px-pop")}
       style={selected ? { background: SIDE_FILL[side], color: "var(--cream)" } : { background: "var(--cream)", color: "var(--ink)" }}
     >
       {text}

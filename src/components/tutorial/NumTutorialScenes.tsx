@@ -41,8 +41,8 @@ export function NumTutorialScene({ scene, hostMode }: SceneProps) {
     case "guesser":
       return (
         <div className="flex w-full flex-col items-center gap-8">
-          <div className="flex items-center gap-6">
-            <Mascot avatarId={GUESSER.avatarId} size={130} expression="buzzed" />
+          <div className="flex flex-wrap items-center justify-center gap-6">
+            <Mascot avatarId={GUESSER.avatarId} size={128} expression="buzzed" />
             <motion.div initial={{ scale: 1.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...cheer, delay: 0.25 }}>
               <Stamp color="mustard" size="lg">The guesser</Stamp>
             </motion.div>
@@ -71,13 +71,14 @@ export function NumTutorialScene({ scene, hostMode }: SceneProps) {
         <div className="flex flex-wrap items-end justify-center gap-6">
           {CAST.map((c, i) => (
             <motion.div key={c.username} initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ ...pop, delay: i * 0.12 }}>
-              <Phone owner={c}>
-                <span className="font-score text-[32px] leading-none tabular-nums" style={{ color: "var(--mustard)" }}>{c.number}</span>
+              {/* number in a top chip, the hint filling a cream card: no dead space */}
+              <Phone owner={c} className="w-[15.5rem] justify-start p-3">
+                <span className="chip self-start text-base tabular-nums" style={{ color: "var(--mustard)" }}>secret {c.number}</span>
                 <motion.span
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ ...pop, delay: 0.6 + i * 0.5 }}
-                  className="px-frame font-hand w-[calc(100%-1rem)] px-2 py-2 text-center text-lg leading-tight"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ delay: 0.6 + i * 0.5, duration: 0 }}
+                  className="panel-paper font-hand flex min-h-28 w-full items-center justify-center px-3 py-3 text-center text-2xl leading-tight"
                   style={{ background: "var(--card-white)", color: "var(--ink)" }}
                 >
                   {c.example}
@@ -92,8 +93,8 @@ export function NumTutorialScene({ scene, hostMode }: SceneProps) {
       return (
         <div className="flex w-full flex-col items-center gap-6">
           <div className="flex items-center gap-3">
-            <Mascot avatarId={GUESSER.avatarId} size={64} animate={false} />
-            <p className="font-hand text-2xl" style={{ color: "var(--cream)" }}>Sam places each one, no names attached…</p>
+            <Mascot avatarId={GUESSER.avatarId} size={64} animate={false} className="px-tv3" />
+            <p className="px-plate font-hand text-2xl">Sam places each one, no names attached…</p>
           </div>
           <SlidingScale />
         </div>
@@ -111,9 +112,9 @@ export function NumTutorialScene({ scene, hostMode }: SceneProps) {
     case "guesserScore":
       return (
         <div className="flex flex-col items-center gap-6">
-          <Mascot avatarId={GUESSER.avatarId} size={140} expression="correct" />
+          <Mascot avatarId={GUESSER.avatarId} size={128} expression="correct" />
           <Stamp color="green" size="xl">+{GUESSER_BONUS} accuracy</Stamp>
-          <p className="font-hand text-2xl" style={{ color: "var(--cream-muted)" }}>Two bullseyes, one ghost pepper incident.</p>
+          <p className="px-plate font-hand text-2xl">Two bullseyes, one ghost pepper incident.</p>
         </div>
       );
 

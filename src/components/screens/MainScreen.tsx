@@ -31,7 +31,7 @@ import { RoughButton } from "@/components/cartoon/RoughButton";
 import { Mascot, type MascotExpression } from "@/components/cartoon/Mascot";
 import { PlayerStand } from "@/components/cartoon/PlayerStand";
 import { PhaseTimerBar } from "@/components/cartoon/TimerBar";
-import { Burst, DoodleStar, ScribbleUnderline } from "@/components/cartoon/Doodles";
+import { Burst, ScribbleUnderline } from "@/components/cartoon/Doodles";
 import { PixelBackdrop, type BackdropScene } from "@/components/pixel/backdrops/PixelBackdrop";
 import { PixelSprite } from "@/components/pixel/PixelSprite";
 import { FxLayer, PixelCounter, ScreenTransition, afterimage, flash, fx, hitStop, shake } from "@/components/pixel/fx";
@@ -48,6 +48,9 @@ import {
   stopTicking,
 } from "@/lib/sfx";
 import type { GameAction, RoomStateResponse } from "@/lib/game/types";
+
+// 4-step easing: phase swaps pop in frames, never tween (ScreenTransition does the wipe)
+const STEP4 = (t: number) => Math.floor(t * 4) / 4;
 
 const GAME_TITLES: Record<string, string> = {
   buzz_trivia: "Fact Frenzy",
@@ -131,7 +134,7 @@ export function MainScreen({ code, isOwner }: { code: string; isOwner: boolean }
   if (gone) {
     return (
       <Centered>
-        <Panel tilt={-1} className="px-10 py-8 text-center">
+        <Panel className="px-10 py-8 text-center">
           <h1 className="font-display text-4xl" style={{ color: "var(--ink)" }}>
             This room has expired
           </h1>
@@ -191,8 +194,8 @@ export function MainScreen({ code, isOwner }: { code: string; isOwner: boolean }
           />
           </RoundStart>
           <div className="flex items-start gap-3">
-            <TapedLabel tilt={1.5} color="var(--cream)">
-              <span className="font-score block text-[8px] uppercase tracking-[0.3em]" style={{ color: "var(--ink-label)" }}>
+            <TapedLabel color="var(--cream)">
+              <span className="font-score block text-xs lg:text-base uppercase tracking-[0.3em]" style={{ color: "var(--ink-label)" }}>
                 room code
               </span>
               <span className="font-display text-3xl tracking-[0.25em]" style={{ color: "var(--ink)" }}>
@@ -202,7 +205,7 @@ export function MainScreen({ code, isOwner }: { code: string; isOwner: boolean }
             {isOwner && session.state !== "LOBBY" && session.state !== "GAME_OVER" && (
               <button
                 onClick={() => act({ type: "END_GAME" })}
-                className="px-btn font-score mt-1 bg-[var(--p-ink-3)] px-2 py-1 text-[8px] uppercase tracking-widest text-[var(--cream)] opacity-70 hover:opacity-100"
+                className="px-btn font-score mt-1 bg-[var(--p-ink-3)] px-2 py-1 text-xs lg:text-base uppercase tracking-widest text-[var(--cream)]"
               >
                 End game
               </button>
@@ -210,7 +213,7 @@ export function MainScreen({ code, isOwner }: { code: string; isOwner: boolean }
             {isOwner && session.state === "LOBBY" && (
               <Link
                 href="/dashboard"
-                className="px-btn font-score mt-1 bg-[var(--p-ink-3)] px-2 py-1 text-[8px] uppercase tracking-widest text-[var(--cream)] opacity-70 hover:opacity-100"
+                className="px-btn font-score mt-1 bg-[var(--p-ink-3)] px-2 py-1 text-xs lg:text-base uppercase tracking-widest text-[var(--cream)]"
               >
                 ← Dashboard
               </Link>
@@ -218,7 +221,7 @@ export function MainScreen({ code, isOwner }: { code: string; isOwner: boolean }
             {session.state === "GAME_OVER" && (
               <Link
                 href={isOwner ? "/dashboard" : "/"}
-                className="px-btn font-score mt-1 bg-[var(--p-ink-3)] px-2 py-1 text-[8px] uppercase tracking-widest text-[var(--cream)] opacity-70 hover:opacity-100"
+                className="px-btn font-score mt-1 bg-[var(--p-ink-3)] px-2 py-1 text-xs lg:text-base uppercase tracking-widest text-[var(--cream)]"
               >
                 {isOwner ? "← Dashboard" : "← Leave"}
               </Link>
@@ -237,17 +240,17 @@ export function MainScreen({ code, isOwner }: { code: string; isOwner: boolean }
             "relative z-10 flex flex-1 flex-col items-center justify-center",
             // AI host: keep the stage clear of the fixed caption bubble at the
             // bottom so it never covers content (reserved even between lines
-            // to avoid layout jumps). Two caption lines + tail ≈ 10rem.
-            (isVirtual || showTutorial) && "pb-40"
+            // to avoid layout jumps). Two caption lines + tail ≈ 10rem; three on TV ≈ 12rem.
+            (isVirtual || showTutorial) && "pb-40 lg:pb-48"
           )}
         >
           <AnimatePresence mode="wait">
             <motion.div
               key={showTutorial ? "tutorial" : session.state}
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -18 }}
-              transition={{ duration: 0.22 }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.16, ease: STEP4 }}
               className="flex w-full max-w-5xl flex-col items-center"
             >
               {showTutorial ? (
@@ -281,7 +284,7 @@ function MusicVolumeSlider() {
   const [vol, setVol] = useState(() => getMusicVolume());
   return (
     <div className="absolute bottom-4 left-4 z-20 flex items-center gap-2 opacity-40 transition hover:opacity-100">
-      <span className="font-score text-[8px] uppercase tracking-[0.3em]" style={{ color: "var(--cream)" }}>
+      <span className="font-score text-xs lg:text-base uppercase tracking-[0.3em]" style={{ color: "var(--cream)" }}>
         music
       </span>
       <input
@@ -449,7 +452,7 @@ function LobbyView({
 
   return (
     <div className="flex w-full flex-col items-center gap-8">
-      <Panel tape tilt={-0.6} className="px-10 py-6 text-center md:px-16">
+      <Panel tape className="px-10 py-6 text-center md:px-16">
         <p className="font-hand text-2xl" style={{ color: "var(--ink-body)" }}>
           Grab your phone → <span style={{ color: "var(--ink)" }}>{joinUrl}</span>
         </p>
@@ -457,8 +460,6 @@ function LobbyView({
           {state.room.code}
         </p>
         <ScribbleUnderline className="mx-auto mt-1 w-2/3" />
-        <DoodleStar size={26} className="absolute -left-3 -top-4" />
-        <DoodleStar size={20} color="var(--coral)" className="absolute -bottom-3 -right-2" />
       </Panel>
 
       {session.settings.teamsEnabled ? (
@@ -553,7 +554,7 @@ function LobbyPlayerCard({
       ref={ref}
       layout
       exit={{ opacity: 0, transition: { delay: 0.42, duration: 0 } }}
-      className="group relative flex flex-col items-center"
+      className="px-tv3 group relative flex flex-col items-center"
     >
       <PixelSprite
         avatarId={player.avatarId}
@@ -573,7 +574,7 @@ function LobbyPlayerCard({
         </span>
       </div>
       {player.isHost && (
-        <span className="px-badge font-score absolute -right-3 -top-2 px-1.5 py-0.5 text-[8px] uppercase tracking-widest" style={{ background: "var(--mustard)", color: "var(--ink)" }}>
+        <span className="px-badge font-score absolute -right-3 -top-2 px-1.5 py-0.5 text-xs lg:text-base uppercase tracking-widest" style={{ background: "var(--mustard)", color: "var(--ink)" }}>
           Host
         </span>
       )}
@@ -582,7 +583,7 @@ function LobbyPlayerCard({
           {["buzz_trivia", "ttal"].includes(session.gameType) && session.hostMode === "self" && !player.isHost && (
             <button
               onClick={() => act({ type: "SELECT_HOST", playerId: player.id })}
-              className="px-btn font-score bg-[var(--mustard)] px-1.5 py-0.5 text-[8px] uppercase text-[var(--ink)]"
+              className="px-btn font-score bg-[var(--mustard)] px-1.5 py-0.5 text-xs lg:text-base uppercase text-[var(--ink)]"
             >
               host
             </button>
@@ -592,7 +593,7 @@ function LobbyPlayerCard({
               onClick={() =>
                 act({ type: "SET_TEAM", playerId: player.id, team: player.team === "red" ? "blue" : "red" })
               }
-              className="px-btn font-score bg-[var(--paper)] px-1.5 py-0.5 text-[8px] uppercase text-[var(--ink)]"
+              className="px-btn font-score bg-[var(--paper)] px-1.5 py-0.5 text-xs lg:text-base uppercase text-[var(--ink)]"
             >
               ⇄
             </button>
@@ -605,7 +606,7 @@ function LobbyPlayerCard({
                 body: JSON.stringify({ playerId: player.id }),
               });
             }}
-            className="px-btn font-score bg-[var(--tomato)] px-1.5 py-0.5 text-[8px] uppercase text-[var(--cream)]"
+            className="px-btn font-score bg-[var(--tomato)] px-1.5 py-0.5 text-xs lg:text-base uppercase text-[var(--cream)]"
           >
             kick
           </button>
@@ -635,7 +636,7 @@ function ContestantsRail({ state }: { state: RoomStateResponse }) {
   return (
     <div className="mt-8 flex w-full flex-wrap items-end justify-center gap-4 md:gap-6">
       {state.players.map((p) => (
-        <div key={p.id} data-stand={p.id}>
+        <div key={p.id} data-stand={p.id} className="px-tv3">
           <PlayerStand
             avatarId={p.avatarId}
             name={p.username}
@@ -663,7 +664,6 @@ function QuestionBoard({
   return (
     <div className="relative w-full max-w-4xl">
       <TapedLabel
-        tilt={-2}
         color="var(--mustard)"
         className="absolute -top-5 left-8 z-10"
       >
@@ -671,18 +671,16 @@ function QuestionBoard({
           {label}
         </span>
       </TapedLabel>
-      <Panel tape tilt={-0.4} className={cn("px-8 pb-8 pt-10 text-center md:px-14", small && "pb-6 pt-8")}>
+      <Panel tape className={cn("px-8 pb-8 pt-10 text-center md:px-14", small && "pb-6 pt-8")}>
         <h2
           className={cn(
             "font-display text-balance leading-tight",
-            small ? "text-3xl md:text-4xl" : "text-4xl md:text-6xl"
+            small ? "text-3xl md:text-4xl" : "text-4xl md:text-5xl"
           )}
           style={{ color: "var(--ink)" }}
         >
           {text}
         </h2>
-        <DoodleStar size={22} className="absolute -left-2 top-6 opacity-80" color="var(--teal)" />
-        <DoodleStar size={18} className="absolute -right-2 bottom-5 opacity-80" color="var(--coral)" />
       </Panel>
     </div>
   );
@@ -693,7 +691,7 @@ function PreviewView({ state }: { state: RoomStateResponse }) {
   return (
     <div className="flex flex-col items-center gap-6 text-center">
       <div className="anim-wobble">
-        <TapedLabel tilt={0} color="var(--cream)" className="px-8 py-4">
+        <TapedLabel color="var(--cream)" className="px-8 py-4">
           <span className="font-display text-4xl" style={{ color: "var(--ink)" }}>
             Question {session.questionIndex + 1} of {session.questionCount}
           </span>
@@ -859,8 +857,8 @@ function BuzzedView({ state }: { state: RoomStateResponse }) {
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: bannerDelay }}
       >
-        <Panel tilt={-1} className="flex items-center gap-4 px-6 py-3">
-          <Mascot avatarId={buzzer.avatarId} expression="buzzed" size={64} />
+        <Panel className="flex items-center gap-4 px-6 py-3">
+          <Mascot avatarId={buzzer.avatarId} expression="buzzed" size={64} className="px-tv3" />
           <div className="text-left">
             <p
               className={cn(
@@ -876,7 +874,7 @@ function BuzzedView({ state }: { state: RoomStateResponse }) {
                 ? "waiting on their answer…"
                 : "answer out loud!"}
             </p>
-            <p className="font-score text-[8px] uppercase tracking-[0.25em]" style={{ color: "var(--ink-body)" }}>
+            <p className="font-score text-xs lg:text-base uppercase tracking-[0.25em]" style={{ color: "var(--ink-body)" }}>
               {ordinal(payload.buzz?.buzzOrder ?? 1)} to buzz
               {payload.buzz && payload.buzz.attempt > 1 && ` · attempt ${payload.buzz.attempt}`}
             </p>
@@ -922,11 +920,12 @@ function AnswerView({ state }: { state: RoomStateResponse }) {
     const t = setTimeout(() => {
       const stand = standOf(rootRef.current, verdictId);
       if (verdict === "right") {
+        // celebrate above the head: no white flash (reads as "hurt"), nothing over the nameplate
+        const head = stand?.querySelector(".px-sprite")?.getBoundingClientRect();
+        const above = head && new DOMRect(head.x, head.y - head.height / 2, head.width, head.height / 2);
         hitStop(80);
-        flash();
-        fx.at(stand, "burst", { color: "teal" });
-        fx.at(stand, "shockwave", { color: "teal" });
-        fx.at(stand, "sparkle", { color: "mustard" });
+        fx.at(above, "burst", { color: "mustard" });
+        fx.at(above, "sparkle", { color: "leaf" });
       } else if (verdict === "wrong") {
         fx.at(stand, "smoke");
         shake(1);
@@ -941,7 +940,7 @@ function AnswerView({ state }: { state: RoomStateResponse }) {
 
   return (
     <div ref={rootRef} className="flex w-full flex-col items-center gap-5">
-      <div className="w-full max-w-3xl opacity-70">
+      <div className="px-dim w-full max-w-3xl">
         <QuestionBoard small text={payload.question?.text ?? ""} label={`Question ${session.questionIndex + 1}`} />
       </div>
 
@@ -978,8 +977,8 @@ function AnswerView({ state }: { state: RoomStateResponse }) {
         transition={{ delay: revealDelay, type: "spring", stiffness: 300, damping: 18 }}
         className="relative"
       >
-        <TapedLabel tilt={0.8} color="var(--p-leaf-1)" className="px-8 py-4">
-          <span className="font-score block text-[8px] uppercase tracking-[0.3em]" style={{ color: "var(--p-leaf-5)" }}>
+        <TapedLabel color="var(--p-leaf-1)" className="px-8 py-4">
+          <span className="font-score block text-xs lg:text-base uppercase tracking-[0.3em]" style={{ color: "var(--p-leaf-5)" }}>
             the answer
           </span>
           <span className="font-display text-4xl md:text-5xl" style={{ color: "var(--ink)" }}>
@@ -1096,6 +1095,7 @@ function GameOverView({ state, isOwner }: { state: RoomStateResponse; isOwner: b
                       avatarId={p.avatarId}
                       expression={winnerTeam === team ? "winner" : "incorrect"}
                       size={64}
+                      className="px-tv3"
                     />
                   ))}
               </div>
@@ -1103,7 +1103,7 @@ function GameOverView({ state, isOwner }: { state: RoomStateResponse; isOwner: b
           ))}
         </div>
         <div className="w-full max-w-md">
-          <p className="font-score mb-2 text-center text-[8px] uppercase tracking-[0.3em]" style={{ color: "var(--muted-foreground)" }}>
+          <p className="font-score mb-2 text-center text-xs lg:text-base uppercase tracking-[0.3em]" style={{ color: "var(--muted-foreground)" }}>
             top scorers
           </p>
           <Scoreboard players={players} scores={scores} compact />

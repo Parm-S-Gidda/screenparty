@@ -78,11 +78,11 @@ export function TtalCollectingView({ state }: { state: RoomStateResponse }) {
               <AvatarBadge avatarId={p.avatarId} size="lg" className={cn(!submitted.has(p.id) && "opacity-50")} />
               {submitted.has(p.id) && <DoneCheck />}
             </div>
-            <span className="max-w-24 truncate text-sm font-semibold">{p.username}</span>
+            <span className="nameplate max-w-24 truncate px-2 py-0.5 text-sm font-semibold">{p.username}</span>
           </div>
         ))}
       </div>
-      <p className="font-hand animate-pulse text-2xl text-muted-foreground">
+      <p className="px-plate font-hand text-2xl">
         {submitted.size} of {state.players.length} ready…
       </p>
     </div>
@@ -140,7 +140,7 @@ export function TtalVotingView({
 
       <div className="flex flex-col items-center gap-3">
         <div className="flex items-center gap-6">
-          <p className="font-score text-xl uppercase tracking-wider tabular-nums text-muted-foreground">
+          <p className="px-plate font-score text-base uppercase tracking-wider tabular-nums sm:text-xl">
             <PixelCounter value={ttal?.votesIn ?? 0} /> of {ttal?.votersNeeded ?? 0} votes in
           </p>
           {isOwner && session.hostMode === "self" && !hasPlayerHost && (ttal?.votesIn ?? 0) > 0 && (
@@ -258,7 +258,7 @@ export function TtalRevealView({
         {subject?.username}&apos;s results are…
       </h2>
 
-      <div className="flex w-full max-w-3xl flex-col gap-5">
+      <div className="flex w-full max-w-3xl flex-col gap-8">
         {round.statements.map((s, i) => {
           const isOdd = s.id === reveal.oddStatementId;
           const isTrue = isOdd ? twoLies : !twoLies;
@@ -271,7 +271,7 @@ export function TtalRevealView({
             <div
               key={s.id}
               data-stmt={s.id}
-              className="panel-paper relative flex items-center gap-4 px-6 py-4"
+              className="panel-paper relative flex items-center gap-3 px-3 pb-4 pt-6 sm:gap-4 sm:px-6"
               style={{
                 background: "var(--cream)",
                 // the frame itself turns the verdict colour, 1 art px wider
@@ -279,10 +279,10 @@ export function TtalRevealView({
               } as React.CSSProperties}
             >
               <LetterChip letter={LETTERS[i]} className="h-11 w-11 text-2xl" />
-              <p className="font-hand flex-1 text-2xl leading-snug md:text-3xl" style={{ color: "var(--ink)" }}>
+              <p className="font-hand min-w-0 flex-1 break-words text-xl leading-snug sm:text-2xl md:text-3xl" style={{ color: "var(--ink)" }}>
                 {s.text}
               </p>
-              <div className="flex min-h-9 -space-x-2">
+              <div className="flex min-h-9 max-w-[40%] flex-wrap justify-end gap-1">
                 <AnimatePresence>
                   {votersShown &&
                     voters.map((v, vi) => {
@@ -294,26 +294,19 @@ export function TtalRevealView({
                           animate={{ scale: 1, y: 0 }}
                           transition={{ delay: vi * 0.12, type: "spring", stiffness: 400, damping: 18 }}
                         >
-                          <AvatarBadge avatarId={voter.avatarId} size="sm" />
+                          <AvatarBadge avatarId={voter.avatarId} size="sm" className="px-s2" />
                         </motion.div>
                       ) : null;
                     })}
                 </AnimatePresence>
               </div>
               {stamped && (
-                // the wrapper clips the badge so it slides down from under the
-                // top border (the card itself can't be overflow-hidden, the
-                // points tag hangs off its corner)
-                <div className="pointer-events-none absolute left-1/2 top-0 -translate-x-1/2 overflow-hidden pb-1">
-                  <motion.div
-                    initial={{ y: "-110%" }}
-                    animate={{ y: 0 }}
-                    transition={{ type: "spring", stiffness: 380, damping: 22 }}
-                    className="font-display px-5 pb-1 pt-0.5 text-xl uppercase tracking-wider"
-                    style={{ background: verdictColor, color: "var(--cream)" }}
-                  >
-                    {isTrue ? "True" : "False"}
-                  </motion.div>
+                // hangs on the top border beside the letter tile, never over the text
+                <div
+                  className="px-badge px-pop font-display pointer-events-none absolute -top-5 left-3 px-3 py-0.5 text-base uppercase tracking-wider sm:left-6 sm:text-lg"
+                  style={{ background: verdictColor, color: "var(--cream)" }}
+                >
+                  {isTrue ? "True" : "False"}
                 </div>
               )}
               {done && isOdd && reveal.correctVoterIds.length > 0 && (

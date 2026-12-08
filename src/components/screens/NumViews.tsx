@@ -44,9 +44,10 @@ export function useLockInSparkle(root: React.RefObject<HTMLElement | null>, ids:
       if (prev.has(id)) continue;
       const el = root.current?.querySelector(`[data-pid="${CSS.escape(id)}"]`);
       fx.at(el, "sparkle", { count: 6, color: "teal" });
-      el?.classList.remove("px-bounce");
+      // data-bounce (games.css) is not React-owned, so a re-render can't drop it mid-bounce
+      el?.removeAttribute("data-bounce");
       void (el as HTMLElement | undefined)?.offsetWidth;
-      el?.classList.add("px-bounce");
+      el?.setAttribute("data-bounce", "");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by the id list
   }, [key]);
@@ -137,7 +138,7 @@ export function NumScale({
 function GuesserTag({ avatarId, name, line }: { avatarId?: string; name?: string; line: string }) {
   return (
     <div className="flex items-center gap-3">
-      {avatarId && <Mascot avatarId={avatarId} size={64} animate={false} />}
+      {avatarId && <Mascot avatarId={avatarId} size={64} animate={false} className="px-tv3" />}
       <div className="nameplate px-4 py-1.5">
         <span className="font-score block text-xs uppercase tracking-[0.2em]" style={{ color: "var(--cream-muted)" }}>
           {line}
@@ -192,7 +193,7 @@ export function NumSubmittingView({
       <PhaseTimerBar state={state} />
 
       <div className="flex flex-col items-center gap-4">
-        <p className="font-hand text-2xl" style={{ color: "var(--cream-muted)" }}>
+        <p className="px-plate font-hand text-center text-2xl">
           Everyone else: check your secret number and write something that fits it.
         </p>
         <div ref={rowRef} className="flex flex-wrap justify-center gap-5">
@@ -200,8 +201,8 @@ export function NumSubmittingView({
             const done = submittedIds.has(p.id);
             return (
               <div key={p.id} data-pid={p.id} className="px-pop relative flex flex-col items-center gap-1" style={{ "--i": i } as React.CSSProperties}>
-                <Mascot avatarId={p.avatarId} size={64} animate={false} className={done ? undefined : "saturate-50"} />
-                <span className="font-hand text-lg" style={{ color: done ? "var(--cream)" : "var(--cream-muted)" }}>
+                <Mascot avatarId={p.avatarId} size={64} animate={false} className={cn("px-tv3", !done && "saturate-50")} />
+                <span className="nameplate font-display max-w-28 truncate px-2 py-0.5 text-sm uppercase" style={{ color: done ? "var(--cream)" : "var(--cream-muted)" }}>
                   {p.username}
                 </span>
                 {done && <DoneCheck />}
@@ -340,7 +341,7 @@ export function RevealRow({
   const diff = ex.guessedNumber !== null ? Math.abs(ex.actualNumber - ex.guessedNumber) : null;
   const verdict = diff === 0 ? "Exact!" : ex.points > 0 ? `Off by ${diff}` : diff === null ? "No guess" : "Yikes";
   const numRef = useRef<HTMLSpanElement>(null);
-  const rowRef = useRef<HTMLDivElement>(null);
+  const [missed, setMissed] = useState(false);
   // each row lands one after another: bullseye = impact + shockwave, a payout
   // sparkles, a miss puffs smoke and shakes
   const beat = 650 + index * 450;
@@ -355,7 +356,7 @@ export function RevealRow({
         fx.at(numRef.current, "sparkle", { color: "mustard" });
       } else {
         fx.at(numRef.current, "smoke");
-        rowRef.current?.classList.add("px-shake");
+        setMissed(true);
       }
     }, beat);
     return () => clearTimeout(t);
@@ -363,9 +364,9 @@ export function RevealRow({
   const face = diff === 0 ? "correct" : ex.points > 0 ? "idle" : "incorrect";
   return (
     <motion.div initial={{ opacity: 0, y: 24, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ ...pop, delay: Math.min(index, 5) * 0.06 }}>
-      <div ref={rowRef} className="panel-paper flex items-center gap-4 px-5 py-3">
-        {author && <Mascot avatarId={author.avatarId} size={64} expression={face} />}
-        <div className="min-w-0 flex-1">
+      <div className={cn("panel-paper flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-3 sm:flex-nowrap sm:px-5", missed && "px-shake")}>
+        {author && <Mascot avatarId={author.avatarId} size={64} expression={face} className="px-tv3" />}
+        <div className="min-w-0 flex-1 basis-32">
           <p className="font-hand truncate text-2xl leading-tight" style={{ color: "var(--ink)" }}>
             &ldquo;{ex.exampleText}&rdquo;
           </p>
@@ -375,7 +376,7 @@ export function RevealRow({
             </p>
           )}
         </div>
-        <div className="flex items-baseline gap-2 tabular-nums">
+        <div className="ml-auto flex items-baseline gap-2 tabular-nums">
           <span className="font-score text-xs uppercase tracking-[0.2em]" style={{ color: "var(--ink-label)" }}>guess</span>
           <span className="font-score text-2xl" style={{ color: "var(--ink-body)" }}>{ex.guessedNumber ?? "–"}</span>
           <span className="font-score text-xs uppercase tracking-[0.2em]" style={{ color: "var(--ink-label)" }}>was</span>
@@ -384,7 +385,7 @@ export function RevealRow({
           </span>
         </div>
         <span
-          className="chip w-28 justify-center"
+          className="chip justify-center sm:w-28"
           style={ex.points > 0 ? { background: diff === 0 ? "var(--teal)" : "var(--mustard)", color: "var(--ink)" } : undefined}
         >
           {ex.points > 0 ? `+${ex.points}` : verdict}

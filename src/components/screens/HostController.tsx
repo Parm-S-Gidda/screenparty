@@ -76,8 +76,8 @@ export function HostController({
           <Card>
             <CardContent className="pt-4">
               <p className="font-hand text-2xl leading-snug">{preview.text}</p>
-              <p className="font-score mt-2 text-xs uppercase tracking-[0.2em] opacity-60">
-                answer: <span className="font-display text-base normal-case tracking-normal" style={{ color: "var(--p-leaf-4)" }}>{preview.answer}</span>
+              <p className="font-score mt-2 text-xs uppercase tracking-[0.2em]" style={{ color: "var(--ink-label)" }}>
+                answer: <span className="font-display text-xl normal-case tracking-normal" style={{ color: "var(--p-ink-4)" }}>{preview.answer}</span>
               </p>
             </CardContent>
           </Card>
@@ -95,7 +95,7 @@ export function HostController({
           >
             Display Question
           </Button>
-          <Button variant="outline" disabled={busy} onClick={() => act({ type: "SKIP_QUESTION" })}>
+          <Button variant="outline" className="min-h-11 text-base" disabled={busy} onClick={() => act({ type: "SKIP_QUESTION" })}>
             Skip this question
           </Button>
         </>
@@ -106,7 +106,7 @@ export function HostController({
           <p className="px-blink font-hand text-center text-lg">
             Buzzing is open, waiting…
           </p>
-          <Button variant="outline" disabled={busy} onClick={() => act({ type: "SKIP_QUESTION" })}>
+          <Button variant="outline" className="min-h-11 text-base" disabled={busy} onClick={() => act({ type: "SKIP_QUESTION" })}>
             Nobody knows it, reveal answer
           </Button>
         </>
@@ -148,7 +148,7 @@ export function HostController({
               <IconX size={32} /> Wrong
             </Button>
           </div>
-          <Button variant="outline" disabled={busy} onClick={() => act({ type: "SKIP_QUESTION" })}>
+          <Button variant="outline" className="min-h-11 text-base" disabled={busy} onClick={() => act({ type: "SKIP_QUESTION" })}>
             Reveal answer
           </Button>
         </>
@@ -179,7 +179,7 @@ function AutoAdvanceWait({ state, isLast }: { state: "SHOW_ANSWER" | "SCOREBOARD
   }, [state, total]);
 
   return (
-    <Button size="lg" className="h-14 text-lg font-bold opacity-60" disabled>
+    <Button size="lg" className="h-14 text-lg font-bold" disabled>
       {isLast
         ? "Final results coming up…"
         : state === "SHOW_ANSWER"

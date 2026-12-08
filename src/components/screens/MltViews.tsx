@@ -12,6 +12,7 @@ import { fx, hitStop, shake } from "@/components/pixel/fx";
 import { IconCheck } from "@/components/pixel/icons";
 import { LockedStamp, useLockInSparkle } from "@/components/screens/NumViews";
 import { sendAction } from "@/lib/gameClient";
+import { cn } from "@/lib/utils";
 import type { RoomStateResponse, GameAction } from "@/lib/game/types";
 
 // ── Main screen ───────────────────────────────────────────────────────────────
@@ -48,7 +49,7 @@ export function MltVotingView({
 
       <PhaseTimerBar state={state} />
 
-      <div className="font-hand text-xl" style={{ color: "var(--cream-muted)" }}>
+      <div className="px-plate font-hand text-xl">
         <span className="font-score text-base">{voted}/{total}</span> voted
       </div>
 
@@ -61,8 +62,8 @@ export function MltVotingView({
               className="px-pop relative flex flex-col items-center gap-1"
               style={{ "--i": i } as React.CSSProperties}
             >
-              <Mascot avatarId={p.avatarId} size={64} animate={false} />
-              <span className="font-hand text-sm" style={{ color: "var(--cream)" }}>{p.username}</span>
+              <Mascot avatarId={p.avatarId} size={64} animate={false} className="px-tv3" />
+              <span className="nameplate font-display max-w-28 truncate px-2 py-0.5 text-sm uppercase">{p.username}</span>
               {submittedIds.has(p.id) && (
                 <DoneCheck />
               )}
@@ -139,8 +140,8 @@ export function MltRevealView({
               className="px-pop relative flex flex-col items-center gap-1"
               style={{ "--i": i } as React.CSSProperties}
             >
-              <Mascot avatarId={p.avatarId} size={isTop ? 96 : 64} expression={isTop ? "correct" : "idle"} animate={isTop} />
-              <span className={isTop ? "nameplate font-display px-3 text-lg" : "font-hand text-sm"} style={{ color: isTop ? "var(--mustard)" : "var(--cream)" }}>{p.username}</span>
+              <Mascot avatarId={p.avatarId} size={isTop ? 96 : 64} expression={isTop ? "correct" : "idle"} animate={isTop} className={isTop ? "px-tv4" : "px-tv3"} />
+              <span className={cn("nameplate font-display max-w-32 truncate uppercase", isTop ? "px-3 text-lg" : "px-2 py-0.5 text-sm")} style={isTop ? { color: "var(--mustard)" } : undefined}>{p.username}</span>
               {count > 0 && (
                 <span
                   className={isTop ? "px-badge px-2 py-1 text-xs tabular-nums" : "chip tabular-nums"}
@@ -216,12 +217,12 @@ export function MltVotePanel({
                 disabled={!!myVote}
                 className={`panel-paper relative flex flex-col items-center gap-1 p-3 active:translate-y-[var(--px)] ${chosen ? "px-pop" : ""}`}
                 style={{
-                  background: chosen ? "var(--mustard)" : "var(--cream)",
-                  opacity: myVote && !chosen ? 0.5 : 1,
+                  // opaque palette dim for the ones you didn't pick
+                  background: chosen ? "var(--mustard)" : myVote ? "var(--p-cream-3)" : "var(--cream)",
                 }}
               >
                 <Mascot avatarId={p.avatarId} size={64} animate={false} expression={chosen ? "correct" : "idle"} />
-                <span className="font-hand text-base">{p.username}</span>
+                <span className="font-hand min-w-0 max-w-full truncate text-base">{p.username}</span>
                 {chosen && <span className="px-badge absolute -right-2 -top-2 p-1" style={{ background: "var(--teal)", color: "var(--ink)" }}><IconCheck size={16} /></span>}
               </button>
             );

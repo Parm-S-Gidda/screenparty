@@ -1,2 +1,58 @@
 /* per-game pixel bits for hol/num/mlt/gtp/tank/charades views (append-only).
    Scoped under .pixel; palette tokens only. */
+
+/* ==== screens fix round (QA_VISUAL #2 #4 #6 #12 #27): screens/JoinFlow utilities ==== */
+
+/* sprite density: inline --s is the phone size; at TV widths bump to whole
+   3x/4x scales so sprites share the UI's chunky art pixel (QA #4).
+   .px-s2 = 2x from 640px (row voters etc.) */
+@media (min-width: 640px) {
+  .pixel .px-s2 .px-sprite,
+  .pixel .px-sprite.px-s2 {
+    --s: 64px !important;
+  }
+}
+@media (min-width: 1024px) {
+  .pixel .px-tv3 .px-sprite,
+  .pixel .px-sprite.px-tv3 {
+    --s: 96px !important;
+  }
+  .pixel .px-tv4 .px-sprite,
+  .pixel .px-sprite.px-tv4 {
+    --s: 128px !important;
+  }
+}
+
+/* opaque palette-swap dim: never opacity on content (backdrop would bleed through) */
+.pixel.pixel .px-dim {
+  --ink: var(--p-ink-1);
+  --mustard: var(--p-mustard-4);
+}
+.pixel.pixel .px-dim :is(.panel, .panel-paper) {
+  background: var(--p-cream-3);
+}
+
+/* status line plate: ink nameplate behind text that would float on the backdrop */
+.pixel.pixel .px-plate {
+  display: inline-block;
+  background: var(--p-ink-4);
+  color: var(--p-cream-2);
+  padding: calc(var(--px) * 2) calc(var(--px) * 4);
+  box-shadow:
+    0 calc(-1 * var(--px)) 0 0 var(--p-ink-5),
+    0 var(--px) 0 0 var(--p-ink-5),
+    calc(-1 * var(--px)) 0 0 0 var(--p-ink-5),
+    var(--px) 0 0 0 var(--p-ink-5);
+}
+
+/* join: the room-code placeholder must not read as a typed value */
+.pixel.pixel #room-code::placeholder {
+  color: var(--p-cream-4);
+}
+
+/* lock-in bounce, restarted by useLockInSparkle (NumViews) via a non-React attribute */
+@media (prefers-reduced-motion: no-preference) {
+  .pixel [data-bounce] {
+    animation: px-bounce 400ms step-end both;
+  }
+}

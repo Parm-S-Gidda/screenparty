@@ -32,11 +32,11 @@ export function HolVotingView({
 
   return (
     <div className="flex w-full flex-col items-center gap-8">
-      <p className="px-pop font-score text-base uppercase tracking-[0.2em]" style={{ color: "var(--cream-muted)" }}>Is the right one higher or lower?</p>
+      <p className="px-pop px-plate font-score text-center text-base uppercase tracking-[0.2em]">Is the right one higher or lower?</p>
 
-      <div className="grid w-full max-w-4xl grid-cols-[1fr_auto_1fr] items-center gap-6">
+      <div className="grid w-full max-w-4xl grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 sm:gap-6">
         {/* Left item */}
-        <Panel className="px-pop px-stagger flex flex-col items-center gap-2 px-6 py-6 text-center">
+        <Panel className="px-pop px-stagger flex min-w-0 flex-col items-center gap-2 break-words px-3 py-6 text-center sm:px-6">
           <p className="font-score text-xs uppercase tracking-widest" style={{ color: "var(--ink-label)" }}>Left</p>
           <p className="font-display text-2xl leading-tight">{round.leftLabel}</p>
           {round.leftValue !== null ? (
@@ -55,7 +55,7 @@ export function HolVotingView({
 
         {/* Right item */}
         <div className="px-pop" style={{ "--i": 2 } as React.CSSProperties}>
-        <Panel className="flex flex-col items-center gap-2 px-6 py-6 text-center" >
+        <Panel className="flex min-w-0 flex-col items-center gap-2 break-words px-3 py-6 text-center sm:px-6">
           <p className="font-score text-xs uppercase tracking-widest" style={{ color: "var(--ink-label)" }}>Right</p>
           <p className="font-display text-2xl leading-tight">{round.rightLabel}</p>
           <span className="font-hand mt-2 text-lg" style={{ color: "var(--ink-label)" }}>{round.rightUnit}</span>
@@ -66,7 +66,7 @@ export function HolVotingView({
 
       <PhaseTimerBar state={state} />
 
-      <div className="font-hand text-xl opacity-70">{voted} / {total} voted</div>
+      <div className="px-plate font-hand text-xl">{voted} / {total} voted</div>
 
       {isOwner && (
         <RoughButton onClick={() => act({ type: "REVEAL_ROUND" })} className="px-8 py-3 text-xl">
@@ -122,8 +122,8 @@ export function HolRevealView({
 
   return (
     <div className="flex w-full flex-col items-center gap-6">
-      <div className="grid w-full max-w-4xl grid-cols-[1fr_auto_1fr] items-center gap-6">
-        <Panel className="flex flex-col items-center gap-2 px-6 py-6 text-center">
+      <div className="grid w-full max-w-4xl grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 sm:gap-6">
+        <Panel className="flex min-w-0 flex-col items-center gap-2 break-words px-3 py-6 text-center sm:px-6">
           <p className="font-display text-xl">{round?.leftLabel}</p>
           <span className="px-frame font-score px-3 py-2 text-2xl tabular-nums" style={{ background: "var(--card-white)" }}>
             {reveal.leftValue.toLocaleString()}
@@ -139,7 +139,7 @@ export function HolRevealView({
           )}
         </div>
 
-        <Panel className="flex flex-col items-center gap-2 px-6 py-6 text-center">
+        <Panel className="flex min-w-0 flex-col items-center gap-2 break-words px-3 py-6 text-center sm:px-6">
           <p className="font-display text-xl">{round?.rightLabel}</p>
           <span
             className="px-frame font-score px-3 py-2 text-2xl tabular-nums"
@@ -165,7 +165,7 @@ export function HolRevealView({
                 className="px-pop flex flex-col items-center gap-1"
                 style={{ "--i": i } as React.CSSProperties}
               >
-                <Mascot avatarId={p.avatarId} size={64} expression={!landed ? "idle" : ok ? "correct" : "incorrect"} />
+                <Mascot avatarId={p.avatarId} size={64} expression={!landed ? "idle" : ok ? "correct" : "incorrect"} className="px-tv3" />
                 <span className="chip inline-flex items-center gap-1">
                   {v.vote === "higher" ? <IconArrowUp size={16} /> : <IconArrowDown size={16} />}
                   {p.username}
@@ -238,8 +238,7 @@ export function HolVotePanel({
             className="btn-rough flex flex-1 flex-col items-center gap-1 py-4 text-2xl uppercase tracking-wider"
             style={{
               background: myVote === v ? "var(--mustard)" : myVote ? "var(--p-ink-2)" : "var(--cream)",
-              color: "var(--ink)",
-              opacity: myVote && myVote !== v ? 0.4 : 1,
+              color: myVote && myVote !== v ? "var(--p-cream-4)" : "var(--ink)",
             }}
           >
             {v === "higher" ? <IconArrowUp size={32} /> : <IconArrowDown size={32} />}

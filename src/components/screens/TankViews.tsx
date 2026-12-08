@@ -32,8 +32,8 @@ export function TankPitchingView({
   return (
     <div className="flex w-full flex-col items-center gap-8">
       <div className="px-pop flex flex-col items-center gap-2">
-        {pitcher && <Mascot avatarId={pitcher.avatarId} size={96} expression="buzzed" />}
-        <p className="font-score text-base uppercase tracking-[0.2em]" style={{ color: "var(--cream-muted)" }}>Now pitching</p>
+        {pitcher && <Mascot avatarId={pitcher.avatarId} size={96} expression="buzzed" className="px-tv4" />}
+        <p className="px-plate font-score text-base uppercase tracking-[0.2em]">Now pitching</p>
         <p className="nameplate font-display px-4 text-3xl" style={{ color: "var(--mustard)" }}>
           {pitcher?.username ?? "?"}
         </p>
@@ -76,8 +76,8 @@ export function TankInvestingView({
   return (
     <div className="flex w-full flex-col items-center gap-8">
       <div className="px-pop flex items-center gap-4">
-        {pitcher && <Mascot avatarId={pitcher.avatarId} size={64} />}
-        <div>
+        {pitcher && <Mascot avatarId={pitcher.avatarId} size={64} className="px-tv3" />}
+        <div className="px-plate">
           <p className="font-score text-xs uppercase tracking-widest" style={{ color: "var(--cream-muted)" }}>Pitch by {pitcher?.username}</p>
           <p className="font-display text-2xl" style={{ color: "var(--cream)" }}>{tankRound.productName}</p>
         </div>
@@ -93,7 +93,7 @@ export function TankInvestingView({
 
       <PhaseTimerBar state={state} />
 
-      <div className="font-hand text-xl" style={{ color: "var(--cream-muted)" }}><span className="font-score text-base">{investmentsIn}/{investorsNeeded}</span> voted</div>
+      <div className="px-plate font-hand text-xl"><span className="font-score text-base">{investmentsIn}/{investorsNeeded}</span> voted</div>
 
       {isOwner && (
         <RoughButton onClick={() => act({ type: "REVEAL_ROUND" })} className="mt-2 px-8 py-3 text-xl">
@@ -154,9 +154,9 @@ export function TankRevealView({
     <div className="flex w-full flex-col items-center gap-6">
       <div className="px-pop flex flex-col items-center gap-2">
         <div ref={pitcherRef}>
-          {pitcher && <Mascot avatarId={pitcher.avatarId} size={96} expression={reveal.investorCount > 0 ? "correct" : "incorrect"} />}
+          {pitcher && <Mascot avatarId={pitcher.avatarId} size={96} expression={reveal.investorCount > 0 ? "correct" : "incorrect"} className="px-tv4" />}
         </div>
-        <p className="font-display text-2xl" style={{ color: "var(--cream)" }}>{pitcher?.username}&apos;s pitch</p>
+        <p className="nameplate font-display px-3 text-2xl" style={{ color: "var(--cream)" }}>{pitcher?.username}&apos;s pitch</p>
         <TapedLabel color="var(--cream)">
           <p className="font-hand text-xl">{reveal.productName}</p>
         </TapedLabel>
@@ -186,8 +186,8 @@ export function TankRevealView({
               className="px-pop flex flex-col items-center gap-1"
               style={{ "--i": 5 + i * 4 } as React.CSSProperties}
             >
-              <Mascot avatarId={p?.avatarId ?? "robot"} size={64} expression={inv.invested ? "correct" : "incorrect"} />
-              <span className="chip inline-flex items-center gap-1" style={inv.invested ? { background: "var(--p-leaf-4)" } : { opacity: 0.7 }}>
+              <Mascot avatarId={p?.avatarId ?? "robot"} size={64} expression={inv.invested ? "correct" : "incorrect"} className="px-tv3" />
+              <span className="chip inline-flex items-center gap-1" style={inv.invested ? { background: "var(--p-leaf-4)" } : { color: "var(--p-cream-4)" }}>
                 {inv.invested ? <IconCheck size={16} /> : <IconX size={16} />}
                 {p?.username}
               </span>

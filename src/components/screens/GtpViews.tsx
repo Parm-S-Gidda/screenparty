@@ -41,15 +41,15 @@ export function GtpAnsweringView({ state }: { state: RoomStateResponse }) {
 
       <PhaseTimerBar state={state} />
 
-      <div className="font-hand text-xl" style={{ color: "var(--cream-muted)" }}>
+      <div className="px-plate font-hand text-xl">
         <span className="font-score text-base">{submittedIds.size}/{players.length}</span> answered
       </div>
 
       <div ref={rowRef} className="flex flex-wrap justify-center gap-4">
         {players.map((p, i) => (
           <div key={p.id} data-pid={p.id} className="px-pop relative flex flex-col items-center gap-1" style={{ "--i": i } as React.CSSProperties}>
-            <Mascot avatarId={p.avatarId} size={64} animate={false} />
-            <span className="font-hand text-sm" style={{ color: "var(--cream)" }}>{p.username}</span>
+            <Mascot avatarId={p.avatarId} size={64} animate={false} className="px-tv3" />
+            <span className="nameplate font-display max-w-28 truncate px-2 py-0.5 text-sm uppercase">{p.username}</span>
             {submittedIds.has(p.id) && (
               <DoneCheck />
             )}
@@ -79,7 +79,7 @@ export function GtpGuessingView({
 
   return (
     <div className="flex w-full flex-col items-center gap-6">
-      <p className="font-score text-base uppercase tracking-[0.2em]" style={{ color: "var(--cream-muted)" }}>
+      <p className="px-plate font-score text-center text-base uppercase tracking-[0.2em]">
         Answer {(round?.answerIndex ?? 0) + 1} of {round?.totalAnswers}, who wrote this?
       </p>
 
@@ -94,14 +94,14 @@ export function GtpGuessingView({
 
       <PhaseTimerBar state={state} />
 
-      <div className="font-hand text-xl" style={{ color: "var(--cream-muted)" }}><span className="font-score text-base">{guessesIn}/{guessersNeeded}</span> guessed</div>
+      <div className="px-plate font-hand text-xl"><span className="font-score text-base">{guessesIn}/{guessersNeeded}</span> guessed</div>
 
       <div className="flex flex-wrap justify-center gap-4">
         <AnimatePresence>
           {players.map((p, i) => (
             <motion.div key={p.id} className="px-pop flex flex-col items-center gap-1" style={{ "--i": i } as React.CSSProperties}>
-              <Mascot avatarId={p.avatarId} size={64} animate={false} />
-              <span className="font-hand text-sm" style={{ color: "var(--cream)" }}>{p.username}</span>
+              <Mascot avatarId={p.avatarId} size={64} animate={false} className="px-tv3" />
+              <span className="nameplate font-display max-w-28 truncate px-2 py-0.5 text-sm uppercase">{p.username}</span>
             </motion.div>
           ))}
         </AnimatePresence>
@@ -158,8 +158,8 @@ export function GtpRevealView({
 
       {author && (
         <div className="flex flex-col items-center gap-2">
-          <p className="font-hand text-xl" style={{ color: "var(--cream-muted)" }}>Written by…</p>
-          <div ref={authorRef}><Mascot avatarId={author.avatarId} size={96} expression="correct" /></div>
+          <p className="px-plate font-hand text-xl">Written by…</p>
+          <div ref={authorRef}><Mascot avatarId={author.avatarId} size={96} expression="correct" className="px-tv4" /></div>
           <Stamp color="green" size="lg">{author.username}!</Stamp>
         </div>
       )}
@@ -172,7 +172,7 @@ export function GtpRevealView({
             const ok = g.guessedId === reveal.answerPlayerId;
             return (
               <div key={g.guesserId} data-pid={g.guesserId} data-right={ok ? "" : undefined} className="px-pop flex flex-col items-center gap-1" style={{ "--i": i + 3 } as React.CSSProperties}>
-                <Mascot avatarId={p.avatarId} size={64} expression={ok ? "correct" : "incorrect"} />
+                <Mascot avatarId={p.avatarId} size={64} expression={ok ? "correct" : "incorrect"} className="px-tv3" />
                 <span className="chip inline-flex items-center gap-1" style={ok ? { background: "var(--p-leaf-4)" } : undefined}>
                   {ok ? <IconCheck size={16} /> : <IconX size={16} />}
                   {p.username}
@@ -305,12 +305,12 @@ export function GtpGuessPanel({
                 disabled={!!myGuess}
                 className={`panel-paper relative flex flex-col items-center gap-1 p-3 active:translate-y-[var(--px)] ${chosen ? "px-pop" : ""}`}
                 style={{
-                  background: chosen ? "var(--mustard)" : "var(--cream)",
-                  opacity: myGuess && !chosen ? 0.5 : 1,
+                  // opaque palette dim for the ones you didn't pick
+                  background: chosen ? "var(--mustard)" : myGuess ? "var(--p-cream-3)" : "var(--cream)",
                 }}
               >
                 <Mascot avatarId={p.avatarId} size={64} animate={false} />
-                <span className="font-hand text-sm">{p.username}</span>
+                <span className="font-hand min-w-0 max-w-full truncate text-sm">{p.username}</span>
                 {chosen && <span className="px-badge absolute -right-2 -top-2 p-1" style={{ background: "var(--teal)", color: "var(--ink)" }}><IconCheck size={16} /></span>}
               </button>
             );
