@@ -89,11 +89,7 @@
   white-space: nowrap;
   min-height: 2.75rem;
   padding: 0.5rem 1rem 0.6rem;
-  font-family: var(--font-pixel-score), monospace;
-  font-weight: 400;
-  font-size: 0.75rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 1.125rem;
 }
 .pixel.pixel .site-btn--teal {
   background: var(--p-teal-2);
@@ -118,8 +114,14 @@
   top: auto;
   bottom: 0;
 }
-@media (min-width: 1024px) {
+@media (min-width: 1024px) and (max-width: 1919px) {
+  /* 6x art pinned right: the moon and the SCREEN PARTY sign fall off the left
+     edge instead of sitting behind (or half-cropped beside) the text column.
+     From 1920 the whole scene fits and both read in full. */
   .pixel.pixel .site-hero > .env .env-box {
+    --s: 6px;
+    width: 1920px;
+    height: 1080px;
     left: auto;
     right: 0;
   }
@@ -128,6 +130,18 @@
   font-size: clamp(2.75rem, 7vw, 4.75rem);
   line-height: 0.98;
   color: var(--p-cream-1);
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .pixel.pixel .site-h1 {
+    font-size: 3.5rem;
+  }
+}
+@media (min-width: 1024px) {
+  /* top-aligned grid (the join error must not move the TV), so drop the set
+     to about where centring put it */
+  .pixel.pixel .site-stage {
+    margin-top: 5rem;
+  }
 }
 .pixel.pixel .site-lede {
   font-size: 1.25rem;
@@ -141,8 +155,8 @@
   --dd: calc(var(--px) * 2);
 }
 .pixel.pixel .site-join-label {
-  font-size: 0.75rem;
-  letter-spacing: 0.06em;
+  font-size: 16px;
+  letter-spacing: 0;
   text-transform: uppercase;
   color: var(--p-cream-5);
 }
@@ -327,6 +341,11 @@
   gap: 4%;
   margin-bottom: 2%;
 }
+@media (max-width: 1279px) {
+  .pixel.pixel .site-hol-voter:nth-child(4) {
+    display: none;
+  }
+}
 .pixel.pixel .site-hol-voter {
   display: flex;
   flex-direction: column;
@@ -352,10 +371,6 @@
 @media (min-width: 640px) {
   .pixel.pixel .site-hol-name {
     font-size: 1.125rem;
-  }
-  .pixel.pixel .site-hol-value,
-  .pixel.pixel .site-hol-vs {
-    font-size: 12px;
   }
   .pixel.pixel .site-hol-card {
     padding: 10px 6px 12px;
@@ -453,9 +468,6 @@
   flex-shrink: 0;
 }
 @media (min-width: 1024px) {
-  .pixel.pixel .site-phone-label {
-    font-size: 12px;
-  }
   .pixel.pixel .site-phone-btn {
     font-size: 1.125rem;
     padding: 8px 4px 10px;
@@ -538,7 +550,7 @@
 .pixel.pixel .site-step-num {
   min-width: calc(var(--px) * 10);
   padding: calc(var(--px) * 2) calc(var(--px) * 2);
-  font-size: 0.75rem;
+  font-size: 16px;
   line-height: 1;
   background: var(--p-mustard-3);
   color: var(--p-ink-4);
@@ -576,7 +588,7 @@
   text-shadow: 2px 2px 0 var(--p-ink-5);
 }
 .pixel.pixel .site-phone--mini {
-  width: 6.5rem;
+  width: 8rem;
   --dd: var(--px);
 }
 .pixel.pixel .site-phone--mini .site-phone-screen {
@@ -590,11 +602,13 @@
 .pixel.pixel .site-mini-box {
   position: relative;
   min-height: 0;
-  width: 16px;
-  height: 22px;
+  width: 20px;
+  height: 26px;
   display: grid;
   place-items: center;
-  font-size: 8px;
+  font-family: var(--font-pixel-score), monospace;
+  font-size: 16px;
+  padding-left: 2px;
 }
 /* stepped block cursor (blinks at 1 Hz, see the reduced-motion gate above) */
 .pixel.pixel .site-caret {
@@ -620,7 +634,7 @@
   display: flex;
   flex-direction: column;
   gap: calc(var(--px) * 3);
-  width: 12.5rem;
+  width: 14rem;
 }
 .pixel.pixel .site-board-row {
   --dd: 0px;
@@ -664,7 +678,7 @@
 }
 @media (min-width: 1024px) {
   .pixel.pixel .site-board-pts {
-    font-size: 12px;
+    font-size: 16px;
   }
 }
 
@@ -676,6 +690,10 @@
 .pixel.pixel .site-thumb {
   border-bottom: var(--px) solid var(--p-ink-4);
   background: var(--p-night-0);
+}
+/* worlds are not even fetched until LazyThumb marks the card near the viewport */
+.pixel.pixel .site-thumb:not([data-near]) > * {
+  display: none;
 }
 /* show the ground the sprite stands on */
 .pixel.pixel .site-thumb .env-box {
@@ -722,13 +740,20 @@
   font-size: 8px;
   letter-spacing: 0.04em;
 }
+.pixel.pixel .game-card .font-score.text-xs {
+  white-space: nowrap;
+}
+/* "See how it plays" reads better in Pixelify than Press Start off its 8px grid */
 .pixel.pixel .site-card-go {
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: 10px !important;
-  letter-spacing: 0.04em !important;
+  gap: 6px;
+  font-family: var(--font-pixel-text), monospace;
+  font-weight: 700;
+  font-size: 1rem !important;
+  letter-spacing: 0.02em !important;
+  text-transform: none;
 }
 .pixel.pixel .game-card:is(:hover, :focus-visible) .site-card-arrow {
   translate: var(--px) 0;
@@ -818,10 +843,15 @@
   --tsh: none;
   text-shadow: none;
 }
-@media (min-width: 1024px) {
-  .pixel.pixel .site-plan-badge {
-    font-size: 12px;
-  }
+
+.pixel.pixel .site-inline-link {
+  color: var(--p-mustard-2);
+  text-decoration: underline;
+  text-decoration-thickness: var(--px-half);
+  text-underline-offset: calc(var(--px) * 1.5);
+}
+.pixel.pixel .site-inline-link:hover {
+  color: var(--p-mustard-1);
 }
 
 /* ---------- FAQ (PublicFAQ) ---------- */
@@ -834,9 +864,6 @@
 }
 .pixel.pixel .site-faq > summary {
   font-weight: 500;
-}
-.pixel.pixel .site-faq[open] {
-  background: var(--p-cream-1) !important;
 }
 /* stepped +/-: 5 art px bars in a 9 x 9 key; the upright goes away when open */
 .pixel.pixel .site-faq > summary {
@@ -991,7 +1018,7 @@
   image-rendering: pixelated;
 }
 .pixel.pixel .site-footer-h {
-  font-size: 0.75rem;
+  font-size: 16px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--p-mustard-2);
@@ -1013,11 +1040,40 @@
 .pixel.pixel .site-footer-base {
   border-top: var(--px) solid var(--p-ink-2);
 }
+.pixel.pixel .site-footer-tag {
+  font-size: 8px;
+  line-height: 2;
+  text-wrap: balance;
+}
 @media (min-width: 1024px) {
-  .pixel.pixel .site-footer-h {
-    font-size: 0.75rem;
+  .pixel.pixel .site-footer-tag {
+    font-size: 16px;
   }
   .pixel.pixel .site-footer-link {
     min-height: 2.25rem;
+  }
+}
+
+/* ---------- scroll reveal (Reveal.tsx), site-wide ----------
+   Unscoped: the cartoon pages use RevealList too. Only lists that start below
+   the fold get data-reveal (after hydration), so server HTML stays visible. */
+[data-reveal="wait"] .reveal-item {
+  opacity: 0;
+}
+[data-reveal="show"] .reveal-item {
+  animation: site-reveal 160ms steps(1, end) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+@keyframes site-reveal {
+  0% { opacity: 0; translate: 0 16px; }
+  25% { opacity: 1; translate: 0 12px; }
+  50% { translate: 0 8px; }
+  75% { translate: 0 4px; }
+  100% { translate: 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal] .reveal-item {
+    opacity: 1;
+    animation: none;
   }
 }

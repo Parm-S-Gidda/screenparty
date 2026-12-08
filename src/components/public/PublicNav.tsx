@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BRAND_NAME } from "@/lib/constants";
@@ -19,9 +19,25 @@ const NAV_LINKS = [
 // Pixel site chrome (src/styles/pixel/site.css): a solid ink bar, game-menu
 // links with a ▶ cursor, px-btn CTAs.
 export function PublicNav() {
-  const [open, setOpen] = useState(false);
   const pathname = usePathname();
+  // the menu belongs to the page it was opened on, so a route change closes it
+  const [openOn, setOpenOn] = useState<string | null>(null);
+  const open = openOn === pathname;
+  const setOpen = (v: boolean) => setOpenOn(v ? pathname : null);
+  const burgerRef = useRef<HTMLButtonElement>(null);
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/");
+
+  // Escape closes the menu and hands focus back to the button
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpenOn(null);
+      burgerRef.current?.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
 
   return (
     <header className="pixel site-nav relative z-40 w-full">
@@ -57,10 +73,12 @@ export function PublicNav() {
         </div>
 
         <button
+          ref={burgerRef}
           type="button"
           aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
-          onClick={() => setOpen((v) => !v)}
+          aria-controls="mobile-nav"
+          onClick={() => setOpen(!open)}
           className="site-burger flex h-11 w-11 items-center justify-center xl:hidden"
         >
           {open ? <IconX size={32} /> : <span aria-hidden className="site-burger-bars" />}
@@ -68,7 +86,7 @@ export function PublicNav() {
       </div>
 
       {open && (
-        <nav aria-label="Mobile navigation" className="site-menu xl:hidden">
+        <nav id="mobile-nav" aria-label="Mobile navigation" className="site-menu xl:hidden">
           <div className="flex flex-col px-5 py-4">
             {NAV_LINKS.map(({ label, href }) => (
               <Link

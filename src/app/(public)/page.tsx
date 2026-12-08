@@ -14,10 +14,16 @@ import { RevealItem, RevealList } from "@/components/public/Reveal";
 import { SectionHeading } from "@/components/public/PageParts";
 
 export const metadata: Metadata = {
-  title: `Free Party Games for the Big Screen | ${BRAND_NAME}`,
+  // absolute: the root template would append the brand a second time
+  title: { absolute: `Free Party Games for the Big Screen | ${BRAND_NAME}` },
   description:
     "Play party games on any screen, on any device. Trivia, bluffing, acting, voting, and more. Everyone joins with a room code. No app required.",
+  // openGraph is replaced, not merged, so restate the root's shared fields
   openGraph: {
+    type: "website",
+    siteName: BRAND_NAME,
+    url: "/",
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: `${BRAND_NAME}, party games on the big screen, phones are the controllers` }],
     title: `Free Party Games for the Big Screen | ${BRAND_NAME}`,
     description:
       "Play party games on any screen, on any device. Trivia, bluffing, acting, voting, and more. Everyone joins with a room code. No app required.",
@@ -125,12 +131,14 @@ const PLANS = [
     price: "$0",
     cadence: "forever",
     line: `Up to ${LIMITS.free.maxPlayers} players. All ${AVAILABLE_GAMES.length} games.`,
+    cta: { label: "Host free", href: "/signup" },
   },
   {
     name: "Party Pass",
     price: "$5.99",
     cadence: "one night (24 hours)",
     line: `Up to ${LIMITS.party_plus.maxPlayers} players. No subscription.`,
+    cta: { label: "Get a Party Pass", href: "/pricing" },
     featured: true,
   },
   {
@@ -138,6 +146,7 @@ const PLANS = [
     price: "$10",
     cadence: "per month",
     line: `Up to ${LIMITS.party_plus.maxPlayers} players, every night.`,
+    cta: { label: "Start Party+", href: "/pricing" },
   },
 ];
 
@@ -151,11 +160,6 @@ export default function HomePage() {
         "@type": "WebSite",
         name: BRAND_NAME,
         url: siteUrl,
-        potentialAction: {
-          "@type": "SearchAction",
-          target: `${siteUrl}/games?q={search_term_string}`,
-          "query-input": "required name=search_term_string",
-        },
       },
       {
         "@type": "WebApplication",
@@ -190,7 +194,7 @@ export default function HomePage() {
       <section className="site-hero relative z-10 overflow-hidden px-6 pb-16 pt-10 md:pt-16 lg:pb-24 lg:pt-28">
         <PixelBackdrop scene="lobby" contained />
 
-        <div className="relative z-10 mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+        <div className="relative z-10 mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start">
           <div className="flex flex-col items-center gap-6 text-center lg:items-start lg:text-left">
             <h1 className="font-display site-h1 text-balance">
               Party games for the <span style={{ color: "var(--p-mustard-2)" }}>big screen</span>
@@ -312,13 +316,19 @@ export default function HomePage() {
                   <span className="font-score site-price">{plan.price}</span>
                   <span className="font-hand text-lg" style={{ color: "var(--p-cream-5)" }}>{plan.cadence}</span>
                 </p>
-                <p className="font-hand text-lg leading-snug" style={{ color: "var(--p-ink-2)" }}>{plan.line}</p>
+                <p className="font-hand flex-1 text-lg leading-snug" style={{ color: "var(--p-ink-2)" }}>{plan.line}</p>
+                <Link
+                  href={plan.cta.href}
+                  className={`px-btn site-btn mt-2 w-full ${plan.featured ? "site-btn--mustard" : "site-btn--ink"}`}
+                >
+                  {plan.cta.label}
+                </Link>
               </RevealItem>
             ))}
           </RevealList>
           <p className="font-hand mt-10 text-center text-lg" style={{ color: "var(--p-cream-3)" }}>
             Running bigger events? Pro Host covers up to {LIMITS.pro_host.maxPlayers} players.{" "}
-            <Link href="/pricing" className="link-label" style={{ color: "var(--p-mustard-2)" }}>
+            <Link href="/pricing" className="site-inline-link">
               Compare all plans
             </Link>
           </p>

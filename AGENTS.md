@@ -28,7 +28,9 @@ Dashboard/marketing pages must NOT get `.stage`. New game views should compose
 these primitives rather than styling from scratch.
 
 ## In-game pixel-art skin
-The game screens (MainScreen, PlayerScreen, JoinFlow, tutorials) also carry
+The game screens (MainScreen, PlayerScreen, JoinFlow, tutorials) and the website
+home page, PublicNav and PublicFooter (other public pages are being converted
+one by one; site-level styles live in `src/styles/pixel/site.css`) carry
 `.pixel`, which re-skins the cartoon classes as 16-bit pixel art (see
 `docs/PIXEL_ART.md` and `docs/pixel-art/OVERHAUL_SUMMARY.md`). Use palette tokens
 (`var(--p-<ramp>-<1..5>)`), `.px-frame`/`.px-btn`/`.px-plate`/`.px-dim`, pixel

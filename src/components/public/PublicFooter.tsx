@@ -178,7 +178,7 @@ export function PublicFooter() {
           <p className="font-hand text-xl" style={{ color: "var(--p-cream-3)" }}>
             {BRAND_NAME}, bring the game show home.
           </p>
-          <p className="font-score site-footer-h" style={{ color: "var(--p-cream-4)" }}>
+          <p className="font-score site-footer-h site-footer-tag" style={{ color: "var(--p-cream-4)" }}>
             No app · No console · Just browsers
           </p>
         </div>

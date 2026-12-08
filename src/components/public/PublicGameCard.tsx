@@ -3,6 +3,7 @@ import { GamePreview } from "@/components/public/GamePreview";
 import { PixelBackdrop, type BackdropScene } from "@/components/pixel/backdrops/PixelBackdrop";
 import { PixelSprite } from "@/components/pixel/PixelSprite";
 import { IconArrowRight } from "@/components/pixel/icons";
+import { LazyThumb } from "@/components/public/LazyThumb";
 import type { PublicGame } from "@/lib/games";
 
 type PublicGameCardProps = {
@@ -45,7 +46,7 @@ export function PublicGameCard({ game }: PublicGameCardProps) {
           <GamePreview slug={game.slug} />
         </div>
       </div>
-      <div className="px-only site-thumb relative h-36 overflow-hidden" aria-hidden>
+      <LazyThumb className="px-only site-thumb relative h-36 overflow-hidden">
         <PixelBackdrop scene={game.gameType as BackdropScene} contained />
         <PixelSprite
           avatarId={HOST_SPRITE[game.gameType] ?? "party"}
@@ -54,10 +55,11 @@ export function PublicGameCard({ game }: PublicGameCardProps) {
           size={64}
           className="site-thumb-sprite px-fixed-size"
         />
-      </div>
+      </LazyThumb>
       {game.virtualHostSupported && (
         <span
-          className="font-score site-card-vh absolute right-2 top-2 rounded px-2 py-0.5 text-xs uppercase tracking-[0.12em] lg:text-xs"
+          // every game has it, so the pixel cards leave it to the host band
+          className="cartoon-only font-score site-card-vh absolute right-2 top-2 rounded px-2 py-0.5 text-xs uppercase tracking-[0.12em] lg:text-xs"
           style={{ background: "var(--ink)", color: "var(--mustard)" }}
         >
           Virtual Host

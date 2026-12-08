@@ -1,50 +1,54 @@
 "use client";
 
-import { motion, useReducedMotion, type Variants } from "framer-motion";
+import { useEffect, useRef } from "react";
+import { cn } from "@/lib/utils";
 
-// Stepped pixel entrances (docs/PIXEL_ART.md §7): 4 held frames over 160ms,
-// played once when scrolled into view. Reduced motion: no entrance at all.
-const steps = (n: number) => (t: number) => (t >= 1 ? 1 : Math.floor(t * n) / n);
-const POP = { duration: 0.16, ease: steps(4) };
-
-const item: Variants = {
-  hidden: { opacity: 0, y: 16 },
-  show: { opacity: 1, y: 0, transition: POP },
-};
-const itemReduced: Variants = {
-  hidden: { opacity: 1 },
-  show: { opacity: 1 },
-};
+// Stepped entrances (docs/PIXEL_ART.md §7) as progressive enhancement: the
+// server HTML is visible. After hydration a list that is still below the fold
+// hides its items, then plays the CSS pop (4 held frames, 60ms stagger, see
+// src/styles/pixel/site.css) once it scrolls into view. Lists already on
+// screen, no-JS readers and reduced motion get no entrance at all.
 
 type Props = { children: React.ReactNode; className?: string; as?: "div" | "ul" | "ol" };
 
-/** A list whose children pop in one after another (60ms stagger). */
-export function RevealList({ children, className, as = "div" }: Props) {
-  const Tag = motion[as];
+/** A list whose RevealItems pop in one after another. */
+export function RevealList({ children, className, as: Tag = "div" }: Props) {
+  const ref = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (el.getBoundingClientRect().top < innerHeight) return;
+    el.querySelectorAll<HTMLElement>(".reveal-item").forEach((item, i) => item.style.setProperty("--i", String(i)));
+    el.dataset.reveal = "wait";
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        el.dataset.reveal = "show";
+        io.disconnect();
+      },
+      { rootMargin: "0px 0px -80px 0px" }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
   return (
-    <Tag
-      className={className}
-      initial="hidden"
-      whileInView="show"
-      viewport={{ once: true, margin: "-80px" }}
-      variants={{ hidden: {}, show: { transition: { staggerChildren: 0.06 } } }}
-    >
+    <Tag ref={ref as React.Ref<never>} className={className}>
       {children}
     </Tag>
   );
 }
 
-/** One child of a RevealList (or a standalone reveal when used alone). */
+/** One child of a RevealList. */
 export function RevealItem({
   children,
   className,
   style,
-  as = "div",
+  as: Tag = "div",
 }: { children: React.ReactNode; className?: string; style?: React.CSSProperties; as?: "div" | "li" }) {
-  const reduce = useReducedMotion();
-  const Tag = motion[as];
   return (
-    <Tag className={className} style={style} variants={reduce ? itemReduced : item}>
+    <Tag className={cn("reveal-item", className)} style={style}>
       {children}
     </Tag>
   );

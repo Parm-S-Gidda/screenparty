@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Gochi_Hand, Luckiest_Guy, Oswald, Pixelify_Sans, Press_Start_2P } from "next/font/google";
+import localFont from "next/font/local";
 import { Analytics } from "@vercel/analytics/react";
 import "./globals.css";
 import { BRAND_NAME } from "@/lib/constants";
@@ -47,6 +48,22 @@ const pixelScoreFont = Press_Start_2P({
   variable: "--font-pixel-score",
   weight: "400",
   subsets: ["latin"],
+});
+
+// Pixelify's "5" reads as S/8, so .pixel text takes its digits 0-9 from Press
+// Start 2P (OFL, the same latin subset next/font serves above), scaled to
+// Pixelify's figure height. ui.css puts it first in --font-pixel-text.
+const pixelDigitsFont = localFont({
+  src: "./fonts/PressStart2P-latin.woff2",
+  variable: "--font-pixel-digits",
+  weight: "400",
+  declarations: [
+    { prop: "unicode-range", value: "U+0030-0039" },
+    { prop: "size-adjust", value: "70%" },
+    { prop: "ascent-override", value: "100%" },
+    { prop: "descent-override", value: "0%" },
+  ],
+  adjustFontFallback: false,
 });
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
@@ -109,7 +126,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${displayFont.variable} ${handFont.variable} ${scoreFont.variable} ${pixelFont.variable} ${pixelScoreFont.variable} dark h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${displayFont.variable} ${handFont.variable} ${scoreFont.variable} ${pixelFont.variable} ${pixelScoreFont.variable} ${pixelDigitsFont.variable} dark h-full antialiased`}
     >
       {/* the whole app wears the cartoon game-show theme (see .stage in globals.css) */}
       <body className="stage stage-backdrop flex min-h-full flex-col">

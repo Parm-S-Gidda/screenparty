@@ -144,10 +144,12 @@
   --radius: 0px;
 
   /* ---- §5 type ---- */
-  --font-display: var(--font-pixel);
-  --font-hand: var(--font-pixel);
+  /* digits 0-9 from a clearer pixel face first (layout.tsx), then Pixelify */
+  --font-pixel-text: var(--font-pixel-digits), var(--font-pixel);
+  --font-display: var(--font-pixel-text);
+  --font-hand: var(--font-pixel-text);
   --font-score: var(--font-pixel-score);
-  font-family: var(--font-pixel), ui-monospace, monospace;
+  font-family: var(--font-pixel-text), ui-monospace, monospace;
 
   /* hard text shadows, opt-in only (light text on dark/backdrop surfaces):
      full art px for display/score, half for body and anything under 16px */
@@ -334,7 +336,7 @@
   }
 
   & .stamp {
-    font-family: var(--font-pixel), monospace;
+    font-family: var(--font-pixel-text), monospace;
     font-weight: 500;
     letter-spacing: 0.04em;
     background: var(--p-cream-1);
@@ -367,7 +369,7 @@
     --frame: var(--p-ink-4);
     --lip: calc(var(--px) * 2);
     border: 0;
-    font-family: var(--font-pixel), monospace;
+    font-family: var(--font-pixel-text), monospace;
     font-weight: 700;
     letter-spacing: 0.03em;
     text-shadow: none;
@@ -434,6 +436,11 @@
   & :is(.btn-rough, [data-slot="button"], .px-btn):focus-visible {
     outline-offset: calc(var(--px) * 2);
   }
+  /* on cream paper the mustard ring is ~1.4:1, so there it turns ink */
+  & :is(.panel, .panel-paper, [data-slot="card"], [data-slot="dialog-content"], .px-light, [data-surface="light"])
+    :is(button, a, summary, input, textarea, select, [role="button"], [tabindex]):focus-visible {
+    outline-color: var(--p-ink-4);
+  }
 
   /* ---- inputs: inset frame (shadow top-left, highlight bottom-right) ---- */
   & :is(input[data-slot="input"], textarea, [data-slot="select-trigger"], .px-input) {
@@ -441,7 +448,7 @@
     color: var(--p-ink-4);
     border: 0;
     text-shadow: none;
-    font-family: var(--font-pixel), monospace;
+    font-family: var(--font-pixel-text), monospace;
     min-height: 2.5rem;
     box-shadow:
       inset var(--px) var(--px) 0 0 var(--p-cream-4),
@@ -461,7 +468,7 @@
     font-size: 0.75rem;
   }
   & [data-slot="card-title"] {
-    font-family: var(--font-pixel), monospace;
+    font-family: var(--font-pixel-text), monospace;
     font-weight: 700;
   }
 
@@ -548,7 +555,8 @@
   & .link-label {
     font-family: var(--font-pixel-score), monospace;
     font-weight: 400;
-    font-size: 0.75rem;
+    /* Press Start stays on its 8px grid (§5) */
+    font-size: 1rem;
     letter-spacing: 0.06em;
     text-decoration-thickness: var(--px);
     text-underline-offset: calc(var(--px) * 2);
