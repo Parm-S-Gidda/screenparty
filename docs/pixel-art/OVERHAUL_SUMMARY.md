@@ -73,3 +73,12 @@ After changing the sheets, bump `SHEET_VERSION` in `avatarSprites.ts`.
 - Checked only through the tutorial preview, which renders the real screens with fake state. A live multi-device room was not played end to end.
 - Tutorial voice clips for hol, gtp, tank and charades return 404. They were missing before this branch; generate them with `scripts/gen-tutorial-voice.ts`.
 - `public/avatars/*.png` (the old art) is no longer referenced from the game but is kept, as is the `next.config.ts` image pattern for it.
+- Minor items left from visual QA round 2 (`QA_VISUAL_ROUND2.md`):
+  - Some springs remain inside views: Podium, Scoreboard, CaptionBar, TTAL voters.
+  - Chef and pirate are both red.
+  - The phone caption bubble can overlap content.
+  - A few `opacity-70` status lines and the `saturate-50` waiting sprite remain.
+  - The Two Truths and a Lie tutorial payoff only holds for about 1s.
+  - Low-contrast text: the Most Likely To and Charades headings on mustard.
+  - Small backdrop touch-ups: the WYR sign post, Tank coral near the caption, the Number Crunch planet ring.
+- `next/font/google` downloads the fonts at build time, so a build on a flaky network can fail once and pass when re-run.
