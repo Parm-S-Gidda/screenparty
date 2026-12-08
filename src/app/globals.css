@@ -6,6 +6,8 @@
 @import "../styles/pixel/env.css";
 @import "../styles/pixel/games.css";
 @import "../styles/pixel/site.css";
+@import "../styles/pixel/site-pages.css";
+@import "../styles/pixel/site-store.css";
 
 @custom-variant dark (&:is(.dark *));
 
