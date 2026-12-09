@@ -1,42 +1,50 @@
 import Link from "next/link";
 import { SpotRays } from "@/components/cartoon/Doodles";
+import { PixelBackdrop, type BackdropScene } from "@/components/pixel/backdrops/PixelBackdrop";
+import { PixelSprite } from "@/components/pixel/PixelSprite";
+import { IconArrowRight } from "@/components/pixel/icons";
 import { Breadcrumbs } from "@/components/public/Breadcrumbs";
 import { RevealItem, RevealList } from "@/components/public/Reveal";
 
 type Crumb = { label: string; href: string };
 
-// Inner-page hero: spotlight rays that fade out before the section edge,
-// breadcrumbs, the page's one display headline, and an optional prop on the right.
+// Inner-page hero. Cartoon: spotlight rays, breadcrumbs, the page's one display
+// headline, an optional prop on the right. Inside `.pixel` (site-pages.css) the
+// rays go away and, when `scene` is given, a strip of that pixel world runs
+// along the bottom edge, below the content (never behind it).
 export function PageHeader({
   crumbs,
   title,
   sub,
   actions,
   aside,
+  scene,
 }: {
   crumbs: Crumb[];
   title: React.ReactNode;
   sub?: React.ReactNode;
   actions?: React.ReactNode;
   aside?: React.ReactNode;
+  /** pixel pages only: the world shown in the strip under the header */
+  scene?: BackdropScene;
 }) {
   const fade = "[mask-image:linear-gradient(to_bottom,black_40%,transparent_95%)]";
   return (
-    <section className="relative overflow-hidden px-6 pb-16 pt-8 md:pb-20 md:pt-10">
-      <SpotRays className={`pointer-events-none absolute left-0 top-0 h-full w-[50vw] opacity-30 ${fade}`} />
-      <SpotRays flip className={`pointer-events-none absolute right-0 top-0 h-full w-[50vw] opacity-30 ${fade}`} />
+    <section className="site-pagehead relative overflow-hidden px-6 pb-16 pt-8 md:pb-20 md:pt-10" data-scene={scene}>
+      <SpotRays className={`cartoon-only pointer-events-none absolute left-0 top-0 h-full w-[50vw] opacity-30 ${fade}`} />
+      <SpotRays flip className={`cartoon-only pointer-events-none absolute right-0 top-0 h-full w-[50vw] opacity-30 ${fade}`} />
       <div className="relative z-10 mx-auto w-full max-w-5xl">
         <Breadcrumbs items={crumbs} />
         <div className={aside ? "grid items-center gap-12 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]" : ""}>
           <div className="flex flex-col items-start gap-5">
             <h1
-              className="font-display text-balance text-[clamp(2.25rem,6vw,3.75rem)] uppercase leading-[0.95]"
+              className="site-page-h1 font-display text-balance text-[clamp(2.25rem,6vw,3.75rem)] uppercase leading-[0.95]"
               style={{ color: "var(--cream)" }}
             >
               {title}
             </h1>
             {sub && (
-              <p className="font-hand max-w-[52ch] text-pretty text-xl leading-snug" style={{ color: "var(--cream-muted)" }}>
+              <p className="site-page-sub font-hand max-w-[52ch] text-pretty text-xl leading-snug" style={{ color: "var(--cream-muted)" }}>
                 {sub}
               </p>
             )}
@@ -45,6 +53,11 @@ export function PageHeader({
           {aside}
         </div>
       </div>
+      {scene && (
+        <div aria-hidden className="px-only site-world-strip">
+          <PixelBackdrop scene={scene} contained />
+        </div>
+      )}
     </section>
   );
 }
@@ -62,7 +75,7 @@ export function SectionHeading({
 }) {
   const center = align === "center";
   return (
-    <div className={`mb-10 flex flex-col gap-3 ${center ? "items-center text-center" : "items-start"}`}>
+    <div className={`site-section-heading mb-10 flex flex-col gap-3 ${center ? "items-center text-center" : "items-start"}`}>
       <h2 id={id} className="font-display text-balance text-3xl uppercase leading-[1.05] md:text-4xl" style={{ color: "var(--cream)" }}>
         {children}
       </h2>
@@ -75,16 +88,34 @@ export function SectionHeading({
   );
 }
 
-/** Oswald text link, the quiet partner to a page's one mustard button. */
-export function TextLink({ href, children, onPaper = false }: { href: string; children: React.ReactNode; onPaper?: boolean }) {
+/** Oswald text link, the quiet partner to a page's one mustard button. `arrow`
+ *  adds a trailing arrow (a text arrow in cartoon, a pixel arrow in .pixel). */
+export function TextLink({
+  href,
+  children,
+  onPaper = false,
+  arrow = false,
+}: {
+  href: string;
+  children: React.ReactNode;
+  onPaper?: boolean;
+  arrow?: boolean;
+}) {
   return (
-    <Link href={href} className="link-label" style={{ color: onPaper ? "var(--ink)" : "var(--cream)" }}>
+    <Link href={href} className="link-label site-text-link" style={{ color: onPaper ? "var(--ink)" : "var(--cream)" }}>
       {children}
+      {arrow && (
+        <>
+          <span aria-hidden className="cartoon-only">&nbsp;→</span>
+          <IconArrowRight size={16} className="px-only site-text-link-arrow" />
+        </>
+      )}
     </Link>
   );
 }
 
-// Closing panel, same prop as the landing page's "Ready to play?".
+// Closing panel, same prop as the landing page's "Ready to play?". Inside
+// `.pixel` it becomes the home page's arcade attract screen, cast on top.
 export function ClosingCta({
   title,
   body,
@@ -97,24 +128,31 @@ export function ClosingCta({
   link?: { href: string; label: string };
 }) {
   return (
-    <section className="mx-auto w-full max-w-2xl px-6 pb-24 pt-8 text-center">
+    <section className="site-cta-section mx-auto w-full max-w-2xl px-6 pb-24 pt-8 text-center">
       <RevealList>
-        <RevealItem className="panel panel-grain flex flex-col items-center gap-5 p-8 md:p-12">
-          <h2 className="font-display text-balance text-3xl uppercase md:text-4xl" style={{ color: "var(--ink)" }}>
-            {title}
-          </h2>
-          <p className="font-hand max-w-[40ch] text-xl leading-snug" style={{ color: "var(--ink-body)" }}>
-            {body}
-          </p>
-          <div className="flex flex-col items-center gap-4 sm:flex-row sm:gap-6">
-            <Link href={cta.href} className="btn-rough px-8 py-3 text-xl">
-              {cta.label}
-            </Link>
-            {link && (
-              <TextLink href={link.href} onPaper>
-                {link.label}
-              </TextLink>
-            )}
+        <RevealItem className="site-arcade">
+          <div aria-hidden className="px-only site-arcade-cast">
+            {["ghost", "knight", "chef", "zombie", "nerd"].map((id) => (
+              <PixelSprite key={id} avatarId={id} size={32} paused className="px-s2" />
+            ))}
+          </div>
+          <div className="panel panel-grain site-cta flex flex-col items-center gap-5 p-8 md:p-12">
+            <h2 className="font-display text-balance text-3xl uppercase md:text-4xl" style={{ color: "var(--cta-title, var(--ink))" }}>
+              {title}
+            </h2>
+            <p className="font-hand max-w-[40ch] text-xl leading-snug" style={{ color: "var(--cta-body, var(--ink-body))" }}>
+              {body}
+            </p>
+            <div className="flex w-full flex-col items-center gap-4 sm:w-auto sm:flex-row sm:gap-6">
+              <Link href={cta.href} className="btn-rough px-btn site-btn px-8 py-3 text-xl">
+                {cta.label}
+              </Link>
+              {link && (
+                <Link href={link.href} className="link-label site-cta-link" style={{ color: "var(--cta-title, var(--ink))" }}>
+                  {link.label}
+                </Link>
+              )}
+            </div>
           </div>
         </RevealItem>
       </RevealList>

@@ -1,1 +1,517 @@
-/* pixel-art website layer: site-pages, see docs/PIXEL_ART.md */
+/* pixel-art website layer: inner pages (/games, /games/[slug], /how-it-works,
+   /virtual-host, /occasions, /occasions/[slug]) and the shared PageParts /
+   Breadcrumbs. Same rules as site.css: scoped under .pixel.pixel, palette
+   tokens only, offsets in --px, stepped motion. Outside .pixel PageParts keep
+   their cartoon look (nothing here applies). */
+
+/* ---------- page header ---------- */
+.pixel.pixel .site-pagehead {
+  background: var(--p-night-0);
+  /* the page's own stepped bottom edge, like a site band */
+  border-bottom: var(--px) solid var(--p-ink-5);
+}
+.pixel.pixel .site-pagehead:not([data-scene])::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--px) * 2);
+  background: repeating-linear-gradient(90deg, var(--p-ink-3) 0 calc(var(--px) * 4), transparent 0 calc(var(--px) * 8));
+}
+/* the world strip sits under the content, in its own reserved band */
+.pixel.pixel .site-pagehead[data-scene] {
+  --strip: clamp(9rem, 17vw, 16rem);
+  padding-bottom: calc(var(--strip) + 3rem);
+}
+.pixel.pixel .site-world-strip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--strip);
+  overflow: hidden;
+  border-top: var(--px) solid var(--p-ink-5);
+}
+/* crenellated seam between the night and the world */
+.pixel.pixel .site-world-strip::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: calc(var(--px) * 2);
+  background: repeating-linear-gradient(90deg, var(--p-ink-5) 0 calc(var(--px) * 4), transparent 0 calc(var(--px) * 8));
+}
+/* The strip frames a band of the scene's safe core: --row (core art px,
+   0-180) sits on the strip's centre line. Scale: the canvas covers the strip
+   width at a whole number, never below 2 (1x art is too fine on phones).
+   Canvas rows = core rows + 45 bleed (ENV_GRID.by). */
+.pixel.pixel .site-world-strip .env-box {
+  --row: 132;
+  --s: max(2px, 100cqw / 480);
+  top: calc(50cqh - (var(--row) + 45) * var(--s));
+}
+@supports (width: round(up, 1.5px, 1px)) {
+  .pixel.pixel .site-world-strip .env-box {
+    --s: max(2px, round(up, 100cqw / 480 - 0.001px, 1px));
+    top: calc(round(down, 50cqh, 1px) - (var(--row) + 45) * var(--s));
+  }
+}
+.pixel.pixel .site-page-h1 {
+  font-size: clamp(2.5rem, 6vw, 4rem);
+  line-height: 1;
+  color: var(--p-cream-1) !important;
+}
+.pixel.pixel .site-page-sub {
+  font-size: 1.25rem;
+  line-height: 1.4;
+  color: var(--p-cream-3) !important;
+  text-shadow: var(--tsh-sm);
+}
+.pixel.pixel .site-page-sub strong {
+  font-weight: 500;
+  color: var(--p-cream-1);
+}
+
+/* ---------- breadcrumbs ---------- */
+.pixel.pixel .site-crumbs ol {
+  font-family: var(--font-pixel-text), monospace;
+  font-weight: 500;
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  gap: calc(var(--px) * 2);
+  color: var(--p-cream-3) !important;
+  text-shadow: var(--tsh-sm);
+}
+.pixel.pixel .site-crumbs a {
+  color: var(--p-cream-3) !important;
+  text-decoration: underline;
+  text-decoration-thickness: var(--px-half);
+  text-underline-offset: calc(var(--px) * 1.5);
+  text-decoration-color: var(--p-ink-1);
+  transition: none;
+}
+.pixel.pixel .site-crumbs a:hover {
+  color: var(--p-cream-1) !important;
+  text-decoration-color: currentColor;
+}
+.pixel.pixel .site-crumbs [aria-current] {
+  color: var(--p-mustard-2) !important;
+}
+/* separator: a stepped 3 x 5 art px chevron */
+.pixel.pixel .site-crumbs-sep {
+  font-size: 0;
+  opacity: 1;
+  width: calc(var(--px-half) * 3);
+  height: calc(var(--px-half) * 5);
+  margin-inline: calc(var(--px) * 1.5);
+  background: var(--p-ink-1);
+  clip-path: polygon(0 0, 33.4% 0, 33.4% 20%, 66.7% 20%, 66.7% 40%, 100% 40%, 100% 60%, 66.7% 60%, 66.7% 80%, 33.4% 80%, 33.4% 100%, 0 100%);
+}
+@media (max-width: 767px) {
+  /* 44px tap targets */
+  .pixel.pixel .site-crumbs a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .pixel.pixel .site-crumbs {
+    margin-bottom: 0.5rem;
+  }
+}
+
+/* ---------- headings, links ---------- */
+.pixel.pixel .site-text-link {
+  gap: calc(var(--px) * 2);
+}
+.pixel.pixel .site-text-link-arrow {
+  flex: none;
+}
+.pixel.pixel .site-text-link:hover .site-text-link-arrow {
+  translate: var(--px) 0;
+}
+
+/* ---------- closing CTA: the home page's arcade screen ---------- */
+.pixel.pixel .site-cta-section {
+  padding-top: 5rem;
+}
+.pixel.pixel .site-cta.panel {
+  --cta-title: var(--p-cream-1);
+  --cta-body: var(--p-cream-3);
+  --frame: var(--p-mustard-3);
+  --hi: var(--p-ink-2);
+  --lo: var(--p-ink-5);
+  --tsh: var(--px) var(--px) 0 var(--p-ink-5);
+  --tsh-sm: var(--px-half) var(--px-half) 0 var(--p-ink-5);
+  background: var(--p-ink-4);
+  outline: var(--px) solid var(--p-ink-5);
+  outline-offset: var(--px);
+}
+.pixel.pixel .site-cta .site-btn {
+  padding: 0.6rem 1.5rem 0.7rem;
+}
+@media (max-width: 639px) {
+  .pixel.pixel .site-cta .site-btn {
+    width: 100%;
+  }
+}
+
+/* ---------- shared bits ---------- */
+/* a stepped dotted rule (2 x 2 art px squares) */
+.pixel.pixel .site-dots {
+  position: relative;
+  padding-top: calc(var(--px) * 5);
+}
+.pixel.pixel .site-dots::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: calc(var(--px) * 2);
+  background: repeating-linear-gradient(90deg, var(--dots, var(--p-ink-1)) 0 calc(var(--px) * 2), transparent 0 calc(var(--px) * 4));
+}
+/* square palette swatch for a game's colour */
+.pixel.pixel .site-swatch {
+  flex: none;
+  width: calc(var(--px) * 3);
+  height: calc(var(--px) * 3);
+  box-shadow: 0 0 0 var(--px-half) var(--p-ink-4);
+}
+.pixel.pixel .site-num {
+  display: inline-grid;
+  place-items: center;
+  min-width: calc(var(--px) * 10);
+  height: calc(var(--px) * 10);
+  padding: 0 calc(var(--px) * 2);
+  font-size: 16px;
+  line-height: 1;
+  background: var(--p-cream-3);
+  color: var(--p-ink-4);
+}
+@media (max-width: 767px) {
+  .pixel.pixel .site-num {
+    min-width: 32px;
+    height: 32px;
+  }
+}
+.pixel.pixel .site-num[data-hot] {
+  background: var(--p-mustard-3);
+}
+/* dark tile on the night: ink plate, notched frame */
+.pixel.pixel .site-tile {
+  --frame: var(--p-ink-5);
+  --hi: var(--p-ink-1);
+  --lo: var(--p-ink-4);
+  --dd: calc(var(--px) * 2);
+  background: var(--p-ink-3);
+  color: var(--p-cream-2);
+}
+.pixel.pixel .site-tile-icon {
+  display: grid;
+  place-items: center;
+  width: calc(var(--px) * 12);
+  height: calc(var(--px) * 12);
+  --dd: 0px;
+  --frame: var(--p-ink-5);
+  background: var(--p-mustard-3);
+  color: var(--p-ink-4);
+}
+.pixel.pixel .site-tile-icon[data-tone="teal"] {
+  background: var(--p-teal-2);
+}
+.pixel.pixel .site-tile-icon[data-tone="coral"] {
+  background: var(--p-coral-2);
+}
+.pixel.pixel .site-tile-icon[data-tone="sky"] {
+  background: var(--p-sky-2);
+}
+/* bullet ticks */
+.pixel.pixel .site-tick {
+  flex: none;
+  margin-top: 0.2em;
+}
+
+/* ---------- /games/[slug]: the game's host on a stepped plinth ---------- */
+.pixel.pixel .site-game-cabinet {
+  --frame: var(--p-ink-5);
+  --hi: var(--p-ink-1);
+  --lo: var(--p-ink-4);
+  --dd: calc(var(--px) * 2);
+  background: var(--p-ink-3);
+  width: 100%;
+  max-width: 24rem;
+}
+.pixel.pixel .site-game-cabinet .site-host-spot::before {
+  background: var(--spot, var(--p-grape-4));
+  box-shadow:
+    calc(var(--px) * 4) 0 0 0 var(--spot, var(--p-grape-4)),
+    calc(var(--px) * -4) 0 0 0 var(--spot, var(--p-grape-4));
+}
+/* Pixelify mixed case: a category like "Creative pitching game" is too long
+   for Press Start (docs/PIXEL_ART.md §5) */
+.pixel.pixel .site-game-cabinet .chip {
+  font-family: var(--font-pixel-text), monospace;
+  font-weight: 500;
+  font-size: 1.0625rem;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  padding: calc(var(--px) * 1.5) calc(var(--px) * 3);
+}
+.pixel.pixel .site-game-cabinet .chip[data-accent] {
+  color: var(--p-mustard-2);
+}
+
+/* rules panel: two blocks split by the storyboard's stepped separator */
+.pixel.pixel .site-rules {
+  --dd: calc(var(--px) * 2);
+}
+
+/* ---------- /games starters: whole step is the link ---------- */
+.pixel.pixel .site-starter {
+  transition: background-color 60ms steps(1, end);
+}
+.pixel.pixel .site-starter:hover {
+  background: var(--p-cream-1);
+}
+.pixel.pixel .site-starter:focus-visible {
+  outline-offset: calc(var(--px) * -3);
+}
+.pixel.pixel .site-starter .site-card-arrow {
+  transition: translate 60ms steps(1, end);
+}
+.pixel.pixel .site-starter:is(:hover, :focus-visible) .site-card-arrow {
+  translate: var(--px) 0;
+}
+.pixel.pixel .site-starter-go {
+  font-family: var(--font-pixel-text), monospace;
+  font-weight: 700;
+  font-size: 1.125rem;
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+/* ---------- /how-it-works ---------- */
+/* the five steps hang off one stepped wire */
+.pixel.pixel .site-steps {
+  position: relative;
+}
+.pixel.pixel .site-steps::before {
+  content: "";
+  position: absolute;
+  top: 2rem;
+  bottom: 2rem;
+  left: calc(1.25rem + var(--px) * 5 - var(--px));
+  width: calc(var(--px) * 2);
+  background: repeating-linear-gradient(to bottom, var(--p-ink-1) 0 calc(var(--px) * 2), transparent 0 calc(var(--px) * 4));
+}
+@media (min-width: 768px) {
+  .pixel.pixel .site-steps::before {
+    left: calc(1.5rem + var(--px) * 5 - var(--px));
+  }
+}
+.pixel.pixel .site-step {
+  --dd: calc(var(--px) * 2);
+  position: relative;
+}
+/* the header's TV + phone */
+.pixel.pixel .site-howset {
+  position: relative;
+  width: 100%;
+  max-width: 26rem;
+  margin-inline: auto;
+  padding-right: 4.5rem;
+  padding-bottom: 1.5rem;
+}
+.pixel.pixel .site-howset .site-tv-screen {
+  display: grid;
+  place-items: center;
+}
+.pixel.pixel .site-howset .site-phone {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 7.5rem;
+}
+.pixel.pixel .site-howset .site-phone-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.pixel.pixel .site-howset-code {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+  z-index: 1;
+}
+.pixel.pixel .site-howset-label {
+  font-size: 8px;
+  color: var(--p-cream-3);
+}
+.pixel.pixel .site-howset-value {
+  font-size: 32px;
+  line-height: 1;
+  color: var(--p-mustard-2);
+}
+.pixel.pixel .site-howset-cast {
+  display: flex;
+  gap: 4px;
+}
+.pixel.pixel .site-howset .site-mini-boxes {
+  display: flex;
+  gap: 3px;
+}
+.pixel.pixel .site-howset .site-mini-box {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 22px;
+  min-height: 0;
+  font-size: 8px;
+  padding: 0;
+}
+
+/* ---------- /virtual-host ---------- */
+.pixel.pixel .site-onair {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--px) * 2);
+}
+.pixel.pixel .site-onair::before {
+  content: "";
+  width: calc(var(--px) * 2);
+  height: calc(var(--px) * 2);
+  background: var(--p-tomato-2);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pixel.pixel .site-onair::before {
+    animation: px-blink 1s step-end infinite;
+  }
+}
+.pixel.pixel .site-limits td {
+  font-family: var(--font-pixel-score), monospace;
+  font-size: 16px;
+  line-height: 1.25;
+}
+.pixel.pixel .site-limits :is(th, td) {
+  padding-block: 0.875rem;
+}
+.pixel.pixel .site-game-pill {
+  --dd: var(--px);
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--px) * 2.5);
+  min-height: 44px;
+  padding: 0 0.875rem;
+  font-family: var(--font-pixel-text), monospace;
+  font-weight: 500;
+  font-size: 1.0625rem;
+  background: var(--p-cream-2);
+  color: var(--p-ink-4);
+  transition: transform 60ms steps(1, end);
+}
+.pixel.pixel .site-game-pill:hover {
+  transform: translateY(calc(-1 * var(--px)));
+  background: var(--p-cream-1);
+}
+.pixel.pixel .site-game-pill:focus-visible {
+  outline-color: var(--p-mustard-2);
+}
+
+/* ---------- /occasions ---------- */
+.pixel.pixel .site-occasion {
+  --dd: calc(var(--px) * 2);
+}
+.pixel.pixel .site-occasion .site-dots {
+  --dots: var(--p-cream-4);
+}
+.pixel.pixel .site-occasion-go {
+  font-family: var(--font-pixel-text), monospace;
+  font-weight: 700;
+  font-size: 1.125rem;
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+.pixel.pixel .site-occasion .site-card-arrow {
+  transition: translate 60ms steps(1, end);
+}
+.pixel.pixel .site-occasion:is(:hover, :focus-visible) .site-card-arrow {
+  translate: var(--px) 0;
+}
+/* run-of-show cue sheet */
+.pixel.pixel .site-cue + .site-cue {
+  --dots: var(--p-cream-4);
+}
+.pixel.pixel .site-cue-time {
+  font-size: 16px;
+  line-height: 1.25;
+  color: var(--p-cream-5);
+}
+@media (max-width: 767px) {
+  .pixel.pixel .site-cue-time {
+    font-size: 8px;
+  }
+}
+
+/* stage-floor band: dark planks (16 x 8 art px tile) for the run of show */
+.pixel.pixel .site-band--planks {
+  --edge: var(--p-ink-5);
+  background-color: var(--p-rust-5);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 8' shape-rendering='crispEdges'%3E%3Crect width='32' height='8' fill='%237e2f2e'/%3E%3Cg fill='%23c4512a'%3E%3Crect x='0' y='1' width='19' height='1'/%3E%3Crect x='20' y='1' width='12' height='1'/%3E%3C/g%3E%3Cg fill='%236e1f22'%3E%3Crect x='0' y='7' width='32' height='1'/%3E%3Crect x='19' y='0' width='1' height='7'/%3E%3Crect x='6' y='4' width='3' height='1'/%3E%3Crect x='25' y='3' width='2' height='1'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: calc(var(--px) * 32) calc(var(--px) * 8);
+}
+
+/* ---------- /virtual-host header + cue sheet ---------- */
+.pixel.pixel .site-vh-onair {
+  padding-top: 2.5rem;
+}
+.pixel.pixel .site-vh-onair-chip {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+/* 2 x 2 cue grid: stepped separators between every cell */
+.pixel.pixel .site-cue-cell {
+  position: relative;
+}
+.pixel.pixel .site-cue-cell:not(:first-child)::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--px) * 6);
+  right: calc(var(--px) * 6);
+  top: 0;
+  height: calc(var(--px) * 2);
+  background: repeating-linear-gradient(90deg, var(--p-cream-4) 0 calc(var(--px) * 2), transparent 0 calc(var(--px) * 4));
+}
+@media (min-width: 640px) {
+  .pixel.pixel .site-cue-cell:nth-child(2)::before {
+    display: none;
+  }
+  .pixel.pixel .site-cue-cell:nth-child(even)::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: calc(var(--px) * 6);
+    bottom: calc(var(--px) * 6);
+    width: calc(var(--px) * 2);
+    background: repeating-linear-gradient(to bottom, var(--p-cream-4) 0 calc(var(--px) * 2), transparent 0 calc(var(--px) * 4));
+  }
+}
+/* the podium night: frame the searchlights, not the rooftop the lobby pages show */
+.pixel.pixel .site-pagehead[data-scene="podium"] .site-world-strip .env-box {
+  --row: 84;
+}
+/* site.css lights every h2 (and the p after it) on the night/band surfaces;
+   on cream paper inside them they go back to ink */
+.pixel.pixel :is(.site-night, .site-band) :is(.panel, .panel-paper):not(.site-cta) h2.font-display {
+  color: var(--p-ink-4) !important;
+}
+.pixel.pixel :is(.site-night, .site-band) :is(.panel, .panel-paper):not(.site-cta) h2 + p.font-hand {
+  color: var(--p-ink-2) !important;
+}

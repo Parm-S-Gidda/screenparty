@@ -3,7 +3,9 @@ import Link from "next/link";
 import { BRAND_NAME, LIMITS } from "@/lib/constants";
 import { AVAILABLE_GAMES, getGameBySlug } from "@/lib/games";
 import { PublicGameCard } from "@/components/public/PublicGameCard";
-import { GamePreview } from "@/components/public/GamePreview";
+import { PixelSprite } from "@/components/pixel/PixelSprite";
+import { IconArrowRight } from "@/components/pixel/icons";
+import { gameHostSprite } from "@/components/public/pages/gameSprites";
 import { RevealItem, RevealList } from "@/components/public/Reveal";
 import { ClosingCta, PageHeader, SectionHeading } from "@/components/public/PageParts";
 
@@ -46,7 +48,7 @@ export default function GamesPage() {
   };
 
   return (
-    <div className="relative">
+    <div className="pixel site-page relative">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 
       <PageHeader
@@ -56,14 +58,15 @@ export default function GamesPage() {
         ]}
         title={
           <>
-            {AVAILABLE_GAMES.length} games, <span style={{ color: "var(--mustard)" }}>one room code</span>
+            {AVAILABLE_GAMES.length} games, <span style={{ color: "var(--p-mustard-2)" }}>one room code</span>
           </>
         }
         sub={`Trivia, bluffing, acting, voting, pitching and more. Put one on the big screen and everyone plays from their phone. All of them are free for up to ${LIMITS.free.maxPlayers} players.`}
+        scene="lobby"
       />
 
-      <section aria-label="All games" className="mx-auto -mt-4 w-full max-w-5xl px-6 pb-16 md:pb-24">
-        <RevealList className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <section aria-label="All games" className="site-night px-6 py-16 md:py-24">
+        <RevealList className="cartoon-island mx-auto grid w-full max-w-5xl gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {AVAILABLE_GAMES.map((game) => (
             <RevealItem key={game.slug} className="flex">
               <PublicGameCard game={game} />
@@ -72,31 +75,34 @@ export default function GamesPage() {
         </RevealList>
       </section>
 
-      {/* curtain band: where to start */}
-      <section aria-labelledby="start-heading" className="band-curtain px-6 py-16 md:py-24">
+      {/* backstage band: where to start */}
+      <section aria-labelledby="start-heading" className="site-band site-band--bricks px-6 py-16 md:py-24">
         <div className="mx-auto w-full max-w-5xl">
           <SectionHeading id="start-heading" sub="First game night? Any of these three gets a room going.">
             Not sure where to start?
           </SectionHeading>
-          <ol className="panel panel-grain grid md:grid-cols-3">
+          <ol className="panel site-story grid md:grid-cols-3">
             {starters.map(({ game, why }, i) => (
-              <li
-                key={game.slug}
-                className="border-dashed max-md:[&:not(:first-child)]:border-t-[3px] md:[&:not(:first-child)]:border-l-[3px]"
-              >
-                <Link href={`/games/${game.slug}`} className="group flex h-full flex-col items-center gap-3 px-6 py-8 text-center">
-                  <div aria-hidden className="flex h-[112px] items-center justify-center transition-transform duration-200 group-hover:-translate-y-1">
-                    <GamePreview slug={game.slug} />
-                  </div>
-                  <h3 className="font-display mt-1 text-xl leading-tight" style={{ color: "var(--ink)" }}>
-                    <span style={{ color: "var(--tomato)" }}>{i + 1}.</span> {game.name}
+              <li key={game.slug} className="site-story-step relative flex">
+                <Link
+                  href={`/games/${game.slug}`}
+                  className="site-starter flex w-full flex-col items-center gap-3 px-6 py-8 text-center"
+                >
+                  <span aria-hidden className="site-host-spot">
+                    <PixelSprite avatarId={gameHostSprite(game.gameType)} then="idle" size={64} />
+                  </span>
+                  <h3 className="font-display mt-1 flex flex-col items-center gap-3 text-xl leading-tight" style={{ color: "var(--p-ink-4)" }}>
+                    <span aria-hidden className="px-badge font-score site-num" data-hot={i === 0 ? "" : undefined}>
+                      {i + 1}
+                    </span>
+                    {game.name}
                   </h3>
-                  <p className="font-hand max-w-[26ch] text-lg leading-snug" style={{ color: "var(--ink-body)" }}>
+                  <p className="font-hand max-w-[26ch] text-lg leading-snug" style={{ color: "var(--p-ink-2)" }}>
                     {why}
                   </p>
-                  <span className="font-score mt-auto text-sm uppercase tracking-[0.1em]" style={{ color: "var(--ink)" }}>
-                    See how it plays{" "}
-                    <span aria-hidden className="inline-block transition-transform group-hover:translate-x-1">→</span>
+                  <span className="site-starter-go mt-auto inline-flex items-center gap-2" style={{ color: "var(--p-ink-4)" }}>
+                    See how it plays
+                    <IconArrowRight size={16} className="site-card-arrow" />
                   </span>
                 </Link>
               </li>
@@ -105,7 +111,7 @@ export default function GamesPage() {
         </div>
       </section>
 
-      <div className="pt-16 md:pt-24">
+      <div className="site-night">
         <ClosingCta
           title="Pick a game, press play"
           body="Set up a room in under a minute. Your friends just need their phones."

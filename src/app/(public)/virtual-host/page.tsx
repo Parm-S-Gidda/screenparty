@@ -51,6 +51,12 @@ const VH_FAQS = [
   },
 ];
 
+// stepped speech-bubble tail (same 8 x 6 art px shape as the home page's host bubble)
+const TAIL = ["occcccco", "occcco..", "occco...", "occo....", "oco.....", "oo......"];
+const TAIL_RECTS = TAIL.flatMap((row, y) =>
+  [...row].flatMap((c, x) => (c === "." ? [] : [{ x, y, fill: c === "o" ? "var(--p-ink-4)" : "var(--p-cream-2)" }]))
+);
+
 export default function VirtualHostPage() {
   const jsonLd = {
     "@context": "https://schema.org",
@@ -93,7 +99,7 @@ export default function VirtualHostPage() {
   ];
 
   return (
-    <div className="relative">
+    <div className="pixel site-page relative">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 
       <PageHeader
@@ -103,55 +109,56 @@ export default function VirtualHostPage() {
         ]}
         title={
           <>
-            Let the <span style={{ color: "var(--mustard)" }}>Virtual Host</span> run the show
+            Let the <span style={{ color: "var(--p-mustard-2)" }}>Virtual Host</span> run the show
           </>
         }
         sub="Turn it on and play along with everyone else. It reads the questions, reacts to buzzes and answers, announces results and keeps the night moving."
         actions={
           <>
-            <Link href="/signup" className="btn-rough px-7 py-3 text-xl">
+            <Link href="/signup" className="px-btn site-btn">
               Try it free
             </Link>
             <TextLink href="/games">Choose a game</TextLink>
           </>
         }
         aside={
-          // the host, on air: a mascot standing in for the Virtual Host with its caption
+          // the host, on air: the wizard standing in for the Virtual Host, with its caption
           <div className="flex justify-center" aria-hidden>
-            <div className="panel panel-grain relative w-full max-w-sm p-8">
-              <span className="chip absolute -top-3.5 left-6">
-                <span className="mr-2 inline-block h-2.5 w-2.5 rounded-full" style={{ background: "var(--tomato)" }} />
-                On air
-              </span>
-              <div className="flex flex-col items-center gap-5">
-                <Mascot avatarId="wizard" size={120} expression="winner" animate={false} />
-                <div className="w-full rounded-lg border-[3px] px-4 py-3 text-center" style={{ borderColor: "var(--ink)", background: "var(--stage-bg)" }}>
-                  <p className="font-hand text-xl leading-snug" style={{ color: "var(--cream)" }}>
+            <div className="site-host site-vh-onair relative">
+              <span className="chip site-onair site-vh-onair-chip">On air</span>
+              <div className="site-bubble">
+                <p className="panel site-bubble-body">
+                  <span className="font-hand block text-xl leading-snug" style={{ color: "var(--p-ink-4)" }}>
                     &ldquo;Interesting choice. Let&apos;s see what the room thinks!&rdquo;
-                  </p>
-                </div>
+                  </span>
+                </p>
+                <svg viewBox="0 0 8 6" shapeRendering="crispEdges" className="site-bubble-tail">
+                  {TAIL_RECTS.map((r) => (
+                    <rect key={`${r.x}-${r.y}`} x={r.x} y={r.y} width={1} height={1} style={{ fill: r.fill }} />
+                  ))}
+                </svg>
+              </div>
+              <div className="site-host-spot">
+                <Mascot avatarId="wizard" size={128} expression="winner" animate={false} />
               </div>
             </div>
           </div>
         }
+        scene="buzz_trivia"
       />
 
-      {/* curtain band: what it does, as cues on a run sheet */}
-      <section aria-labelledby="what-heading" className="band-curtain px-6 py-16 md:py-24">
+      {/* the host's wallpaper band: what it does, as cues on a run sheet */}
+      <section aria-labelledby="what-heading" className="site-band site-band--host px-6 py-16 md:py-24">
         <div className="mx-auto w-full max-w-5xl">
           <SectionHeading id="what-heading">What the host does on every cue</SectionHeading>
-          <RevealList as="ol" className="panel panel-grain grid sm:grid-cols-2">
-            {jobs.map((job, i) => (
-              <RevealItem
-                as="li"
-                key={job.title}
-                className={`flex flex-col items-start gap-3 border-dashed p-6 md:p-8 ${i > 0 ? "max-sm:border-t-[3px]" : ""} ${i % 2 === 1 ? "sm:border-l-[3px]" : ""} ${i > 1 ? "sm:border-t-[3px]" : ""}`}
-              >
+          <RevealList as="ol" className="panel site-story site-cues grid sm:grid-cols-2">
+            {jobs.map((job) => (
+              <RevealItem as="li" key={job.title} className="site-cue-cell flex flex-col items-start gap-3 p-6 md:p-8">
                 <span className="chip">{job.cue}</span>
-                <h3 className="font-display text-xl leading-tight" style={{ color: "var(--ink)" }}>
+                <h3 className="font-display text-xl leading-tight" style={{ color: "var(--p-ink-4)" }}>
                   {job.title}
                 </h3>
-                <p className="font-hand max-w-[44ch] text-lg leading-snug" style={{ color: "var(--ink-body)" }}>
+                <p className="font-hand max-w-[44ch] text-lg leading-snug" style={{ color: "var(--p-ink-2)" }}>
                   {job.body}
                 </p>
               </RevealItem>
@@ -160,93 +167,97 @@ export default function VirtualHostPage() {
         </div>
       </section>
 
-      <section aria-labelledby="limits-heading" className="mx-auto w-full max-w-3xl px-6 py-16 md:py-24">
-        <SectionHeading
-          id="limits-heading"
-          sub="Limits reset each billing cycle and don't roll over. Hit the limit and the game carries on with you hosting."
-        >
-          Virtual Host on each plan
-        </SectionHeading>
-        <div className="panel-paper panel-grain p-2 md:p-4">
-          <table className="paper-table">
-            <caption className="sr-only">Virtual Host games per month by plan</caption>
-            <thead>
-              <tr>
-                <th scope="col" className="font-score text-left text-xs uppercase tracking-[0.2em]" style={{ color: "var(--ink-label)" }}>
-                  Plan
-                </th>
-                <th scope="col" className="font-score text-right text-xs uppercase tracking-[0.2em]" style={{ color: "var(--ink-label)" }}>
-                  Hosted games a month
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {planRows.map((row) => (
-                <tr key={row.plan}>
-                  <th scope="row" className="font-display text-left text-lg font-normal">
-                    {row.plan}
+      <section aria-labelledby="limits-heading" className="site-night px-6 py-16 md:py-24">
+        <div className="mx-auto w-full max-w-3xl">
+          <SectionHeading
+            id="limits-heading"
+            sub="Limits reset each billing cycle and don't roll over. Hit the limit and the game carries on with you hosting."
+          >
+            Virtual Host on each plan
+          </SectionHeading>
+          <div className="panel-paper p-2 md:p-4">
+            <table className="paper-table site-limits">
+              <caption className="sr-only">Virtual Host games per month by plan</caption>
+              <thead>
+                <tr>
+                  <th scope="col" className="font-hand text-left text-lg" style={{ color: "var(--p-cream-5)" }}>
+                    Plan
                   </th>
-                  <td className="text-right text-xl">{row.games}</td>
+                  <th scope="col" className="font-hand text-right text-lg" style={{ color: "var(--p-cream-5)" }}>
+                    Hosted games a month
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {planRows.map((row) => (
+                  <tr key={row.plan}>
+                    <th scope="row" className="font-display text-left text-lg font-normal">
+                      {row.plan}
+                    </th>
+                    <td className="text-right">{row.games}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </section>
 
-      <section aria-labelledby="tech-heading" className="mx-auto w-full max-w-3xl px-6 pb-16 md:pb-24">
-        <SectionHeading id="tech-heading" align="left">
-          About the technology
-        </SectionHeading>
-        <div className="font-hand flex max-w-[62ch] flex-col gap-4 text-xl leading-snug" style={{ color: "var(--cream-muted)" }}>
-          <p>
-            The Virtual Host uses artificial intelligence to generate voice audio and context-aware reactions. Voice synthesis
-            is powered by ElevenLabs. Game-state processing (reading answers, judging trivia responses) uses language model
-            technology. It does not use microphones, does not record conversations, and does not process any audio from the room.
-          </p>
-          <p>
-            Player-submitted text (answers, statements, pitches) passes through AI processing for game mechanics like trivia
-            judging and reaction generation. See our{" "}
-            <Link href="/privacy" className="underline decoration-2 underline-offset-4" style={{ color: "var(--cream)" }}>
-              privacy policy
-            </Link>{" "}
-            for how this data is handled.
-          </p>
+      <section aria-labelledby="tech-heading" className="site-night px-6 pb-16 md:pb-24">
+        <div className="mx-auto w-full max-w-3xl">
+          <SectionHeading id="tech-heading" align="left">
+            About the technology
+          </SectionHeading>
+          <div className="font-hand flex max-w-[62ch] flex-col gap-4 text-xl leading-snug" style={{ color: "var(--p-cream-3)" }}>
+            <p>
+              The Virtual Host uses artificial intelligence to generate voice audio and context-aware reactions. Voice synthesis
+              is powered by ElevenLabs. Game-state processing (reading answers, judging trivia responses) uses language model
+              technology. It does not use microphones, does not record conversations, and does not process any audio from the room.
+            </p>
+            <p>
+              Player-submitted text (answers, statements, pitches) passes through AI processing for game mechanics like trivia
+              judging and reaction generation. See our{" "}
+              <Link href="/privacy" className="site-inline-link">
+                privacy policy
+              </Link>{" "}
+              for how this data is handled.
+            </p>
+          </div>
+          <h3 className="font-display mt-12 text-xl" style={{ color: "var(--p-cream-1)" }}>
+            Hosts all {AVAILABLE_GAMES.length} games
+          </h3>
+          <ul className="mt-5 flex flex-wrap gap-4">
+            {AVAILABLE_GAMES.map((game) => (
+              <li key={game.slug}>
+                <Link href={`/games/${game.slug}`} className="px-frame site-game-pill">
+                  <span aria-hidden className="site-swatch" style={{ background: game.color }} />
+                  {game.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
-        <h3 className="font-display mt-12 text-xl" style={{ color: "var(--cream)" }}>
-          Hosts all {AVAILABLE_GAMES.length} games
-        </h3>
-        <ul className="mt-4 flex flex-wrap gap-2">
-          {AVAILABLE_GAMES.map((game) => (
-            <li key={game.slug}>
-              <Link
-                href={`/games/${game.slug}`}
-                className="font-score flex min-h-11 items-center gap-2 rounded-lg border-[3px] px-3 text-sm uppercase tracking-[0.1em] transition-transform hover:-translate-y-0.5"
-                style={{ borderColor: "var(--ink)", background: "var(--cream)", color: "var(--ink)", boxShadow: "3px 3px 0 rgba(0,0,0,0.45)" }}
-              >
-                <span aria-hidden className="h-3 w-3 rounded-full border-2" style={{ background: game.color, borderColor: "var(--ink)" }} />
-                {game.name}
-              </Link>
-            </li>
-          ))}
-        </ul>
       </section>
 
-      <section aria-labelledby="faq-heading" className="mx-auto w-full max-w-3xl px-6 pb-16 md:pb-24">
-        <SectionHeading id="faq-heading">Virtual Host questions</SectionHeading>
-        <PublicFAQ items={VH_FAQS} withSchema={false} />
+      <section aria-labelledby="faq-heading" className="site-night px-6 pb-16 md:pb-24">
+        <div className="mx-auto w-full max-w-3xl">
+          <SectionHeading id="faq-heading">Virtual Host questions</SectionHeading>
+          <PublicFAQ items={VH_FAQS} withSchema={false} />
+        </div>
       </section>
 
-      <ClosingCta
-        title="Try the Virtual Host free"
-        body={
-          AI_HOST_FREE_BETA
-            ? `Included on every plan during beta. ${LIMITS.free.aiHostGamesPerMonth} hosted games a month on Free.`
-            : "Available on paid plans."
-        }
-        cta={{ href: "/signup", label: "Host a free game" }}
-        link={{ href: "/how-it-works", label: "How it works" }}
-      />
+      <div className="site-night">
+        <ClosingCta
+          title="Try the Virtual Host free"
+          body={
+            AI_HOST_FREE_BETA
+              ? `Included on every plan during beta. ${LIMITS.free.aiHostGamesPerMonth} hosted games a month on Free.`
+              : "Available on paid plans."
+          }
+          cta={{ href: "/signup", label: "Host a free game" }}
+          link={{ href: "/how-it-works", label: "How it works" }}
+        />
+      </div>
     </div>
   );
 }

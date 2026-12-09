@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BRAND_NAME, LIMITS } from "@/lib/constants";
 import { AVAILABLE_GAMES } from "@/lib/games";
+import { PixelSprite } from "@/components/pixel/PixelSprite";
+import { IconCheck, PixelIcon } from "@/components/pixel/icons";
 import { PublicFAQ } from "@/components/public/PublicFAQ";
 import { RevealItem, RevealList } from "@/components/public/Reveal";
 import { ClosingCta, PageHeader, SectionHeading, TextLink } from "@/components/public/PageParts";
@@ -149,7 +151,7 @@ export default function HowItWorksPage() {
   ];
 
   return (
-    <div className="relative">
+    <div className="pixel site-page relative">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 
       <PageHeader
@@ -159,89 +161,125 @@ export default function HowItWorksPage() {
         ]}
         title={
           <>
-            One screen, <span style={{ color: "var(--mustard)" }}>everyone&apos;s phone</span>
+            One screen, <span style={{ color: "var(--p-mustard-2)" }}>everyone&apos;s phone</span>
           </>
         }
         sub="The game goes on the TV. Phones become the controllers. No app, no console, no accounts for players."
         actions={
           <>
-            <Link href="/signup" className="btn-rough px-7 py-3 text-xl">
+            <Link href="/signup" className="px-btn site-btn">
               Host a free game
             </Link>
             <TextLink href="/games">Browse games</TextLink>
           </>
         }
+        aside={
+          // the whole idea in one picture: the room code on the TV, a phone typing it
+          <div aria-hidden className="site-howset">
+            <div className="site-tv">
+              <div className="site-tv-screen">
+                <div className="site-howset-code">
+                  <span className="font-score site-howset-label">Room code</span>
+                  <span className="font-score site-howset-value">H4YU</span>
+                  <span className="site-howset-cast">
+                    {["pirate", "alien", "artist", "ghost"].map((id) => (
+                      <PixelSprite key={id} avatarId={id} size={32} paused className="px-fixed-size" />
+                    ))}
+                  </span>
+                </div>
+                <i className="site-tv-glass" />
+              </div>
+              <div className="site-tv-controls">
+                <span className="site-tv-grille" />
+                <span className="site-tv-knobs">
+                  <i />
+                  <b className="site-tv-led" />
+                </span>
+              </div>
+            </div>
+            <div className="site-phone">
+              <div className="site-phone-screen">
+                <span className="site-mini-boxes">
+                  {"H4YU".split("").map((ch) => (
+                    <span key={ch} className="px-input font-score site-mini-box">
+                      {ch}
+                    </span>
+                  ))}
+                </span>
+                <span className="px-btn site-phone-btn" data-tone="mustard">
+                  Join
+                </span>
+              </div>
+            </div>
+          </div>
+        }
       />
 
       {/* the sequence matters here, so the numbers stay */}
-      <section aria-labelledby="steps-heading" className="mx-auto w-full max-w-3xl px-6 pb-16 md:pb-24">
-        <SectionHeading id="steps-heading" sub="From “what should we play?” to the first question in about two minutes.">
-          Getting started
-        </SectionHeading>
-        <RevealList as="ol" className="relative flex flex-col gap-5">
-          {steps.map((step, i) => (
-            <RevealItem as="li" key={step.title} className="panel-paper panel-grain flex gap-5 p-5 md:p-6">
-              <span
-                aria-hidden
-                className="font-display flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-4 pt-1 text-2xl"
-                style={{ borderColor: "var(--ink)", background: i === 0 ? "var(--mustard)" : "var(--paper)", color: "var(--ink)" }}
-              >
-                {i + 1}
-              </span>
-              <div className="flex flex-col gap-1.5">
-                <h3 className="font-display text-xl leading-tight" style={{ color: "var(--ink)" }}>
-                  {step.title}
-                </h3>
-                <p className="font-hand max-w-[56ch] text-lg leading-snug" style={{ color: "var(--ink-body)" }}>
-                  {step.body}
-                </p>
-                {step.link && (
-                  <span className="-mb-2">
-                    <TextLink href={step.link.href} onPaper>
-                      {step.link.label} →
-                    </TextLink>
-                  </span>
-                )}
-              </div>
-            </RevealItem>
-          ))}
-        </RevealList>
+      <section aria-labelledby="steps-heading" className="site-night px-6 py-16 md:py-24">
+        <div className="mx-auto w-full max-w-3xl">
+          <SectionHeading id="steps-heading" sub="From “what should we play?” to the first question in about two minutes.">
+            Getting started
+          </SectionHeading>
+          <RevealList as="ol" className="site-steps relative flex flex-col gap-5">
+            {steps.map((step, i) => (
+              <RevealItem as="li" key={step.title} className="panel-paper site-step flex gap-5 p-5 md:p-6">
+                <span aria-hidden className="px-badge font-score site-num shrink-0" data-hot={i === 0 ? "" : undefined}>
+                  {i + 1}
+                </span>
+                <div className="flex flex-col gap-1.5">
+                  <h3 className="font-display text-xl leading-tight" style={{ color: "var(--p-ink-4)" }}>
+                    {step.title}
+                  </h3>
+                  <p className="font-hand max-w-[56ch] text-lg leading-snug" style={{ color: "var(--p-ink-2)" }}>
+                    {step.body}
+                  </p>
+                  {step.link && (
+                    <span className="-mb-2">
+                      <TextLink href={step.link.href} onPaper arrow>
+                        {step.link.label}
+                      </TextLink>
+                    </span>
+                  )}
+                </div>
+              </RevealItem>
+            ))}
+          </RevealList>
+        </div>
       </section>
 
-      {/* curtain band: who runs the show */}
-      <section aria-labelledby="modes-heading" className="band-curtain px-6 py-16 md:py-24">
+      {/* the host's wallpaper band: who runs the show */}
+      <section aria-labelledby="modes-heading" className="site-band site-band--host px-6 py-16 md:py-24">
         <div className="mx-auto w-full max-w-5xl">
           <SectionHeading id="modes-heading" sub="Every game works both ways.">
             Who runs the show?
           </SectionHeading>
-          <div className="panel panel-grain grid md:grid-cols-2">
-            {modes.map((mode) => (
-              <div
-                key={mode.name}
-                className="flex flex-col gap-4 border-dashed p-6 md:p-8 max-md:[&:not(:first-child)]:border-t-[3px] md:[&:not(:first-child)]:border-l-[3px]"
-              >
-                <div>
-                  <h3 className="font-display text-2xl" style={{ color: "var(--ink)" }}>
-                    {mode.name}
-                  </h3>
-                  <p className="font-score mt-1 text-xs uppercase tracking-[0.16em]" style={{ color: "var(--ink-label)" }}>
-                    {mode.plan}
-                  </p>
+          <div className="panel site-story grid md:grid-cols-2">
+            {modes.map((mode, i) => (
+              <div key={mode.name} className="site-story-step relative flex flex-col gap-4 p-6 md:p-8">
+                <div className="flex items-center gap-4">
+                  <PixelSprite avatarId={i === 0 ? "party" : "wizard"} size={64} paused className="px-fixed-size shrink-0" />
+                  <div>
+                    <h3 className="font-display text-2xl" style={{ color: "var(--p-ink-4)" }}>
+                      {mode.name}
+                    </h3>
+                    <p className="font-hand mt-1 text-lg leading-snug" style={{ color: "var(--p-cream-5)" }}>
+                      {mode.plan}
+                    </p>
+                  </div>
                 </div>
                 <ul className="flex flex-col gap-2">
                   {mode.points.map((pt) => (
-                    <li key={pt} className="font-hand flex items-start gap-2.5 text-lg leading-snug" style={{ color: "var(--ink-body)" }}>
-                      <svg aria-hidden viewBox="0 0 16 16" className="mt-1.5 h-3.5 w-3.5 shrink-0" fill="none" stroke="var(--ink)" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M2.5 8.5l3.5 3.5 7.5-8" />
-                      </svg>
+                    <li key={pt} className="font-hand flex items-start gap-3 text-lg leading-snug" style={{ color: "var(--p-ink-2)" }}>
+                      <IconCheck size={16} className="site-tick" style={{ color: "var(--p-teal-4)" }} />
                       {pt}
                     </li>
                   ))}
                 </ul>
                 {mode.link && (
                   <span className="mt-auto">
-                    <TextLink href={mode.link.href} onPaper>
-                      {mode.link.label} →
+                    <TextLink href={mode.link.href} onPaper arrow>
+                      {mode.link.label}
                     </TextLink>
                   </span>
                 )}
@@ -251,46 +289,61 @@ export default function HowItWorksPage() {
         </div>
       </section>
 
-      <section aria-labelledby="devices-heading" className="mx-auto w-full max-w-5xl px-6 py-16 md:py-24">
-        <SectionHeading id="devices-heading">Works on what you already have</SectionHeading>
-        <div className="grid gap-10 md:grid-cols-3">
-          {devices.map((d) => (
-            <div key={d.label} className="flex flex-col gap-3 border-t-4 border-dashed pt-4" style={{ borderColor: "rgba(245,236,212,0.3)" }}>
-              <h3 className="font-display text-xl" style={{ color: "var(--cream)" }}>
-                {d.label}
+      <section aria-labelledby="devices-heading" className="site-night px-6 py-16 md:py-24">
+        <div className="mx-auto w-full max-w-5xl">
+          <SectionHeading id="devices-heading">Works on what you already have</SectionHeading>
+          <div className="grid gap-6 md:grid-cols-3">
+            {devices.map((d, i) => (
+              <div key={d.label} className="px-frame site-tile flex flex-col gap-3 p-5">
+                <span aria-hidden className="px-frame site-tile-icon" data-tone={i === 0 ? "mustard" : "teal"}>
+                  <PixelIcon name={i === 0 ? "play" : "users"} size={32} />
+                </span>
+                <h3 className="font-display text-xl" style={{ color: "var(--p-cream-1)" }}>
+                  {d.label}
+                </h3>
+                <ul className="font-hand flex flex-col gap-1.5 text-lg" style={{ color: "var(--p-cream-3)" }}>
+                  {d.items.map((item) => (
+                    <li key={item} className="flex items-start gap-3">
+                      <IconCheck size={16} className="site-tick" style={{ color: "var(--p-mustard-2)" }} />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+            <div className="px-frame site-tile flex flex-col gap-3 p-5">
+              <span aria-hidden className="px-frame site-tile-icon" data-tone="coral">
+                <PixelIcon name="volume" size={32} />
+              </span>
+              <h3 className="font-display text-xl" style={{ color: "var(--p-cream-1)" }}>
+                Playing remotely
               </h3>
-              <ul className="font-hand flex flex-col gap-1.5 text-lg" style={{ color: "var(--cream-muted)" }}>
-                {d.items.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
+              <p className="font-hand text-lg leading-snug" style={{ color: "var(--p-cream-3)" }}>
+                Share the big screen on Zoom, Meet, FaceTime or Discord. Everyone joins from their own phone, wherever they are.
+              </p>
+              <p className="font-hand text-lg leading-snug" style={{ color: "var(--p-cream-3)" }}>
+                <span style={{ color: "var(--p-mustard-2)" }}>Tip:</span> mute yourself on the call during Fact Frenzy and Virtual Host games so the game audio comes through clearly.
+              </p>
             </div>
-          ))}
-          <div className="flex flex-col gap-3 border-t-4 border-dashed pt-4" style={{ borderColor: "rgba(245,236,212,0.3)" }}>
-            <h3 className="font-display text-xl" style={{ color: "var(--cream)" }}>
-              Playing remotely
-            </h3>
-            <p className="font-hand text-lg leading-snug" style={{ color: "var(--cream-muted)" }}>
-              Share the big screen on Zoom, Meet, FaceTime or Discord. Everyone joins from their own phone, wherever they are.
-            </p>
-            <p className="font-hand text-lg leading-snug" style={{ color: "var(--cream-muted)" }}>
-              <span style={{ color: "var(--cream)" }}>Tip:</span> mute yourself on the call during Fact Frenzy and Virtual Host games so the game audio comes through clearly.
-            </p>
           </div>
         </div>
       </section>
 
-      <section aria-labelledby="faq-heading" className="mx-auto w-full max-w-3xl px-6 pb-16 md:pb-24">
-        <SectionHeading id="faq-heading">Common questions</SectionHeading>
-        <PublicFAQ items={HOW_FAQS} />
+      <section aria-labelledby="faq-heading" className="site-night px-6 pb-16 md:pb-24">
+        <div className="mx-auto w-full max-w-3xl">
+          <SectionHeading id="faq-heading">Common questions</SectionHeading>
+          <PublicFAQ items={HOW_FAQS} />
+        </div>
       </section>
 
-      <ClosingCta
-        title="Ready to run your first game?"
-        body="Set up a room in under a minute. Your friends just need their phones."
-        cta={{ href: "/signup", label: "Host a free game" }}
-        link={{ href: "/games", label: "Browse games" }}
-      />
+      <div className="site-night">
+        <ClosingCta
+          title="Ready to run your first game?"
+          body="Set up a room in under a minute. Your friends just need their phones."
+          cta={{ href: "/signup", label: "Host a free game" }}
+          link={{ href: "/games", label: "Browse games" }}
+        />
+      </div>
     </div>
   );
 }

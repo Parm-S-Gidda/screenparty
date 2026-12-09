@@ -27,7 +27,7 @@ export function Breadcrumbs({ items }: BreadcrumbsProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <nav aria-label="Breadcrumb" className="mb-6">
+      <nav aria-label="Breadcrumb" className="site-crumbs mb-6">
         <ol className="font-score flex flex-wrap items-center gap-1 text-xs uppercase tracking-[0.2em]" style={{ color: "var(--muted-foreground)" }}>
           {items.map((item, index) => (
             <li key={item.href} className="flex items-center gap-1">
@@ -36,7 +36,7 @@ export function Breadcrumbs({ items }: BreadcrumbsProps) {
                   <Link href={item.href} className="transition-colors hover:text-[var(--cream)]" style={{ color: "var(--cream-muted)" }}>
                     {item.label}
                   </Link>
-                  <span aria-hidden className="opacity-40">
+                  <span aria-hidden className="site-crumbs-sep opacity-40">
                     /
                   </span>
                 </>
