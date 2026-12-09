@@ -8,7 +8,7 @@ import { RevealItem, RevealList } from "@/components/public/Reveal";
 import { ClosingCta, PageHeader } from "@/components/public/PageParts";
 
 export const metadata: Metadata = {
-  title: `Party Games for Every Occasion | ${BRAND_NAME}`,
+  title: { absolute: `Party Games for Every Occasion | ${BRAND_NAME}` },
   description:
     "House parties, birthdays, family game nights, team building, office parties, university events, and virtual parties. Find the right games and run-of-show for your gathering.",
   openGraph: {

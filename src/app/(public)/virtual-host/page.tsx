@@ -8,7 +8,7 @@ import { RevealItem, RevealList } from "@/components/public/Reveal";
 import { ClosingCta, PageHeader, SectionHeading, TextLink } from "@/components/public/PageParts";
 
 export const metadata: Metadata = {
-  title: `Virtual Game Host for Party Games | ${BRAND_NAME}`,
+  title: { absolute: `Virtual Game Host for Party Games | ${BRAND_NAME}` },
   description:
     "Turn on the Virtual Host and play along with everyone else. It reads questions, announces results, reacts to the room, and keeps the game moving automatically.",
   openGraph: {

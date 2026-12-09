@@ -5,7 +5,7 @@ import { loadPacks } from "@/lib/store";
 import { StoreClient } from "@/components/store/StoreClient";
 
 export const metadata: Metadata = {
-  title: "Pack Store: Themed Packs for Every Game | ScreenParty",
+  title: { absolute: "Pack Store: Themed Packs for Every Game | ScreenParty" },
   description: "Themed packs that work in every ScreenParty game. Halloween, holidays, 90s throwbacks and more: one pack brings trivia, would-you-rathers, charades and more.",
 };
 

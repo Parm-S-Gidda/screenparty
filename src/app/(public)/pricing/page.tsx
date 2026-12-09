@@ -6,7 +6,7 @@ import { PublicFAQ } from "@/components/public/PublicFAQ";
 import { ClosingCta, PageHeader, SectionHeading } from "@/components/public/PageParts";
 
 export const metadata: Metadata = {
-  title: `Pricing | ${BRAND_NAME}`,
+  title: { absolute: `Pricing | ${BRAND_NAME}` },
   description: `Start free with ${LIMITS.free.maxPlayers} players and all ${AVAILABLE_GAMES.length} games. Upgrade for larger groups and more Virtual Host sessions. Party Pass: $5.99 for 24 hours. No subscription needed for one night.`,
   openGraph: {
     title: `Pricing | ${BRAND_NAME}`,

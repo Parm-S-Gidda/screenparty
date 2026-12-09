@@ -8,7 +8,7 @@ import { PackCard } from "@/components/store/PackCard";
 import { StoreAwning } from "@/components/store/StoreClient";
 import { RevealItem, RevealList } from "@/components/public/Reveal";
 
-export const metadata: Metadata = { title: "My Packs | ScreenParty", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: { absolute: "My Packs | ScreenParty" }, robots: { index: false, follow: false } };
 
 export default async function LibraryPage() {
   const supabase = await createClient();

@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   const game = getGameBySlug(slug);
   if (!game) return {};
   return {
-    title: game.seoTitle,
+    title: { absolute: game.seoTitle },
     description: game.seoDescription,
     openGraph: {
       title: game.seoTitle,

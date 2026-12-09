@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   const occasion = getOccasionBySlug(slug);
   if (!occasion) return {};
   return {
-    title: occasion.seoTitle,
+    title: { absolute: occasion.seoTitle },
     description: occasion.seoDescription,
     openGraph: {
       title: occasion.seoTitle,

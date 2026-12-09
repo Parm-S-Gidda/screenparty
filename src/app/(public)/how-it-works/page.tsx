@@ -9,7 +9,7 @@ import { RevealItem, RevealList } from "@/components/public/Reveal";
 import { ClosingCta, PageHeader, SectionHeading, TextLink } from "@/components/public/PageParts";
 
 export const metadata: Metadata = {
-  title: `How ScreenParty Works | Phone-Controlled Party Games`,
+  title: { absolute: `How ScreenParty Works | Phone-Controlled Party Games` },
   description:
     "One screen, everyone's phone, no app. Learn how to set up ScreenParty, create a room, and have your friends playing in minutes.",
   openGraph: {

@@ -10,7 +10,7 @@ import { RevealItem, RevealList } from "@/components/public/Reveal";
 import { ClosingCta, PageHeader, SectionHeading } from "@/components/public/PageParts";
 
 export const metadata: Metadata = {
-  title: `Online Party Games for Groups | ${BRAND_NAME}`,
+  title: { absolute: `Online Party Games for Groups | ${BRAND_NAME}` },
   description:
     "Nine browser party games on any TV, laptop, or projector. Everyone joins from their phone with a room code. Trivia, bluffing, voting, guessing, pitching, ranking, and acting. Free to host.",
   openGraph: {

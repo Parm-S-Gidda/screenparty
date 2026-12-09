@@ -14,8 +14,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const [pack] = await loadPacks(createAdminClient(), null, slug);
   return pack
-    ? { title: `${pack.title} Pack | ScreenParty Store`, description: `${pack.tagline} ${pack.description}` }
-    : { title: "Pack not found | ScreenParty Store" };
+    ? { title: { absolute: `${pack.title} Pack | ScreenParty Store` }, description: `${pack.tagline} ${pack.description}` }
+    : { title: { absolute: "Pack not found | ScreenParty Store" } };
 }
 
 // A peek at what's inside, without spoilers: no trivia answers, and charades

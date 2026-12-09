@@ -6,7 +6,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/public/PageParts";
 
 export const metadata: Metadata = {
-  title: `Help & FAQ | ${BRAND_NAME}`,
+  title: { absolute: `Help & FAQ | ${BRAND_NAME}` },
   description: `Common questions about ScreenParty, how to join a game, how to host, what the Virtual Host does, and how pricing works.`,
   openGraph: {
     title: `Help & FAQ | ${BRAND_NAME}`,

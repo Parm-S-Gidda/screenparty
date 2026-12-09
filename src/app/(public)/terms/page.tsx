@@ -3,7 +3,7 @@ import { BRAND_NAME } from "@/lib/constants";
 import { LegalDoc, LegalSection, PageHeader, TextLink } from "@/components/public/PageParts";
 
 export const metadata: Metadata = {
-  title: `Terms of Service | ${BRAND_NAME}`,
+  title: { absolute: `Terms of Service | ${BRAND_NAME}` },
   description: `Terms of Service for the ScreenParty platform.`,
 };
 

@@ -5,7 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { loadPacks, testCheckoutEnabled } from "@/lib/store";
 import { CheckoutClient } from "@/components/store/CheckoutClient";
 
-export const metadata: Metadata = { title: "Checkout | ScreenParty Store", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: { absolute: "Checkout | ScreenParty Store" }, robots: { index: false, follow: false } };
 
 export default async function CheckoutPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
