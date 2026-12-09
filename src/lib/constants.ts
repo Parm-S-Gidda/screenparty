@@ -149,6 +149,16 @@ export const NUM_POINTS = {
   guesserBase: 100,  // guesser gets this × average accuracy fraction
 } as const;
 
+/** Writer's payout for one placed example (the guesser's bonus is separate). */
+export function numPoints(actual: number, guessed: number | null): number {
+  if (guessed === null) return 0;
+  const diff = Math.abs(actual - guessed);
+  if (diff === 0) return NUM_POINTS.exactMatch;
+  if (diff <= 1) return NUM_POINTS.close;
+  if (diff <= 2) return NUM_POINTS.near;
+  return 0;
+}
+
 // PRD §16: points by which buzz attempt got it right (1-indexed)
 // After a wrong answer reopens buzzing, the buzz clock holds this long (the
 // full-screen "Wrong!" pop-up) and then resumes where it stopped.

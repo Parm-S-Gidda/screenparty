@@ -568,9 +568,9 @@ const TEMPLATES: Record<HostMoment, ((c: HostLineContext) => string)[]> = {
     (c) => `${c.numGuesserName ?? "Our guesser"} is in the dark! Everyone else has a secret number 1 to 10 — submit something that fits your spot on the scale without giving it away!`,
   ],
   num_guessing: [
-    (c) => `All examples are in! ${c.numGuesserName ?? "Our guesser"}, now rank them. 1 is ${c.numScaleLow ?? "lowest"}, 10 is ${c.numScaleHigh ?? "highest"}. Figure out everyone's number!`,
-    (c) => `${c.numGuesserName ?? "Our guesser"} sees the examples — but can they crack the code? Assign a number to each one on your phone!`,
-    (c) => `Time for ${c.numGuesserName ?? "our guesser"} to put the pieces together! Rate each example 1 to 10 and try to match everyone's secret number!`,
+    (c) => `All examples are in! ${c.numGuesserName ?? "Our guesser"}, one at a time, place each example. 1 is ${c.numScaleLow ?? "lowest"}, 10 is ${c.numScaleHigh ?? "highest"}. The real number flips right after!`,
+    (c) => `${c.numGuesserName ?? "Our guesser"} sees the examples — but can they crack the code? Pick a number for each one as it comes up!`,
+    (c) => `Time for ${c.numGuesserName ?? "our guesser"} to put the pieces together! Rate each example 1 to 10, one by one, and see how close you get!`,
   ],
   num_reveal: [
     (c) => {

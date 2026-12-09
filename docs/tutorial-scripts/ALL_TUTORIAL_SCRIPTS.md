@@ -10,7 +10,7 @@ Nine games. Each has two scripts: AI host mode and Player host mode. Rewrite onl
 
 - One Guesser per round sees only the theme and the 1 to 10 scale.
 - Everyone else gets a secret number from 1 to 10 and types an example that fits it.
-- The Guesser places each anonymous example on the scale.
+- The Guesser places the anonymous examples one at a time; each real number flips right after the guess.
 - Writer scores 200 for an exact guess, 100 if off by one, 50 if off by two, nothing beyond.
 - The Guesser also scores for overall accuracy.
 - Everyone is the Guesser once; most points wins.
@@ -54,7 +54,7 @@ Mode: `virtual`
 
 - **On screen:** Sam placing the examples on the scale, no names attached
 - **Plays:** always
-- **Line:** Now Sam places the anonymous examples on the scale. No names, no hints, just the terrifying responsibility of judging ketchup.
+- **Line:** Now Sam places the anonymous examples one at a time, and each real number flips over right after the guess. No names, no hints, just judging ketchup.
 
 ### id: reveal
 
@@ -112,7 +112,7 @@ Mode: `self`
 
 - **On screen:** Sam placing the examples on the scale, no names attached
 - **Plays:** always
-- **Line:** Now Sam places the anonymous examples on the scale. No names, no hints, just the terrifying responsibility of judging ketchup.
+- **Line:** Now Sam places the anonymous examples one at a time, and each real number flips over right after the guess. No names, no hints, just judging ketchup.
 
 ### id: reveal
 

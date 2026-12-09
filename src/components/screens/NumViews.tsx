@@ -65,6 +65,7 @@ export function NumScale({
   size = "lg",
   markers = [],
   pointer,
+  flip,
   className,
 }: {
   theme: string;
@@ -74,6 +75,8 @@ export function NumScale({
   markers?: ScaleMarker[];
   /** live slider: the guesser's mascot riding a triangle above the ruler */
   pointer?: { n: number; avatarId: string };
+  /** a flipped example: the guessed cell goes ink, the real one teal */
+  flip?: { guess: number | null; actual: number };
   className?: string;
 }) {
   const lg = size === "lg";
@@ -82,7 +85,7 @@ export function NumScale({
       <p className={cn("font-display uppercase leading-[0.95]", lg ? "text-5xl md:text-6xl" : "text-3xl md:text-4xl")} style={{ color: "var(--ink)" }}>
         {theme}
       </p>
-      <div className={cn("relative", pointer ? "mt-24" : markers.length ? "mt-16" : "mt-5")}>
+      <div className={cn("relative", pointer || flip ? "mt-28" : markers.length ? "mt-16" : "mt-5")}>
         {pointer && (
           <motion.div
             aria-hidden
@@ -91,7 +94,8 @@ export function NumScale({
             transition={{ type: "spring", stiffness: 420, damping: 26 }}
             className="absolute bottom-full mb-1 flex -translate-x-1/2 flex-col items-center"
           >
-            <Mascot avatarId={pointer.avatarId} size={60} animate={false} />
+            {/* fixed 64 px: the big-screen sprite bump would push it into the title */}
+            <Mascot avatarId={pointer.avatarId} size={64} animate={false} className="px-fixed-size" />
             <IconArrowDown size={32} style={{ color: "var(--ink)" }} />
           </motion.div>
         )}
@@ -111,15 +115,24 @@ export function NumScale({
           </motion.span>
         ))}
         <div className="px-frame grid grid-cols-10" style={{ "--dd": "0px" } as React.CSSProperties}>
-          {Array.from({ length: 10 }, (_, i) => (
-            <span
-              key={i}
-              className={cn("font-score tabular-nums [&:not(:first-child)]:border-l-[length:var(--px)]", lg ? "py-3 text-2xl" : "py-2 text-base")}
-              style={{ borderColor: "var(--ink)", background: i % 2 ? "var(--paper)" : "var(--card-white)", color: "var(--ink)" }}
-            >
-              {i + 1}
-            </span>
-          ))}
+          {Array.from({ length: 10 }, (_, i) => {
+            const n = i + 1;
+            const real = flip?.actual === n;
+            const guessed = flip?.guess === n && !real;
+            return (
+              <span
+                key={i}
+                className={cn("font-score tabular-nums [&:not(:first-child)]:border-l-[length:var(--px)]", lg ? "py-3 text-2xl" : "py-2 text-base", real && "px-pop")}
+                style={{
+                  borderColor: "var(--ink)",
+                  background: real ? "var(--teal)" : guessed ? "var(--ink)" : i % 2 ? "var(--paper)" : "var(--card-white)",
+                  color: guessed ? "var(--cream)" : "var(--ink)",
+                }}
+              >
+                {n}
+              </span>
+            );
+          })}
         </div>
       </div>
       <div className="mt-2 flex justify-between gap-6">
@@ -234,56 +247,102 @@ export function NumGuessingView({
   if (!round || !guessing) return null;
 
   const guesser = players.find((p) => p.id === round.guesserPlayerId);
+  const ex = guessing.examples[guessing.index];
+  const shown = guessing.shown;
+  const total = guessing.examples.length;
   const live = guessing.live;
-  const active = guessing.examples.find((ex) => ex.playerId === live?.activeId);
+  const pick = !shown && ex && live?.activeId === ex.playerId ? live.guesses[ex.playerId] : undefined;
+  const isLast = guessing.index + 1 >= total;
 
   return (
     <div className="flex w-full flex-col items-center gap-6">
-      <GuesserTag avatarId={guesser?.avatarId} name={guesser?.username} line="is placing these" />
+      <GuesserTag avatarId={guesser?.avatarId} name={guesser?.username} line="is placing" />
       <NumScale
         theme={round.theme}
         low={round.scaleLow}
         high={round.scaleHigh}
         size="md"
-        pointer={active && live && guesser ? { n: live.guesses[active.playerId], avatarId: guesser.avatarId } : undefined}
+        pointer={pick !== undefined && guesser ? { n: pick, avatarId: guesser.avatarId } : undefined}
+        flip={shown ? { guess: shown.guessedNumber, actual: shown.actualNumber } : undefined}
       />
-      <PhaseTimerBar state={state} />
+      {!shown && <PhaseTimerBar state={state} />}
 
-      {/* authors stay hidden until the reveal: the guesser can see this screen */}
-      <div className="grid w-full max-w-4xl gap-4 sm:grid-cols-2">
-        {guessing.examples.map((ex, i) => {
-          const placed = live?.guesses[ex.playerId];
-          const isActive = ex.playerId === live?.activeId;
-          return (
-            <motion.div key={ex.playerId} initial={{ opacity: 0, y: 24, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: isActive ? 1.03 : 1 }} transition={{ ...pop, delay: Math.min(i, 5) * 0.06 }} className="relative">
-              <div
-                className="panel-paper flex min-h-24 items-center justify-center px-6 py-4 text-center"
-                style={{ outline: isActive ? "var(--px) solid var(--mustard)" : undefined, outlineOffset: "calc(var(--px) * 2)" }}
-              >
-                <p className="font-hand text-3xl leading-tight" style={{ color: "var(--ink)" }}>
-                  &ldquo;{ex.exampleText}&rdquo;
-                </p>
-              </div>
-              {placed !== undefined && (
-                <motion.span
-                  key={placed}
-                  initial={{ scale: 0.6 }}
-                  animate={{ scale: 1 }}
-                  transition={{ type: "spring", stiffness: 600, damping: 18 }}
-                  className={cn("px-frame font-score absolute -right-3 -top-3 flex h-12 w-12 items-center justify-center text-2xl tabular-nums", !isActive && "px-dark")}
-                  style={{ background: isActive ? "var(--mustard)" : "var(--ink)", color: isActive ? "var(--ink)" : "var(--cream)" }}
-                >
-                  {placed}
-                </motion.span>
-              )}
-            </motion.div>
-          );
-        })}
-      </div>
-
-      {isOwner && session!.hostMode === "self" && (
-        <QuietButton onClick={() => act({ type: "REVEAL_ROUND" })}>Reveal now</QuietButton>
+      {/* authors stay hidden until the round summary: the guesser can see this screen */}
+      {ex && (
+        <div className="flex w-full max-w-2xl flex-col items-center gap-3">
+          <p className="px-plate font-score text-xs uppercase tracking-[0.2em]">
+            Answer {guessing.index + 1} of {total}
+          </p>
+          <motion.div
+            key={ex.playerId}
+            initial={{ opacity: 0, y: 24, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={pop}
+            className="panel-paper flex w-full flex-col items-center gap-4 px-6 py-5 text-center"
+          >
+            <p className="font-hand text-3xl leading-tight" style={{ color: "var(--ink)" }}>
+              &ldquo;{ex.exampleText}&rdquo;
+            </p>
+            {shown && <FlipResult shown={shown} />}
+          </motion.div>
+        </div>
       )}
+
+      {guessing.placed.length > 0 && (
+        <ul className="flex max-w-4xl flex-wrap justify-center gap-3" aria-label="Placed so far">
+          {guessing.placed.map((p) => (
+            <li key={p.playerId} className="px-plate font-hand flex items-center gap-2 text-lg">
+              <span className="max-w-48 truncate">&ldquo;{p.exampleText}&rdquo;</span>
+              <span className="font-score text-xs tabular-nums" style={{ color: "var(--mustard)" }}>
+                {p.guessedNumber ?? "–"} → {p.actualNumber}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {isOwner && session!.hostMode === "self" &&
+        (shown ? (
+          <RoughButton onClick={() => act({ type: "NEXT_NUM_EXAMPLE", index: guessing.index })} className="px-10 py-3 text-2xl">
+            {isLast ? "See the results" : "Next answer"}
+          </RoughButton>
+        ) : (
+          <QuietButton onClick={() => act({ type: "REVEAL_ROUND" })}>Flip it now</QuietButton>
+        ))}
+    </div>
+  );
+}
+
+/** The flip: guessed vs real for the example just placed, with its payout. */
+function FlipResult({ shown }: { shown: { guessedNumber: number | null; actualNumber: number; points: number } }) {
+  const numRef = useRef<HTMLSpanElement>(null);
+  const diff = shown.guessedNumber !== null ? Math.abs(shown.actualNumber - shown.guessedNumber) : null;
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (diff === 0) {
+        hitStop(75);
+        fx.at(numRef.current, "shockwave", { color: "teal" });
+        fx.at(numRef.current, "burst", { color: "teal" });
+      } else if (shown.points > 0) fx.at(numRef.current, "sparkle", { color: "mustard" });
+      else fx.at(numRef.current, "smoke");
+    }, 500);
+    return () => clearTimeout(t);
+  }, [diff, shown.points]);
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 tabular-nums">
+      <span className="flex items-baseline gap-2">
+        <span className="font-score text-xs uppercase tracking-[0.2em]" style={{ color: "var(--ink-label)" }}>guess</span>
+        <span className="font-score text-2xl" style={{ color: "var(--ink-body)" }}>{shown.guessedNumber ?? "–"}</span>
+      </span>
+      <span className="flex items-baseline gap-2">
+        <span className="font-score text-xs uppercase tracking-[0.2em]" style={{ color: "var(--ink-label)" }}>really</span>
+        <span ref={numRef} className="font-score text-[32px]" style={{ color: "var(--ink)" }}>
+          <RollIn value={shown.actualNumber} delay={100} />
+        </span>
+      </span>
+      <span className="chip" style={shown.points > 0 ? { background: diff === 0 ? "var(--teal)" : "var(--mustard)", color: "var(--ink)" } : undefined}>
+        {diff === 0 ? `Exact! +${shown.points}` : shown.points > 0 ? `+${shown.points}` : diff === null ? "No guess" : `Off by ${diff}`}
+      </span>
     </div>
   );
 }
@@ -536,19 +595,17 @@ export function NumGuessPhone({
   const round = session!.payload.numRound;
   const guessing = session!.payload.numGuessing;
   const isGuesser = me?.playerId === round?.guesserPlayerId;
-  const [guesses, setGuesses] = useState<Record<string, number>>({});
+  const [pick, setPick] = useState<{ index: number; n: number } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Live mirror for the big screen: one request in flight, newest position wins,
+  // Live mirror for the big screen: one request in flight, newest pick wins,
   // at most one every 500ms (the action route allows 30 per 10s per player).
-  const draft = useRef<{ next: { playerId: string; number: number } | null; busy: boolean }>({ next: null, busy: false });
+  const draft = useRef<{ next: { playerId: string; number: number } | null; busy: Promise<void> | null }>({ next: null, busy: null });
 
   function sendDraft(playerId: string, number: number) {
     draft.current.next = { playerId, number };
     if (draft.current.busy) return;
-    draft.current.busy = true;
-    void (async () => {
+    draft.current.busy = (async () => {
       while (draft.current.next) {
         const d = draft.current.next;
         draft.current.next = null;
@@ -557,48 +614,46 @@ export function NumGuessPhone({
           new Promise((r) => setTimeout(r, 500)),
         ]);
       }
-      draft.current.busy = false;
+      draft.current.busy = null;
     })();
   }
 
+  const shown = guessing?.shown;
+  const ex = guessing?.examples[guessing.index];
+
   if (!isGuesser) {
     const name = players.find((p) => p.id === round?.guesserPlayerId)?.username ?? "The guesser";
+    const mine = shown && shown.playerId === me?.playerId;
     return (
       <div className="flex flex-col items-center gap-3 text-center">
-        <p className="font-display text-3xl uppercase" style={{ color: "var(--cream)" }}>Hands off</p>
+        <p className="font-display text-3xl uppercase" style={{ color: "var(--cream)" }}>{mine ? "That was yours" : "Hands off"}</p>
         <p className="font-hand text-xl" style={{ color: "var(--cream-muted)" }}>
-          {name} is placing everyone&apos;s examples. No hints. No eyebrows.
+          {mine
+            ? `They said ${shown.guessedNumber ?? "nothing"}, you were a ${shown.actualNumber}.`
+            : `${name} is placing everyone's examples, one at a time. No hints. No eyebrows.`}
         </p>
       </div>
     );
   }
 
-  if (submitted) {
-    return (
-      <div className="flex flex-col items-center gap-4 text-center">
-        <LockedStamp>Guesses in</LockedStamp>
-        <p className="font-hand text-xl" style={{ color: "var(--cream-muted)" }}>Eyes on the big screen…</p>
-      </div>
-    );
-  }
-
-  if (!guessing) {
+  if (!guessing || !ex) {
     return <p className="font-hand text-center text-xl" style={{ color: "var(--cream-muted)" }}>Loading examples…</p>;
   }
 
-  const placed = guessing.examples.filter((ex) => guesses[ex.playerId] !== undefined).length;
-  const allGuessed = placed === guessing.examples.length;
+  const total = guessing.examples.length;
+  const isLast = guessing.index + 1 >= total;
+  const chosen = pick?.index === guessing.index ? pick.n : null;
 
-  async function submit() {
-    if (busy || !allGuessed) return;
+  async function send(action: GameAction) {
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
-      const guessList = guessing!.examples.map((ex) => ({ playerId: ex.playerId, number: guesses[ex.playerId] }));
-      await sendAction(code, { type: "SUBMIT_NUM_GUESSES", guesses: guessList }, token);
-      setSubmitted(true);
+      await draft.current.busy; // land the last draft first so it can't overwrite the flip
+      await sendAction(code, action, token);
     } catch (e) {
       setError((e as Error).message);
+    } finally {
       setBusy(false);
     }
   }
@@ -606,44 +661,63 @@ export function NumGuessPhone({
   return (
     <div className="flex flex-col gap-4">
       <PhoneTheme theme={round?.theme} low={round?.scaleLow} high={round?.scaleHigh} />
-
-      <div className="flex flex-col gap-3">
-        {guessing.examples.map((ex) => {
-          const val = guesses[ex.playerId];
-          return (
-            <div key={ex.playerId} className="panel-paper p-3">
-              <p className="font-hand text-xl leading-snug" style={{ color: "var(--ink)" }}>&ldquo;{ex.exampleText}&rdquo;</p>
-              <div className="mt-2 flex items-center gap-3">
-                <input
-                  type="range"
-                  min={1}
-                  max={10}
-                  step={1}
-                  value={val ?? 5}
-                  aria-label={`Number for ${ex.exampleText}`}
-                  onChange={(e) => {
-                    const n = Number(e.target.value);
-                    setGuesses((prev) => ({ ...prev, [ex.playerId]: n }));
-                    sendDraft(ex.playerId, n);
-                  }}
-                  className="h-11 flex-1 accent-[var(--ink)]"
-                />
-                <span
-                  className="px-frame font-score flex h-11 w-12 items-center justify-center text-base tabular-nums"
-                  style={{ background: val ? "var(--ink)" : "var(--card-white)", color: val ? "var(--cream)" : "var(--ink-label)" }}
-                >
-                  {val ?? "–"}
-                </span>
-              </div>
-            </div>
-          );
-        })}
+      <p className="font-score text-center text-xs uppercase tracking-[0.2em]" style={{ color: "var(--cream-muted)" }}>
+        Answer {guessing.index + 1} of {total}
+      </p>
+      <div className="panel-paper px-4 py-4 text-center">
+        <p className="font-hand text-2xl leading-snug" style={{ color: "var(--ink)" }}>&ldquo;{ex.exampleText}&rdquo;</p>
       </div>
 
-      <PhoneError error={error} />
-      <RoughButton onClick={(e) => { fx.at(e.currentTarget, "dust"); void submit(); }} disabled={busy || !allGuessed} className="w-full py-3.5 text-2xl">
-        {busy ? "Locking in…" : allGuessed ? "Lock in guesses" : `${placed}/${guessing.examples.length} placed`}
-      </RoughButton>
+      {shown ? (
+        <>
+          <div className="flex flex-col items-center gap-3 text-center">
+            <p className="font-hand text-2xl" style={{ color: "var(--cream)" }}>
+              You said {shown.guessedNumber ?? "nothing"}. It was a {shown.actualNumber}.
+            </p>
+            {shown.points > 0 ? (
+              <LockedStamp>{shown.guessedNumber === shown.actualNumber ? "Exact!" : "Close!"}</LockedStamp>
+            ) : (
+              <div className="px-shake"><Stamp color="red" size="md">Missed</Stamp></div>
+            )}
+          </div>
+          <PhoneError error={error} />
+          <RoughButton onClick={() => void send({ type: "NEXT_NUM_EXAMPLE", index: guessing.index })} disabled={busy} className="w-full py-3.5 text-2xl">
+            {isLast ? "See the results" : "Next answer"}
+          </RoughButton>
+        </>
+      ) : (
+        <>
+          <div className="grid grid-cols-5 gap-2" role="group" aria-label="Pick a number from 1 to 10">
+            {Array.from({ length: 10 }, (_, i) => {
+              const n = i + 1;
+              const on = chosen === n;
+              return (
+                <button
+                  key={n}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => {
+                    setPick({ index: guessing.index, n });
+                    sendDraft(ex.playerId, n);
+                  }}
+                  className="px-frame font-score flex h-12 items-center justify-center text-lg tabular-nums"
+                  style={{ background: on ? "var(--mustard)" : "var(--card-white)", color: "var(--ink)" }}
+                >
+                  {n}
+                </button>
+              );
+            })}
+          </div>
+          <PhoneError error={error} />
+          <RoughButton
+            onClick={(e) => { fx.at(e.currentTarget, "dust"); if (chosen !== null) void send({ type: "LOCK_NUM_GUESS", number: chosen }); }}
+            disabled={busy || chosen === null}
+            className="w-full py-3.5 text-2xl"
+          >
+            {busy ? "Locking in…" : chosen === null ? "Pick a number" : `Lock in ${chosen}`}
+          </RoughButton>
+        </>
+      )}
     </div>
   );
 }

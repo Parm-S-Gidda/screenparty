@@ -427,11 +427,17 @@ function deriveNumCue(state: RoomStateResponse): Cue | null {
         session.questionIndex === 0 ? ["game_intro", "num_round_intro"] : ["num_round_intro"];
       return { key: `num-submitting:${session.questionIndex}`, moments };
     }
-    case "NUM_GUESSING":
+    case "NUM_GUESSING": {
+      const g = payload.numGuessing;
+      // after each flip, a beat to take it in, then the next example
+      if (g?.shown)
+        return { key: `num-shown:${session.questionIndex}:${g.index}`, moments: [], action: { type: "NEXT_NUM_EXAMPLE", index: g.index }, pauseMs: 3000 };
+      if (g && g.index > 0) return null;
       return {
         key: `num-guessing:${session.questionIndex}`,
         moments: ["num_guessing"],
       };
+    }
     case "REVEAL":
       return {
         key: `num-reveal:${session.questionIndex}`,

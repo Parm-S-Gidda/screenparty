@@ -55,7 +55,8 @@ const ACTION_TYPES = [
   "SUBMIT_CHARADES_GUESS",
   // Number Crunch game
   "SUBMIT_NUM_EXAMPLE",
-  "SUBMIT_NUM_GUESSES",
+  "LOCK_NUM_GUESS",
+  "NEXT_NUM_EXAMPLE",
   "DRAFT_NUM_GUESS",
 ] as const;
 

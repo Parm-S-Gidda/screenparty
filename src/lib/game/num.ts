@@ -1,10 +1,11 @@
 // Number Crunch Game: each round one player is "the guesser", they see a
 // theme but no number. Everyone else secretly gets a number 1–10 and submits
 // an example that represents that position on the scale. Once all examples are
-// in, the guesser sees them (authors hidden) and assigns a number to each.
-// Points are awarded based on how close the guesser's number is to the actual.
+// in, the guesser places them one at a time (authors hidden): pick a number,
+// lock it, the real number flips over, then the next example comes up. After
+// the last one the round summary scores everything at once.
 
-import { NUM_POINTS, LIMITS } from "@/lib/constants";
+import { NUM_POINTS, LIMITS, numPoints } from "@/lib/constants";
 import { containsBlockedWord } from "@/lib/moderation";
 import { trackUsage } from "@/lib/ai/usage";
 import {
@@ -18,7 +19,7 @@ import {
   type Ctx,
   themedPool,
 } from "./engine";
-import type { GameAction, PublicPayload } from "./types";
+import type { GameAction, NumPlaced, PublicPayload } from "./types";
 
 const MIN_PLAYERS = 3;
 
@@ -28,8 +29,10 @@ export async function applyNumAction(ctx: Ctx, action: GameAction): Promise<void
       return handleStart(ctx);
     case "SUBMIT_NUM_EXAMPLE":
       return handleSubmitExample(ctx, action.text);
-    case "SUBMIT_NUM_GUESSES":
-      return handleSubmitGuesses(ctx, action.guesses);
+    case "LOCK_NUM_GUESS":
+      return handleLockGuess(ctx, action.number);
+    case "NEXT_NUM_EXAMPLE":
+      return handleNextExample(ctx, action.index);
     case "DRAFT_NUM_GUESS":
       return handleDraftGuess(ctx, action.playerId, action.number);
     case "REVEAL_ROUND":
@@ -180,50 +183,93 @@ async function startGuessingPhase(ctx: Ctx) {
   const round = ctx.session.public_payload.numRound;
   const payload: PublicPayload = {
     numRound: round,
-    numGuessing: { examples: shuffledExamples, openedAt: new Date().toISOString() },
+    numGuessing: { examples: shuffledExamples, openedAt: new Date().toISOString(), index: 0, placed: [] },
   };
   await updateSession(ctx, { current_state: "NUM_GUESSING", public_payload: payload });
 }
 
-async function handleSubmitGuesses(
-  ctx: Ctx,
-  guesses: { playerId: string; number: number }[]
-) {
-  if (ctx.actor.kind !== "player") throw new GameError(403, "Only players can submit guesses");
-  const playerId = ctx.actor.playerId;
+// The guesser locks a number for the current example; its real number flips.
+async function handleLockGuess(ctx: Ctx, number: number) {
+  if (ctx.actor.kind !== "player") throw new GameError(403, "Only players can guess");
   assertState(ctx.session, ["NUM_GUESSING"]);
-
   const guesserOrder = ctx.session.settings.numGuesserOrder ?? [];
-  const guesserPlayerId = guesserOrder[ctx.session.current_question_index];
-  if (playerId !== guesserPlayerId)
-    throw new GameError(403, "Only the guesser submits guesses this round");
+  if (ctx.actor.playerId !== guesserOrder[ctx.session.current_question_index])
+    throw new GameError(403, "Only the guesser places examples this round");
+  if (!Number.isInteger(number) || number < 1 || number > 10)
+    throw new GameError(400, "Numbers must be integers 1–10");
+  await showCurrent(ctx, number);
+}
 
-  const examples = ctx.session.public_payload.numGuessing?.examples ?? [];
-  if (guesses.length !== examples.length)
-    throw new GameError(400, "Submit a guess for every example");
+async function showCurrent(ctx: Ctx, guessed: number | null) {
+  const payload = ctx.session.public_payload;
+  const guessing = payload.numGuessing;
+  if (!guessing) throw new GameError(409, "Nothing to place");
+  if (guessing.shown) throw new GameError(409, "That one's already placed");
+  const ex = guessing.examples[guessing.index];
+  if (!ex) throw new GameError(409, "Nothing to place");
+  const guesserId = (ctx.session.settings.numGuesserOrder ?? [])[ctx.session.current_question_index];
 
-  for (const g of guesses) {
-    if (!Number.isInteger(g.number) || g.number < 1 || g.number > 10)
-      throw new GameError(400, "Numbers must be integers 1–10");
-    if (!examples.some((e) => e.playerId === g.playerId))
-      throw new GameError(400, "Unknown player in guesses");
+  if (guessed !== null) {
+    const { error } = await ctx.admin.from("num_guesses").insert({
+      session_id: ctx.session.id,
+      round_index: ctx.session.current_question_index,
+      guesser_id: guesserId,
+      example_player_id: ex.playerId,
+      guessed_number: guessed,
+    });
+    if (error) {
+      if (error.code === "23505") throw new GameError(409, "That one's already placed");
+      throw new GameError(500, error.message);
+    }
   }
 
-  // Insert all guesses
-  const insertRows = guesses.map((g) => ({
-    session_id: ctx.session.id,
-    round_index: ctx.session.current_question_index,
-    guesser_id: playerId,
-    example_player_id: g.playerId,
-    guessed_number: g.number,
-  }));
-  const { error } = await ctx.admin.from("num_guesses").insert(insertRows);
-  if (error) {
-    if (error.code === "23505") throw new GameError(409, "Guesses already submitted");
-    throw new GameError(500, error.message);
-  }
+  const { data: row } = await ctx.admin
+    .from("num_examples")
+    .select("actual_number")
+    .eq("session_id", ctx.session.id)
+    .eq("round_index", ctx.session.current_question_index)
+    .eq("player_id", ex.playerId)
+    .maybeSingle();
+  const actual = row?.actual_number ?? 0;
+  const shown: NumPlaced = {
+    playerId: ex.playerId,
+    exampleText: ex.exampleText,
+    guessedNumber: guessed,
+    actualNumber: actual,
+    points: numPoints(actual, guessed),
+  };
+  await updateSession(ctx, { public_payload: { ...payload, numGuessing: { ...guessing, shown, live: undefined } } });
+}
 
-  await revealRound(ctx);
+// After a flip: the next example, or the round summary after the last one.
+// Carries the index it means to leave, so a double tap (guesser + host, or the
+// AI host's timer) is a no-op instead of skipping an example.
+async function handleNextExample(ctx: Ctx, index: number) {
+  const guesserOrder = ctx.session.settings.numGuesserOrder ?? [];
+  const isGuesser = ctx.actor.kind === "player" && ctx.actor.playerId === guesserOrder[ctx.session.current_question_index];
+  if (!isGuesser && !isHostActor(ctx.actor)) throw new GameError(403, "Only the guesser or host can move on");
+  if (ctx.session.current_state !== "NUM_GUESSING") return;
+  const payload = ctx.session.public_payload;
+  const guessing = payload.numGuessing;
+  if (!guessing?.shown || guessing.index !== index) return;
+
+  if (index + 1 >= guessing.examples.length) {
+    await revealRound(ctx);
+    return;
+  }
+  await updateSession(ctx, {
+    public_payload: {
+      ...payload,
+      numGuessing: {
+        ...guessing,
+        index: index + 1,
+        placed: [...guessing.placed, guessing.shown],
+        shown: undefined,
+        live: undefined,
+        openedAt: new Date().toISOString(),
+      },
+    },
+  });
 }
 
 // Live slider position, so the big screen can follow the guesser's thumb.
@@ -239,8 +285,8 @@ async function handleDraftGuess(ctx: Ctx, examplePlayerId: string, number: numbe
 
   const payload = ctx.session.public_payload;
   const guessing = payload.numGuessing;
-  if (!guessing?.examples.some((e) => e.playerId === examplePlayerId))
-    throw new GameError(400, "Unknown example");
+  // only the example being placed, and only until it's locked
+  if (!guessing || guessing.shown || guessing.examples[guessing.index]?.playerId !== examplePlayerId) return;
 
   await updateSession(ctx, {
     public_payload: {
@@ -260,7 +306,14 @@ async function handleForceReveal(ctx: Ctx) {
     return;
   }
   assertState(ctx.session, ["NUM_GUESSING"]);
-  await revealRound(ctx);
+  // one example at a time: flip the current one (with whatever the guesser
+  // had picked), or move past one that's already flipped
+  const guessing = ctx.session.public_payload.numGuessing;
+  if (!guessing) return revealRound(ctx);
+  if (guessing.shown) return handleNextExample(ctx, guessing.index);
+  const current = guessing.examples[guessing.index];
+  const draft = current && guessing.live?.activeId === current.playerId ? guessing.live.guesses[current.playerId] : undefined;
+  await showCurrent(ctx, draft ?? null);
 }
 
 async function revealRound(ctx: Ctx) {
@@ -293,11 +346,7 @@ async function revealRound(ctx: Ctx) {
 
   const enriched = (examples ?? []).map((e) => {
     const guessedNumber = guessMap.get(e.player_id) ?? null;
-    const diff = guessedNumber !== null ? Math.abs(e.actual_number - guessedNumber) : 9;
-    let points = 0;
-    if (diff === 0) points = NUM_POINTS.exactMatch;
-    else if (diff <= 1) points = NUM_POINTS.close;
-    else if (diff <= 2) points = NUM_POINTS.near;
+    const points = numPoints(e.actual_number, guessedNumber);
 
     return {
       playerId: e.player_id,

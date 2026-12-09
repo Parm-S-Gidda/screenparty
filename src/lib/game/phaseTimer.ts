@@ -60,8 +60,8 @@ export function phaseTimer(session: Session): PhaseTimer | null {
       return t(p.tankRound?.investStart, answer, reveal);
     case "NUM_SUBMITTING":
       return t(p.numRound?.openedAt, answer * 2, reveal);
-    case "NUM_GUESSING":
-      return t(p.numGuessing?.openedAt, answer * 2, reveal);
+    case "NUM_GUESSING": // per example; stops once it's flipped
+      return p.numGuessing?.shown ? null : t(p.numGuessing?.openedAt, answer, reveal);
   }
   return null;
 }

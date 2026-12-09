@@ -51,7 +51,7 @@ const GAME_META: Record<string, { title: string; desc: string; hasRoundCount: bo
   },
   num: {
     title: "Number Crunch",
-    desc: "One player is the guesser, they see a theme but no number. Everyone else gets a number 1–10 and submits an example. The guesser assigns numbers. Closest wins.",
+    desc: "One player is the guesser, they see a theme but no number. Everyone else gets a number 1–10 and submits an example. The guesser places the examples one at a time and each real number flips right after. Closest wins.",
     hasRoundCount: false,
     timer: { label: "Phase time", hint: "For writing examples, and again for placing them.", scale: 2 },
     ai: { things: "rating themes", placeholder: "A theme, like 90s pop culture or travel" },

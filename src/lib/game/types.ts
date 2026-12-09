@@ -232,10 +232,14 @@ export type PublicPayload = {
     scaleHigh: string;
     openedAt: string;
   };
+  // examples are placed one at a time: guess, flip the real number, next
   numGuessing?: {
     examples: { playerId: string; exampleText: string }[];
-    openedAt: string;
-    // the guesser's slider positions as they drag, mirrored on the big screen
+    openedAt: string; // when the current example opened (its clock)
+    index: number; // the example being placed
+    shown?: NumPlaced; // the current example's result, once locked
+    placed: NumPlaced[]; // earlier examples, already flipped
+    // the guesser's picks as they tap, mirrored on the big screen
     live?: { activeId: string; guesses: Record<string, number> };
   };
   numReveal?: {
@@ -252,6 +256,14 @@ export type PublicPayload = {
     }[];
     guesserPoints: number;
   };
+};
+
+export type NumPlaced = {
+  playerId: string;
+  exampleText: string;
+  guessedNumber: number | null;
+  actualNumber: number;
+  points: number;
 };
 
 export type GameAction =
@@ -287,7 +299,8 @@ export type GameAction =
   | { type: "SUBMIT_CHARADES_GUESS"; text: string }
   // Number Crunch game
   | { type: "SUBMIT_NUM_EXAMPLE"; text: string }
-  | { type: "SUBMIT_NUM_GUESSES"; guesses: { playerId: string; number: number }[] }
+  | { type: "LOCK_NUM_GUESS"; number: number }
+  | { type: "NEXT_NUM_EXAMPLE"; index: number }
   | { type: "DRAFT_NUM_GUESS"; playerId: string; number: number };
 
 export type GameActionType = GameAction["type"];

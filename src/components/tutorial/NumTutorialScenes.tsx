@@ -94,7 +94,7 @@ export function NumTutorialScene({ scene, hostMode }: SceneProps) {
         <div className="flex w-full flex-col items-center gap-6">
           <div className="flex items-center gap-3">
             <Mascot avatarId={GUESSER.avatarId} size={64} animate={false} className="px-tv3" />
-            <p className="px-plate font-hand text-2xl">Sam places each one, no names attached…</p>
+            <p className="px-plate font-hand text-2xl">Sam places them one at a time…</p>
           </div>
           <SlidingScale />
         </div>
@@ -140,8 +140,9 @@ export function NumTutorialScene({ scene, hostMode }: SceneProps) {
   }
 }
 
-/** Sam's live slider rides the ruler: wobbles on each example, then settles on the guess. */
-const SLIDE_PATH = CAST.flatMap((c) => [5, c.guess > 5 ? c.guess - 2 : c.guess + 2, c.guess, c.guess]);
+/** Sam places one example at a time: the pick wobbles, settles, then the real number flips. */
+const BEATS = 5; // start, wobble, settle, flip, hold
+const SLIDE_PATH = CAST.flatMap((c) => [5, c.guess > 5 ? c.guess - 2 : c.guess + 2, c.guess, c.guess, c.guess]);
 
 function SlidingScale() {
   const [step, setStep] = useState(0);
@@ -149,7 +150,10 @@ function SlidingScale() {
     const id = setInterval(() => setStep((s) => Math.min(s + 1, SLIDE_PATH.length - 1)), 650);
     return () => clearInterval(id);
   }, []);
-  const current = CAST[Math.floor(step / 4)];
+  const index = Math.floor(step / BEATS);
+  const current = CAST[index];
+  const flipped = step % BEATS >= 3;
+  const diff = Math.abs(current.number - current.guess);
   return (
     <div className="flex w-full flex-col items-center gap-5">
       <NumScale
@@ -157,11 +161,18 @@ function SlidingScale() {
         low={`1 = ${THEME.low}`}
         high={`10 = ${THEME.high}`}
         size="md"
-        pointer={{ n: SLIDE_PATH[step], avatarId: GUESSER.avatarId }}
+        pointer={flipped ? undefined : { n: SLIDE_PATH[step], avatarId: GUESSER.avatarId }}
+        flip={flipped ? { guess: current.guess, actual: current.number } : undefined}
       />
+      <p className="px-plate font-score text-xs uppercase tracking-[0.2em]">Answer {index + 1} of {CAST.length}</p>
       <AnimatePresence mode="wait">
-        <motion.div key={current.example} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={pop} className="panel-paper px-8 py-4" style={{ outline: "var(--px) solid var(--mustard)", outlineOffset: "calc(var(--px) * 2)" }}>
+        <motion.div key={current.example} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={pop} className="panel-paper flex flex-col items-center gap-3 px-8 py-4 text-center">
           <p className="font-hand text-3xl leading-tight" style={{ color: "var(--ink)" }}>&ldquo;{current.example}&rdquo;</p>
+          {flipped && (
+            <p className="font-score text-base tabular-nums" style={{ color: "var(--ink-body)" }}>
+              guess {current.guess} · really {current.number} · {diff === 0 ? "Exact!" : `off by ${diff}`}
+            </p>
+          )}
         </motion.div>
       </AnimatePresence>
     </div>
