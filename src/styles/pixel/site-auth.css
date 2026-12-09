@@ -277,19 +277,30 @@
 .pixel.pixel .join-change:hover {
   color: var(--p-mustard-1);
 }
-/* the stage: a dark well with a stepped spotlight pool and a floor line */
+/* the stage: a dark well with a stepped pixel spotlight pool (6 art-px rows) that the sprite's hem stands in */
 .pixel.pixel .join-stage {
+  --pool: var(--p-grape-4);
+  --pool-y: 12px;
   position: relative;
   display: grid;
   place-items: end center;
   height: 168px;
-  padding-bottom: 12px;
+  /* the 128 px sprite has 3 art px (12 px) under its hem: land it mid-pool */
+  padding-bottom: calc(var(--pool-y) + 3 * var(--px) - 12px);
+  /* rows of an ellipse, bottom up: 64 / 112 / 144 x2 / 112 / 64 px wide */
   background:
-    linear-gradient(var(--p-ink-3), var(--p-ink-3)) bottom 12px center / 100% calc(var(--px)) no-repeat,
-    radial-gradient(closest-side, var(--p-grape-4) 0 60%, transparent 61%) bottom 4px center / 75% 40px no-repeat,
+    linear-gradient(var(--pool), var(--pool)) center bottom calc(var(--pool-y) + 5 * var(--px)) / 64px var(--px) no-repeat,
+    linear-gradient(var(--pool), var(--pool)) center bottom calc(var(--pool-y) + 4 * var(--px)) / 112px var(--px) no-repeat,
+    linear-gradient(var(--pool), var(--pool)) center bottom calc(var(--pool-y) + 2 * var(--px)) / 144px calc(2 * var(--px)) no-repeat,
+    linear-gradient(var(--pool), var(--pool)) center bottom calc(var(--pool-y) + var(--px)) / 112px var(--px) no-repeat,
+    linear-gradient(var(--pool), var(--pool)) center bottom var(--pool-y) / 64px var(--px) no-repeat,
     var(--p-ink-5);
   box-shadow: inset var(--px) var(--px) 0 0 #0a0810;
   overflow: hidden;
+}
+/* nobody on stage yet: the pool goes dark so it reads as an empty spot */
+.pixel.pixel .join-stage:has(.join-stage-empty) {
+  --pool: var(--p-ink-3);
 }
 .pixel.pixel .join-stage-empty {
   align-self: center;
