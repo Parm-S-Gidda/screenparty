@@ -2,10 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import type { OwnedPackOption } from "@/lib/store";
 import { AUTO_SKIP_OPTIONS, LIMITS, QUESTION_COUNT_OPTIONS, type PlanTier } from "@/lib/constants";
-import { AiThemeSection, ChoiceCards, OwnedPackPicker, HOST_MODES, OptionChips, SettingRow, SetupSection, SetupShell, PlayerCapRow, Toggle, TutorialRow, createRoom } from "@/components/setup/SetupParts";
+import { AiThemeSection, CardFace, ChoiceCards, SetupEmpty, SetupLink, OwnedPackPicker, HOST_MODES, OptionChips, SettingRow, SetupSection, SetupShell, PlayerCapRow, Toggle, TutorialRow, createRoom } from "@/components/setup/SetupParts";
 
 type Pack = {
   id: string;
@@ -125,19 +124,9 @@ export function ConfigForm({
       aria-checked={selected}
       disabled={locked}
       onClick={onClick}
-      className="flex min-h-11 flex-col items-start gap-1 rounded-xl border-[3px] p-4 text-left transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[var(--mustard)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
-      style={{
-        borderColor: "var(--ink)",
-        background: selected ? "var(--ink)" : "var(--card-white)",
-        boxShadow: selected ? "0 0 0 transparent" : "3px 3px 0 rgba(0,0,0,0.35)",
-        transform: selected ? "translate(2px, 2px)" : undefined,
-      }}
+      className="px-frame setup-card flex min-h-11 min-w-0 flex-col items-start gap-1 p-4 text-left"
     >
-      <span className="flex w-full items-start justify-between gap-2">
-        <span className="font-display text-lg leading-tight" style={{ color: selected ? "var(--cream)" : "var(--ink)" }}>{title}</span>
-        <span className="chip shrink-0" style={selected ? { background: "var(--mustard)", color: "var(--ink)" } : undefined}>{meta}</span>
-      </span>
-      {desc && <span className="font-hand text-base leading-snug" style={{ color: selected ? "var(--cream-muted)" : "var(--ink-body)" }}>{desc}</span>}
+      <CardFace title={title} meta={meta} desc={desc} on={selected} />
     </button>
   );
 
@@ -171,8 +160,7 @@ export function ConfigForm({
             type="button"
             onClick={generateAndSelect}
             disabled={generating || !genTopic.trim()}
-            className="btn-rough px-5 py-2 text-lg"
-            style={{ background: "var(--teal)" }}
+            className="px-btn site-btn site-btn--teal"
           >
             {generating ? "Writing…" : "Write the pack"}
           </button>
@@ -180,7 +168,7 @@ export function ConfigForm({
       </AiThemeSection>
 
       <SetupSection title="Question pack">
-        <div role="tablist" aria-label="Pack source" className="mb-4 grid grid-cols-3 gap-1 rounded-xl border-[3px] p-1" style={{ borderColor: "var(--ink)", background: "var(--paper)" }}>
+        <div role="tablist" aria-label="Pack source" className="setup-tabs mb-5 grid grid-cols-3">
           {(["builtin", "my-packs", "store"] as PackTab[]).map((tab) => {
             const on = packTab === tab;
             return (
@@ -193,8 +181,7 @@ export function ConfigForm({
                   setPackTab(tab);
                   if (tab === "my-packs") loadCustomPacks();
                 }}
-                className="font-score min-h-11 rounded-lg text-sm uppercase tracking-[0.1em] transition-colors focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[var(--mustard)]"
-                style={{ background: on ? "var(--ink)" : "transparent", color: on ? "var(--cream)" : "var(--ink)" }}
+                className="setup-tab font-score min-h-11 px-1 text-xs uppercase"
               >
                 {tab === "builtin" ? "Built-in" : tab === "my-packs" ? "My packs" : "Store packs"}
               </button>
@@ -222,15 +209,14 @@ export function ConfigForm({
         {packTab === "my-packs" && (
           <div className="flex flex-col gap-4">
             {loadingCustom && (
-              <p className="font-hand py-4 text-center text-lg" style={{ color: "var(--ink-label)" }}>Loading your packs…</p>
+              <p className="setup-hint font-hand py-4 text-center text-lg">Loading your packs…</p>
             )}
             {!loadingCustom && customPacks !== null && customPacks.length === 0 && (
-              <div className="flex flex-col items-center gap-1 rounded-xl border-[3px] border-dashed px-4 py-6 text-center" style={{ borderColor: "rgba(34,31,48,0.35)" }}>
-                <p className="font-display text-lg" style={{ color: "var(--ink)" }}>No packs of your own yet</p>
-                <p className="font-hand text-base" style={{ color: "var(--ink-body)" }}>
+              <SetupEmpty title="No packs of your own yet">
+                <p className="setup-hint font-hand text-base">
                   Write your own questions{canAiGenerate ? ", or have AI write a pack in the AI theme panel" : ""}.
                 </p>
-              </div>
+              </SetupEmpty>
             )}
             {!loadingCustom && customPacks !== null && customPacks.length > 0 && (
               <div role="radiogroup" aria-label="Your packs" className="grid gap-3 sm:grid-cols-2">
@@ -239,9 +225,9 @@ export function ConfigForm({
                 )}
               </div>
             )}
-            <Link href="/dashboard/packs" className="link-label self-start" style={{ color: "var(--ink)" }}>
-              Write and edit your packs →
-            </Link>
+            <SetupLink href="/dashboard/packs" className="self-start">
+              Write and edit your packs
+            </SetupLink>
 
           </div>
         )}
@@ -263,8 +249,8 @@ export function ConfigForm({
       <SetupSection title="Who runs the show?">
         <ChoiceCards label="Host mode" value={hostMode} onChange={setHostMode} options={HOST_MODES} />
         {hostMode === "virtual" && (
-          <div className="mt-5 flex flex-col gap-3 border-t-2 border-dashed pt-4" style={{ borderColor: "rgba(34,31,48,0.25)" }}>
-            <p className="font-display text-lg" style={{ color: "var(--ink)" }}>Host personality</p>
+          <div className="setup-row mt-5 flex flex-col gap-3 pt-4">
+            <p className="font-display text-lg">Host personality</p>
             <ChoiceCards
               label="Host personality"
               columns={4}

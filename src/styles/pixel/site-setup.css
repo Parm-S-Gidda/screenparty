@@ -1,1 +1,367 @@
-/* Pixel-art skin for the setup pages (website conversion). Scoped under .pixel. */
+/* pixel-art game setup flow (/host/new, src/components/setup/SetupParts.tsx),
+   see docs/PIXEL_ART.md. A game's "match setup" menu: the game's world strip
+   up top, numbered cream panels, arcade keys, square switches, big launch key.
+   Scoped .pixel.pixel.setup-page (0,3,0+) so it beats ui.css / site.css.
+   Palette tokens only; offsets in --px; state changes are instant (stepped). */
+
+/* ---------- header: title card over the game's world ---------- */
+.pixel.pixel .setup-head[data-scene] {
+  --strip: clamp(6rem, 13vw, 11rem);
+  padding-bottom: calc(var(--strip) + 2rem);
+}
+.pixel.pixel .setup-kicker {
+  color: var(--p-mustard-2);
+  letter-spacing: 0.08em;
+}
+.pixel.pixel .setup-head .site-page-h1 {
+  font-size: clamp(2.25rem, 5.5vw, 3.5rem);
+}
+.pixel.pixel .setup-host {
+  padding-bottom: calc(var(--px) * 3);
+}
+/* phones: the title needs the width */
+@media (max-width: 639px) {
+  .pixel.pixel .setup-host {
+    display: none;
+  }
+}
+/* BackLink is a dimmed cartoon link; here it is a solid pixel one */
+.pixel.pixel .setup-back {
+  opacity: 1;
+  min-height: 44px;
+  padding-inline: 0;
+  border: 0;
+  gap: calc(var(--px) * 2);
+  color: var(--p-cream-3);
+  letter-spacing: 0.06em;
+  text-shadow: var(--tsh-sm);
+}
+.pixel.pixel .setup-back:hover {
+  color: var(--p-cream-1);
+}
+
+/* ---------- numbered panels ---------- */
+.pixel.pixel .setup-sections {
+  counter-reset: setup;
+}
+.pixel.pixel .setup-section {
+  counter-increment: setup;
+  --dd: calc(var(--px) * 2);
+  min-width: 0;
+}
+/* site.css turns night-section h2s cream; these sit on cream paper */
+.pixel.pixel.setup-page .setup-section h2.font-display,
+.pixel.pixel.setup-page .setup-section .font-display:not(.cartoon-island *) {
+  color: var(--p-ink-4) !important;
+}
+.pixel.pixel.setup-page .setup-section h2 + p.font-hand,
+.pixel.pixel.setup-page .setup-hint {
+  color: var(--p-cream-5) !important;
+}
+.pixel.pixel .setup-section-head h2 {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--px) * 3);
+}
+/* menu number: a small ink key before each panel title */
+.pixel.pixel .setup-section-head h2::before {
+  content: counter(setup, decimal-leading-zero);
+  content: counter(setup, decimal-leading-zero) / "";
+  flex: none;
+  font-family: var(--font-pixel-score), monospace;
+  font-size: 0.75rem;
+  line-height: 1;
+  padding: calc(var(--px) * 2) calc(var(--px) * 2);
+  background: var(--p-ink-4);
+  color: var(--p-mustard-2);
+  text-shadow: none;
+}
+@media (min-width: 1024px) {
+  .pixel.pixel .setup-section-head h2::before {
+    font-size: 1rem;
+  }
+}
+
+/* rows: a stepped dotted rule between settings */
+.pixel.pixel .setup-row:not(:first-child) {
+  background: repeating-linear-gradient(90deg, var(--p-cream-4) 0 calc(var(--px) * 2), transparent 0 calc(var(--px) * 4)) top / 100% var(--px) no-repeat;
+}
+
+/* ---------- radio cards (host mode, twist, personality, trivia packs) ---------- */
+.pixel.pixel .setup-card {
+  background: var(--p-cream-1);
+  color: var(--p-ink-4);
+  --dd: var(--px);
+  cursor: pointer;
+}
+.pixel.pixel .setup-card:hover:not(:disabled, [aria-checked="true"]) {
+  background: var(--p-mustard-1);
+}
+/* selected: mustard, pressed into the paper (drop gone, shifted), with a tick */
+.pixel.pixel .setup-card[aria-checked="true"] {
+  background: var(--p-mustard-2);
+  --hi: var(--p-mustard-1);
+  --lo: var(--p-mustard-4);
+  --dd: 0px;
+  transform: translate(var(--px), var(--px));
+}
+.pixel.pixel .setup-card-desc {
+  color: var(--p-ink-2);
+}
+.pixel.pixel .setup-card:disabled {
+  background: var(--p-cream-3);
+  cursor: not-allowed;
+  --dd: 0px;
+}
+.pixel.pixel .setup-card:disabled :is(.font-display, .setup-card-desc) {
+  color: var(--p-ink-2) !important;
+}
+.pixel.pixel .setup-check {
+  color: var(--p-ink-4);
+}
+
+/* ---------- option keys (counts, seconds, difficulty) ---------- */
+.pixel.pixel .setup-key {
+  background: var(--p-cream-1);
+  color: var(--p-ink-4);
+  --dd: var(--px);
+  text-shadow: none;
+  cursor: pointer;
+}
+.pixel.pixel .setup-key:hover:not(:disabled, [aria-checked="true"]) {
+  background: var(--p-mustard-1);
+}
+.pixel.pixel .setup-key[aria-checked="true"] {
+  background: var(--p-ink-4);
+  color: var(--p-mustard-2);
+  --frame: var(--p-ink-5);
+  --hi: var(--p-ink-2);
+  --lo: var(--p-ink-5);
+  --dd: 0px;
+  transform: translate(var(--px), var(--px));
+}
+.pixel.pixel .setup-key:disabled {
+  background: var(--p-cream-3);
+  color: var(--p-ink-1);
+  text-decoration: line-through;
+  text-decoration-thickness: var(--px);
+  --dd: 0px;
+  cursor: not-allowed;
+}
+
+/* ---------- switch: square track, square knob that jumps ---------- */
+.pixel.pixel .setup-switch {
+  cursor: pointer;
+}
+.pixel.pixel .setup-switch-track {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 3.5rem;
+  height: 2rem;
+  padding: calc(var(--px) * 2);
+  background: var(--p-cream-3);
+  box-shadow:
+    inset var(--px) var(--px) 0 0 var(--p-cream-4),
+    0 calc(-1 * var(--px)) 0 0 var(--p-ink-4),
+    0 var(--px) 0 0 var(--p-ink-4),
+    calc(-1 * var(--px)) 0 0 0 var(--p-ink-4),
+    var(--px) 0 0 0 var(--p-ink-4);
+}
+.pixel.pixel .setup-switch-thumb {
+  display: block;
+  width: 1.25rem;
+  height: 1.25rem;
+  background: var(--p-cream-1);
+  box-shadow:
+    inset 0 calc(-1 * var(--px)) 0 0 var(--p-cream-4),
+    0 0 0 var(--px) var(--p-ink-4);
+}
+.pixel.pixel .setup-switch[aria-checked="true"] .setup-switch-track {
+  justify-content: flex-end;
+  background: var(--p-teal-3);
+  box-shadow:
+    inset var(--px) var(--px) 0 0 var(--p-teal-4),
+    0 calc(-1 * var(--px)) 0 0 var(--p-ink-4),
+    0 var(--px) 0 0 var(--p-ink-4),
+    calc(-1 * var(--px)) 0 0 0 var(--p-ink-4),
+    var(--px) 0 0 0 var(--p-ink-4);
+}
+.pixel.pixel .setup-switch-state {
+  width: 3ch;
+  color: var(--p-cream-5);
+  text-shadow: none;
+}
+.pixel.pixel .setup-switch[aria-checked="true"] .setup-switch-state {
+  color: var(--p-teal-5);
+}
+.pixel.pixel .setup-switch:disabled {
+  cursor: not-allowed;
+}
+.pixel.pixel .setup-switch:disabled .setup-switch-track {
+  background: var(--p-steel-2);
+}
+.pixel.pixel .setup-switch:disabled .setup-switch-state {
+  color: var(--p-ink-1);
+}
+
+/* ---------- trivia pack source tabs: one inset bar, active tab raised ---------- */
+.pixel.pixel .setup-tabs {
+  gap: var(--px);
+  padding: var(--px);
+  background: var(--p-cream-4);
+  box-shadow:
+    0 calc(-1 * var(--px)) 0 0 var(--p-ink-4),
+    0 var(--px) 0 0 var(--p-ink-4),
+    calc(-1 * var(--px)) 0 0 0 var(--p-ink-4),
+    var(--px) 0 0 0 var(--p-ink-4);
+}
+.pixel.pixel .setup-tab {
+  background: var(--p-cream-3);
+  color: var(--p-ink-4);
+  text-shadow: none;
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+}
+.pixel.pixel .setup-tab:hover:not([aria-selected="true"]) {
+  background: var(--p-cream-2);
+}
+.pixel.pixel .setup-tab[aria-selected="true"] {
+  background: var(--p-ink-4);
+  color: var(--p-mustard-2);
+}
+
+/* ---------- AI theme ---------- */
+.pixel.pixel .setup-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--px) * 2);
+  padding: calc(var(--px) * 2) calc(var(--px) * 3);
+  font-size: 0.75rem;
+  line-height: 1.25;
+  background: var(--p-mustard-2);
+  color: var(--p-ink-4);
+}
+.pixel.pixel .setup-badge[data-tone="locked"] {
+  background: var(--p-ink-4);
+  color: var(--p-cream-2);
+}
+/* locked (free plan): inert and drained of colour, never opacity-dimmed */
+.pixel.pixel .setup-locked :is(.px-input, .setup-key, .px-btn) {
+  background: var(--p-cream-3) !important;
+  color: var(--p-ink-1) !important;
+}
+.pixel.pixel .setup-locked .setup-key[aria-checked="true"] {
+  background: var(--p-steel-3) !important;
+  color: var(--p-cream-1) !important;
+}
+.pixel.pixel .setup-locked .px-input::placeholder {
+  color: var(--p-ink-1);
+}
+
+/* ---------- links on paper ---------- */
+.pixel.pixel.setup-page .setup-link {
+  color: var(--p-ink-4);
+}
+/* Press Start: 12px below the big screen, ui.css's 16px floor above it */
+@media (max-width: 1023px) {
+  .pixel.pixel.setup-page .setup-link {
+    font-size: 0.75rem;
+  }
+}
+@media (min-width: 1024px) {
+  .pixel.pixel .setup-badge {
+    font-size: 1rem;
+  }
+}
+@media (max-width: 767px) {
+  .pixel.pixel .setup-link {
+    min-height: 44px;
+  }
+}
+
+/* ---------- empty states ---------- */
+.pixel.pixel .setup-empty {
+  background: var(--p-cream-1);
+  box-shadow: inset 0 0 0 var(--px) var(--p-cream-4);
+  outline: var(--px) dashed var(--p-cream-4);
+  outline-offset: calc(var(--px) * -3);
+}
+
+/* ---------- max players slider ---------- */
+.pixel.pixel .setup-slider-track {
+  height: calc(var(--px) * 5);
+  padding: var(--px);
+  background: var(--p-cream-1);
+  box-shadow:
+    inset var(--px) var(--px) 0 0 var(--p-cream-4),
+    0 calc(-1 * var(--px)) 0 0 var(--p-ink-4),
+    0 var(--px) 0 0 var(--p-ink-4),
+    calc(-1 * var(--px)) 0 0 0 var(--p-ink-4),
+    var(--px) 0 0 0 var(--p-ink-4);
+}
+.pixel.pixel .setup-slider-fill {
+  background: var(--p-teal-3);
+  box-shadow: inset 0 calc(-1 * var(--px)) 0 0 var(--p-teal-4);
+}
+/* 22px wide: the knob maths in PlayerCapRow and .cap-slider's thumb use it */
+.pixel.pixel .setup-slider-knob {
+  width: 22px;
+  height: 30px;
+  background: var(--p-mustard-3);
+  box-shadow:
+    inset 0 calc(-1 * var(--px)) 0 0 var(--p-mustard-5),
+    inset var(--px) 0 0 0 var(--p-mustard-1),
+    0 0 0 var(--px) var(--p-ink-4);
+}
+.pixel.pixel .setup-slider-out {
+  background: var(--p-ink-4);
+  color: var(--p-mustard-2);
+  --frame: var(--p-ink-5);
+  --hi: var(--p-ink-2);
+  --lo: var(--p-ink-5);
+  --dd: 0px;
+}
+/* ui.css draws the focus ring on the slider box; on paper it turns ink */
+.pixel.pixel .setup-section .relative:has(> .cap-slider:focus-visible) {
+  outline-color: var(--p-ink-4);
+  outline-offset: calc(var(--px) * 2);
+}
+.pixel.pixel .cap-slider:disabled ~ * {
+  cursor: not-allowed;
+}
+
+/* ---------- launch bar ---------- */
+.pixel.pixel .setup-launchbar {
+  background: var(--p-night-0);
+  border-top: var(--px) solid var(--p-ink-5);
+}
+/* crenellated top edge, like the site bands */
+.pixel.pixel .setup-launchbar::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--px) * -3);
+  height: calc(var(--px) * 2);
+  background: repeating-linear-gradient(90deg, var(--p-night-0) 0 calc(var(--px) * 4), transparent 0 calc(var(--px) * 8));
+  pointer-events: none;
+}
+.pixel.pixel .setup-capacity {
+  color: var(--p-cream-3);
+  letter-spacing: 0.06em;
+  text-shadow: var(--tsh-sm);
+}
+.pixel.pixel .setup-capacity svg {
+  color: var(--p-mustard-2);
+}
+.pixel.pixel .setup-launch {
+  padding-inline: 2.5rem;
+}
+.pixel.pixel .setup-error {
+  background: var(--p-cream-1);
+  color: var(--p-tomato-4);
+  --frame: var(--p-tomato-4);
+  --dd: 0px;
+}
+

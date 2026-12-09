@@ -2,11 +2,15 @@
 
 // Shared building blocks for the game setup screens (host/new). One shell,
 // one launch bar, and three controls: choice cards, option chips and toggles.
+// The whole flow wears the pixel-art skin (.pixel); looks live in
+// src/styles/pixel/site-setup.css, store pack cards stay cartoon (.cartoon-island).
 
 import Link from "next/link";
-import { motion, useReducedMotion } from "framer-motion";
 import { BackLink } from "@/components/cartoon/BackLink";
-import { GamePreview } from "@/components/public/GamePreview";
+import { PixelBackdrop, type BackdropScene } from "@/components/pixel/backdrops/PixelBackdrop";
+import { PixelSprite } from "@/components/pixel/PixelSprite";
+import { IconArrowRight, IconCheck, IconLock, IconPlay, IconStar, IconUsers } from "@/components/pixel/icons";
+import { gameHostSprite } from "@/components/public/pages/gameSprites";
 import { GAMES } from "@/lib/games";
 import { LIMITS, PLAN_LABELS, type PlanTier } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -40,74 +44,77 @@ export function SetupShell({
 }) {
   const game = GAMES.find((g) => g.gameType === gameType);
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-5 pt-5">
-      <BackLink href="/dashboard" label="dashboard" className="mb-5" />
-
-      <header className="mb-8 flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-6">
-        {game && (
-          <div
-            aria-hidden
-            className="panel-paper relative flex h-28 w-full shrink-0 items-center justify-center overflow-hidden sm:w-44"
-            style={{ background: game.color }}
-          >
-            <div
-              className="absolute inset-0 opacity-20"
-              style={{ backgroundImage: "radial-gradient(var(--ink) 1px, transparent 1.6px)", backgroundSize: "10px 10px" }}
-            />
-            <div className="relative">
-              <GamePreview slug={game.slug} />
+    <main className="pixel site-page site-night setup-page flex w-full flex-1 flex-col">
+      {/* title card over a strip of the game's own pixel world */}
+      <header className="site-pagehead setup-head relative overflow-hidden px-5 pt-5" data-scene={game ? gameType : undefined}>
+        <div className="relative z-10 mx-auto w-full max-w-3xl">
+          <BackLink href="/dashboard" label="dashboard" className="setup-back mb-4" />
+          <div className="flex items-end justify-between gap-6">
+            <div className="flex min-w-0 flex-col gap-3">
+              <p className="setup-kicker font-score text-xs uppercase">Match setup</p>
+              <h1 className="site-page-h1 font-display text-balance">{title}</h1>
+              <p className="site-page-sub font-hand max-w-[52ch] text-pretty">{desc}</p>
             </div>
+            {game && (
+              <span aria-hidden className="site-host-spot setup-host hidden shrink-0 sm:flex">
+                <PixelSprite avatarId={gameHostSprite(gameType)} size={96} />
+              </span>
+            )}
+          </div>
+        </div>
+        {game && (
+          <div aria-hidden className="site-world-strip">
+            <PixelBackdrop scene={gameType as BackdropScene} contained />
           </div>
         )}
-        <div className="flex flex-col gap-2">
-          <h1 className="font-display text-balance text-[clamp(2rem,6vw,2.75rem)] uppercase leading-[0.95]" style={{ color: "var(--cream)" }}>
-            {title}
-          </h1>
-          <p className="font-hand max-w-[52ch] text-lg leading-snug" style={{ color: "var(--cream-muted)" }}>
-            {desc}
-          </p>
-        </div>
       </header>
 
-      <div className="flex flex-col gap-6">{children}</div>
+      <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-5 pt-8">
+        <div className="setup-sections flex flex-col gap-8">{children}</div>
 
-      {/* launch stays in reach on a phone while the settings scroll */}
-      <div className="sticky bottom-0 z-20 -mx-5 mt-8 flex flex-col gap-3 px-5 pb-5 pt-3" style={{ background: "var(--stage-bg)" }}>
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-6 h-6" style={{ background: "linear-gradient(to top, var(--stage-bg), transparent)" }} />
-        {error && (
-          <p role="alert" className="font-hand rounded-lg border-[3px] px-3 py-2 text-center text-lg leading-snug" style={{ borderColor: "var(--ink)", background: "var(--cream)", color: "var(--error-red)" }}>
-            {error}
-          </p>
-        )}
-        <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="font-score order-2 text-center text-xs uppercase tracking-[0.16em] sm:order-1 sm:text-left" style={{ color: "var(--cream-muted)" }}>
-            Room for {maxPlayers} {maxPlayers === 1 ? "player" : "players"}
-          </p>
-          <button type="button" onClick={onLaunch} disabled={busy || disabled} className="btn-rough order-1 px-10 py-3.5 text-2xl sm:order-2">
-            {busy ? busyLabel : "Open the room"}
-          </button>
+        {/* launch stays in reach on a phone while the settings scroll */}
+        <div className="setup-launchbar sticky bottom-0 z-20 -mx-5 mt-10 flex flex-col gap-3 px-5 pb-5 pt-4">
+          {error && (
+            <p role="alert" className="px-frame setup-error font-hand px-3 py-2 text-center text-lg leading-snug">
+              {error}
+            </p>
+          )}
+          <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="setup-capacity font-score order-2 flex items-center justify-center gap-2 text-xs uppercase sm:order-1 sm:justify-start">
+              <IconUsers size={16} />
+              Room for {maxPlayers} {maxPlayers === 1 ? "player" : "players"}
+            </p>
+            <button type="button" onClick={onLaunch} disabled={busy || disabled} className="px-btn site-btn site-btn--big setup-launch order-1 sm:order-2">
+              {!busy && <IconPlay size={24} />}
+              {busy ? busyLabel : "Open the room"}
+            </button>
+          </div>
         </div>
       </div>
     </main>
   );
 }
 
-/** One paper panel per group of settings. */
+/** One paper panel per group of settings, numbered like a menu (CSS counter). */
 export function SetupSection({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
-    <section className="panel-paper panel-grain p-5 md:p-6" aria-label={title}>
-      <div className="mb-4">
-        <h2 className="font-display text-xl" style={{ color: "var(--ink)" }}>
-          {title}
-        </h2>
-        {hint && (
-          <p className="font-hand text-base leading-snug" style={{ color: "var(--ink-label)" }}>
-            {hint}
-          </p>
-        )}
+    <section className="panel-paper setup-section p-5 md:p-6" aria-label={title}>
+      <div className="setup-section-head mb-4">
+        <h2 className="font-display text-2xl leading-tight">{title}</h2>
+        {hint && <p className="setup-hint font-hand text-base leading-snug">{hint}</p>}
       </div>
       <div>{children}</div>
     </section>
+  );
+}
+
+/** Pixel text link with a trailing arrow, 44px tall on phones. */
+export function SetupLink({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) {
+  return (
+    <Link href={href} className={cn("link-label site-text-link setup-link inline-flex items-center", className)}>
+      {children}
+      <IconArrowRight size={16} className="site-text-link-arrow" />
+    </Link>
   );
 }
 
@@ -134,24 +141,21 @@ export function AiThemeSection({
   children?: React.ReactNode;
 }) {
   return (
-    <section className="panel-paper panel-grain p-5 md:p-6" aria-label="AI theme">
-      <div className="mb-4 flex items-start justify-between gap-3">
+    <section className="panel-paper setup-section p-5 md:p-6" aria-label="AI theme">
+      <div className="setup-section-head mb-4 flex items-start justify-between gap-3">
         <div>
-          <h2 className="font-display text-xl" style={{ color: "var(--ink)" }}>
-            AI theme
-          </h2>
-          <p className="font-hand text-base leading-snug" style={{ color: "var(--ink-label)" }}>
-            {hint}
-          </p>
+          <h2 className="font-display text-2xl leading-tight">AI theme</h2>
+          <p className="setup-hint font-hand text-base leading-snug">{hint}</p>
         </div>
-        <span className="chip shrink-0" style={locked ? undefined : { background: "var(--mustard)", color: "var(--ink)" }}>
-          {locked ? "Paid plans" : "✦ AI"}
+        <span className="px-badge setup-badge shrink-0" data-tone={locked ? "locked" : "ai"}>
+          {locked ? <IconLock size={16} /> : <IconStar size={16} />}
+          {locked ? "Paid plans" : "AI"}
         </span>
       </div>
-      <div className={cn("flex flex-col gap-3", locked && "pointer-events-none select-none opacity-45")} inert={locked}>
+      <div className={cn("flex flex-col gap-3", locked && "setup-locked")} inert={locked}>
         <input
           aria-label="Theme"
-          className="font-hand h-12 w-full rounded-xl border-[3px] border-[var(--ink)] bg-[var(--card-white)] px-3 text-lg text-[var(--ink)] outline-none placeholder:text-[var(--ink)]/35 focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[var(--mustard)]"
+          className="px-input font-hand h-12 w-full px-3 text-lg"
           placeholder={placeholder}
           value={topic}
           onChange={(e) => onTopic(e.target.value)}
@@ -161,17 +165,29 @@ export function AiThemeSection({
         {children}
       </div>
       {locked ? (
-        <a href="/account#plans-heading" className="link-label mt-2" style={{ color: "var(--ink)" }}>
-          Upgrade to unlock AI themes →
+        <a href="/account#plans-heading" className="link-label site-text-link setup-link mt-3 inline-flex items-center">
+          Upgrade to unlock AI themes
+          <IconArrowRight size={16} className="site-text-link-arrow" />
         </a>
       ) : (
         status && (
-          <p role="status" className="font-hand mt-2 text-base" style={{ color: "var(--ink-label)" }}>
+          <p role="status" className="setup-hint font-hand mt-2 text-base">
             {status}
           </p>
         )
       )}
     </section>
+  );
+}
+
+/** Empty-state box inside a section: a waiting ghost and a line or two. */
+export function SetupEmpty({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="setup-empty flex flex-col items-center gap-2 px-4 py-6 text-center">
+      <PixelSprite avatarId="ghost" size={64} />
+      <p className="font-display text-lg">{title}</p>
+      {children}
+    </div>
   );
 }
 
@@ -189,19 +205,17 @@ export function OwnedPackPicker({
 }) {
   if (packs.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-1 rounded-xl border-[3px] border-dashed px-4 py-6 text-center" style={{ borderColor: "rgba(34,31,48,0.35)" }}>
-        <p className="font-display text-lg" style={{ color: "var(--ink)" }}>No store packs yet</p>
-        <p className="font-hand max-w-sm text-base" style={{ color: "var(--ink-body)" }}>
-          Themed packs like Halloween or 90s Throwback work in every game.
-        </p>
-        <Link href="/store" className="link-label" style={{ color: "var(--ink)" }}>Browse the pack store →</Link>
-      </div>
+      <SetupEmpty title="No store packs yet">
+        <p className="setup-hint font-hand max-w-sm text-base">Themed packs like Halloween or 90s Throwback work in every game.</p>
+        <SetupLink href="/store">Browse the pack store</SetupLink>
+      </SetupEmpty>
     );
   }
   const options = [{ id: "", title: "Standard mix", count: 0 } as const, ...packs];
   return (
     <div className="flex flex-col gap-3">
-      <div role="radiogroup" aria-label="Pack" className="grid gap-3 sm:grid-cols-2">
+      {/* store pack cards keep their cartoon look */}
+      <div role="radiogroup" aria-label="Pack" className="cartoon-island grid gap-3 sm:grid-cols-2">
         {options.map((p) => {
           const on = value === p.id;
           return (
@@ -211,7 +225,7 @@ export function OwnedPackPicker({
               role="radio"
               aria-checked={on}
               onClick={() => onChange(p.id)}
-              className="flex min-h-16 items-center gap-3 overflow-hidden rounded-xl border-[3px] p-2 pr-4 text-left transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[var(--mustard)]"
+              className="flex min-h-16 items-center gap-3 overflow-hidden rounded-xl border-[3px] p-2 pr-4 text-left transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[var(--mustard)] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
               style={{
                 borderColor: "var(--ink)",
                 background: on ? "var(--ink)" : "var(--card-white)",
@@ -236,33 +250,43 @@ export function OwnedPackPicker({
           );
         })}
       </div>
-      <Link href="/store" className="link-label self-start" style={{ color: "var(--ink)" }}>Get more packs in the store →</Link>
+      <SetupLink href="/store" className="self-start">Get more packs in the store</SetupLink>
     </div>
   );
 }
 
-/** A labelled setting inside a section; rows are split by dashed rules. */
+/** A labelled setting inside a section; rows are split by stepped dotted rules. */
 export function SettingRow({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-3 border-dashed py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between [&:not(:first-child)]:border-t-2" style={{ borderColor: "rgba(34,31,48,0.25)" }}>
+    <div className="setup-row flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
-        <p className="font-display text-lg leading-tight" style={{ color: "var(--ink)" }}>
-          {label}
-        </p>
-        {hint && (
-          <p className="font-hand text-base leading-snug" style={{ color: "var(--ink-body)" }}>
-            {hint}
-          </p>
-        )}
+        <p className="font-display text-lg leading-tight">{label}</p>
+        {hint && <p className="setup-hint font-hand text-base leading-snug">{hint}</p>}
       </div>
-      <div className="shrink-0">{children}</div>
+      <div className="min-w-0 shrink-0">{children}</div>
     </div>
+  );
+}
+
+/** Radio card body shared by ChoiceCards and trivia's pack cards. */
+export function CardFace({ title, meta, desc, on }: { title: string; meta?: string; desc?: string; on: boolean }) {
+  return (
+    <>
+      <span className="flex w-full items-start justify-between gap-2">
+        <span className="font-display flex items-center gap-2 text-lg leading-tight">
+          {on && <IconCheck size={16} className="setup-check shrink-0" />}
+          {title}
+        </span>
+        {meta && <span className="chip shrink-0">{meta}</span>}
+      </span>
+      {desc && <span className="setup-card-desc font-hand text-base leading-snug">{desc}</span>}
+    </>
   );
 }
 
 type Choice<T extends string> = { value: T; label: string; desc?: string; disabled?: boolean; note?: string };
 
-/** Big radio cards: the selected one turns mustard and sinks into the paper. */
+/** Big radio cards: the selected one turns mustard, gets a tick and sinks in. */
 export function ChoiceCards<T extends string>({
   label,
   value,
@@ -277,7 +301,7 @@ export function ChoiceCards<T extends string>({
   columns?: 2 | 4;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className={cn("grid gap-3", columns === 4 ? "grid-cols-2 md:grid-cols-4" : "sm:grid-cols-2")}>
+    <div role="radiogroup" aria-label={label} className={cn("grid gap-4", columns === 4 ? "grid-cols-2 md:grid-cols-4" : "sm:grid-cols-2")}>
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -288,25 +312,9 @@ export function ChoiceCards<T extends string>({
             aria-checked={on}
             disabled={o.disabled}
             onClick={() => onChange(o.value)}
-            className="flex min-h-11 flex-col items-start gap-1 rounded-xl border-[3px] p-4 text-left transition-[transform,box-shadow,background-color] duration-150 hover:-translate-y-0.5 focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[var(--mustard)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
-            style={{
-              borderColor: "var(--ink)",
-              background: on ? "var(--ink)" : "var(--card-white)",
-              boxShadow: on ? "0 0 0 transparent" : "3px 3px 0 rgba(0,0,0,0.35)",
-              transform: on ? "translate(2px, 2px)" : undefined,
-            }}
+            className="px-frame setup-card flex min-h-11 min-w-0 flex-col items-start gap-1 p-4 text-left"
           >
-            <span className="flex w-full items-start justify-between gap-2">
-              <span className="font-display text-lg leading-tight" style={{ color: on ? "var(--cream)" : "var(--ink)" }}>
-                {o.label}
-              </span>
-              {o.note && <span className="chip shrink-0">{o.note}</span>}
-            </span>
-            {o.desc && (
-              <span className="font-hand text-base leading-snug" style={{ color: on ? "var(--cream-muted)" : "var(--ink-body)" }}>
-                {o.desc}
-              </span>
-            )}
+            <CardFace title={o.label} meta={o.note} desc={o.desc} on={on} />
           </button>
         );
       })}
@@ -314,7 +322,7 @@ export function ChoiceCards<T extends string>({
   );
 }
 
-/** Short option lists (counts, seconds) as one row of chips. */
+/** Short option lists (counts, seconds) as one row of arcade keys. */
 export function OptionChips<T extends string | number>({
   label,
   value,
@@ -327,7 +335,7 @@ export function OptionChips<T extends string | number>({
   options: { value: T; label: string; disabled?: boolean; title?: string }[];
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
+    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-3">
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -339,12 +347,7 @@ export function OptionChips<T extends string | number>({
             disabled={o.disabled}
             title={o.title}
             onClick={() => onChange(o.value)}
-            className="font-score min-h-11 min-w-12 rounded-lg border-[3px] px-3 text-base tabular-nums transition-colors focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[var(--mustard)] disabled:cursor-not-allowed disabled:line-through disabled:opacity-45"
-            style={{
-              borderColor: "var(--ink)",
-              background: on ? "var(--ink)" : "var(--card-white)",
-              color: on ? "var(--cream)" : "var(--ink)",
-            }}
+            className="px-frame setup-key font-score min-h-11 min-w-12 px-3 text-xs tabular-nums"
           >
             {o.label}
           </button>
@@ -354,7 +357,7 @@ export function OptionChips<T extends string | number>({
   );
 }
 
-/** Large on/off switch with a real 44px target. */
+/** Large on/off switch with a real 44px target; the knob jumps (no tween). */
 export function Toggle({
   label,
   checked,
@@ -366,7 +369,6 @@ export function Toggle({
   onChange: (v: boolean) => void;
   disabled?: boolean;
 }) {
-  const reduce = useReducedMotion();
   return (
     <button
       type="button"
@@ -375,19 +377,12 @@ export function Toggle({
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className="flex min-h-11 items-center focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[var(--mustard)] disabled:cursor-not-allowed disabled:opacity-60"
+      className="setup-switch flex min-h-11 items-center gap-2"
     >
-      <span
-        className={cn("flex h-8 w-14 items-center rounded-full border-[3px] p-0.5", checked ? "justify-end" : "justify-start")}
-        style={{ borderColor: "var(--ink)", background: checked ? "var(--teal)" : "var(--paper)" }}
-      >
-        <motion.span
-          layout={!reduce}
-          transition={{ type: "spring", stiffness: 600, damping: 30 }}
-          className="block h-5 w-5 rounded-full border-[3px]"
-          style={{ borderColor: "var(--ink)", background: "var(--cream)" }}
-        />
+      <span aria-hidden className="setup-switch-track">
+        <span className="setup-switch-thumb" />
       </span>
+      <span aria-hidden className="setup-switch-state font-score text-xs">{checked ? "ON" : "OFF"}</span>
     </button>
   );
 }
@@ -446,18 +441,14 @@ export function PlayerCapRow({
       hint={`Your ${PLAN_LABELS[planTier]} plan allows up to ${planMax}. The room closes once it's full.`}
     >
       <div className="flex w-full items-center gap-3 sm:w-72">
-        <span className="font-score w-8 text-right text-xs tabular-nums" style={{ color: "var(--ink-label)" }} aria-hidden>
+        <span className="setup-hint font-score w-8 text-right text-xs tabular-nums" aria-hidden>
           {min}
         </span>
         <div className="relative h-11 flex-1">
-          <div aria-hidden className="absolute inset-x-0 top-1/2 h-3.5 -translate-y-1/2 overflow-hidden rounded-full border-[3px]" style={{ borderColor: "var(--ink)", background: "var(--card-white)" }}>
-            <div className="h-full" style={{ width: at, background: "var(--ink)" }} />
+          <div aria-hidden className="setup-slider-track absolute inset-x-0 top-1/2 -translate-y-1/2 overflow-hidden">
+            <div className="setup-slider-fill h-full" style={{ width: at }} />
           </div>
-          <div
-            aria-hidden
-            className="pointer-events-none absolute top-1/2 h-[22px] w-[22px] -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px]"
-            style={{ left: at, borderColor: "var(--ink)", background: "var(--cream)", boxShadow: "2px 2px 0 rgba(0,0,0,0.4)" }}
-          />
+          <div aria-hidden className="setup-slider-knob pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ left: at }} />
           {/* the real control sits on top, invisible, so keyboard, touch and screen readers work natively */}
           <input
             type="range"
@@ -472,10 +463,7 @@ export function PlayerCapRow({
             className="cap-slider absolute inset-0 h-full w-full"
           />
         </div>
-        <output
-          className="font-score flex h-11 min-w-12 items-center justify-center rounded-lg border-[3px] px-2 text-base tabular-nums"
-          style={{ borderColor: "var(--ink)", background: "var(--ink)", color: "var(--cream)" }}
-        >
+        <output className="px-frame setup-slider-out font-score flex h-11 min-w-12 items-center justify-center px-2 text-xs tabular-nums">
           {value}
         </output>
       </div>
