@@ -437,6 +437,11 @@
   & :is(.btn-rough, [data-slot="button"], .px-btn):focus-visible {
     outline-offset: calc(var(--px) * 2);
   }
+  /* text fields: the ring replaces the frame from inside, so it never runs into
+     labels, neighbours or a clipping parent */
+  & :is(input, textarea, select, .px-input):focus-visible {
+    outline-offset: calc(var(--px) * -1);
+  }
   /* on cream paper the mustard ring is ~1.4:1, so there it turns ink */
   & :is(.panel, .panel-paper, [data-slot="card"], [data-slot="dialog-content"], .px-light, [data-surface="light"])
     :is(button, a, summary, input, textarea, select, [role="button"], [tabindex]):focus-visible {
@@ -763,7 +768,7 @@
 /* highlighted contestant: stepped mustard ring one art px out */
 .pixel.pixel .nameplate[class*="outline-"] {
   outline: var(--px) solid var(--p-mustard-2);
-  outline-offset: calc(var(--px) * 2);
+  outline-offset: 0;
 }
 
 /* ==== integration (screens/join wiring, agent A) ==== */

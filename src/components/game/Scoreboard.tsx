@@ -80,7 +80,8 @@ export function Scoreboard({
           style={{
             background: ROW_TINTS[i % ROW_TINTS.length],
             outline: highlightPlayerId === p.id ? "var(--px, 3px) solid var(--p-mustard-2, #f7c843)" : undefined,
-            outlineOffset: "calc(var(--px, 3px) * 2)",
+            // drawn inside the row so it never overlaps the next row or gets clipped
+            outlineOffset: "calc(var(--px, 3px) * -1)",
           }}
         >
           {/* stepped rank block */}
