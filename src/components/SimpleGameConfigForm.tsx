@@ -23,7 +23,7 @@ const GAME_META: Record<string, { title: string; desc: string; hasRoundCount: bo
   },
   hol: {
     title: "Higher or Lower",
-    desc: "Two items are shown without their values. Vote whether the right one is higher or lower than the left. Correct voters score, then the chain continues.",
+    desc: "Two items are shown; only the left value is known. Vote whether the right value is higher or lower. Correct voters score, then the chain continues.",
     hasRoundCount: false,
     timer: { label: "Voting time", hint: "How long players get to call higher or lower.", scale: 1 },
     ai: { things: "comparisons", placeholder: "A theme, like space or the human body" },

@@ -158,7 +158,7 @@ export type PublicPayload = {
     leftLabel: string;
     leftUnit: string;
     leftCategory: string;
-    leftValue: number | null; // null = first round (hidden until first reveal)
+    leftValue: number | null; // always set now; null only from rooms started before round 1 showed it
     rightLabel: string;
     rightUnit: string;
     rightCategory: string;

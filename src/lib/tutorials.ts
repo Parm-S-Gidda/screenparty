@@ -157,7 +157,7 @@ export const TUTORIALS: Record<string, Record<TutorialHostMode, TutorialStep[]>>
   hol: {
     virtual: [
       { id: "welcome", scene: "welcome", line: "Welcome to Higher or Lower! Here's a quick tutorial before the real game tests your number sense and your ability to resist Googling." },
-      { id: "items", scene: "items", line: "First up, piano keys versus bones in an adult human body, with both numbers hidden. [playfully] Trust those extremely scientific instincts." },
+      { id: "items", scene: "items", line: "First up, piano keys versus bones in an adult human body. The left shows eighty-eight keys, the right stays hidden. [playfully] Trust those extremely scientific instincts." },
       { id: "vote", scene: "vote", line: "On your phone, vote whether the number on the right is higher or lower than the left. Commit to a direction." },
       { id: "reveal", scene: "reveal", line: "The majority said higher and nailed it, earning each majority voter a hundred points. Wrong majority or a tie means zero, even for correct dissenters." },
       { id: "chain", scene: "chain", line: "Next, bones slide left with two hundred six showing, and countries in the world becomes the new challenger. The chain continues." },
@@ -165,7 +165,7 @@ export const TUTORIALS: Record<string, Record<TutorialHostMode, TutorialStep[]>>
     ],
     self: [
       { id: "welcome", scene: "welcome", line: "Welcome to Higher or Lower! First, a speedy tutorial, then ten rounds of pretending your guesses are backed by research." },
-      { id: "items", scene: "items", line: "First up, piano keys versus bones in an adult human body, with both numbers hidden. [playfully] Trust those extremely scientific instincts." },
+      { id: "items", scene: "items", line: "First up, piano keys versus bones in an adult human body. The left shows eighty-eight keys, the right stays hidden. [playfully] Trust those extremely scientific instincts." },
       { id: "vote", scene: "vote", line: "On your phone, vote whether the number on the right is higher or lower than the left. Commit to a direction." },
       { id: "reveal", scene: "reveal", line: "The majority said higher and nailed it, earning each majority voter a hundred points. Wrong majority or a tie means zero, even for correct dissenters." },
       { id: "chain", scene: "chain", line: "Next, bones slide left with two hundred six showing, and countries in the world becomes the new challenger. The chain continues." },

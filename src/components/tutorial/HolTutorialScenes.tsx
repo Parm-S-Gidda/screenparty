@@ -32,7 +32,7 @@ const SCORES = Object.fromEntries(WINNERS.map((id) => [id, HOL_POINTS.correctVot
 export function HolTutorialScene({ scene, hostMode }: SceneProps) {
   const base = { gameType: "hol" as const, hostMode };
   const owner = hostMode === "self";
-  const first = { holRound: round(PIANO, BONES, false) };
+  const first = { holRound: round(PIANO, BONES, true) };
   switch (scene) {
     case "welcome":
       return <TitleCard top="Higher" bottom="or Lower" />;

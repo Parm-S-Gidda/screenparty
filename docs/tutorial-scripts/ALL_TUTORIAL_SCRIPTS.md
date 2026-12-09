@@ -612,7 +612,7 @@ Mode: `self`
 ## Rules the lines must keep true
 
 - Two items on screen, numbers hidden (first round both hidden).
-- Vote on your phone: is the right one higher or lower than the left?
+- Vote on your phone: is the right value higher or lower than the left?
 - The majority vote is the room's answer. If it's right, everyone in the majority scores 100. If it's wrong (or a tie), nobody scores. Being right in the minority scores nothing.
 - Then the right item moves left with its number showing and a new item appears (a chain).
 - Ten rounds; most points wins.
@@ -630,9 +630,9 @@ Mode: `virtual`
 
 ### id: items
 
-- **On screen:** Big screen: Keys on a standard piano VS Bones in an adult human body, both numbers hidden
+- **On screen:** Big screen: Keys on a standard piano VS Bones in an adult human body, left shows 88 keys, right number hidden
 - **Plays:** always
-- **Line:** First up, piano keys versus bones in an adult human body, with both numbers hidden. [playfully] Trust those extremely scientific instincts.
+- **Line:** First up, piano keys versus bones in an adult human body. The left shows eighty-eight keys, the right stays hidden. [playfully] Trust those extremely scientific instincts.
 
 ### id: vote
 
@@ -670,9 +670,9 @@ Mode: `self`
 
 ### id: items
 
-- **On screen:** Big screen: Keys on a standard piano VS Bones in an adult human body, both numbers hidden
+- **On screen:** Big screen: Keys on a standard piano VS Bones in an adult human body, left shows 88 keys, right number hidden
 - **Plays:** always
-- **Line:** First up, piano keys versus bones in an adult human body, with both numbers hidden. [playfully] Trust those extremely scientific instincts.
+- **Line:** First up, piano keys versus bones in an adult human body. The left shows eighty-eight keys, the right stays hidden. [playfully] Trust those extremely scientific instincts.
 
 ### id: vote
 

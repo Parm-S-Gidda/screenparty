@@ -69,7 +69,7 @@ async function handleStart(ctx: Ctx) {
     players.map((p) => ({ session_id: ctx.session.id, player_id: p.id, score: 0 }))
   );
 
-  const payload = roundPayload(picked, 0, null);
+  const payload = roundPayload(picked, 0, picked[0].value); // left value is always shown
   await updateSession(ctx, {
     current_state: "HOL_VOTING",
     current_question_index: 0,
@@ -96,7 +96,7 @@ function roundPayload(
       leftLabel: left.label,
       leftUnit: left.unit,
       leftCategory: left.category,
-      leftValue: knownLeftValue, // null = first round (both hidden)
+      leftValue: knownLeftValue, 
       rightLabel: right.label,
       rightUnit: right.unit,
       rightCategory: right.category,

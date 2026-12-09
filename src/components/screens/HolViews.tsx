@@ -32,33 +32,31 @@ export function HolVotingView({
 
   return (
     <div className="flex w-full flex-col items-center gap-8">
-      <p className="px-pop px-plate font-score text-center text-base uppercase tracking-[0.2em]">Is the right one higher or lower?</p>
+      <p className="px-pop px-plate font-score text-center text-base uppercase tracking-[0.2em]">Is the right value higher or lower?</p>
 
-      <div className="grid w-full max-w-4xl grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 sm:gap-6">
+      {/* both cards stretch to the taller one and share one layout: label, unit, value chip */}
+      <div className="grid w-full max-w-4xl grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-3 sm:gap-6">
         {/* Left item */}
-        <Panel className="px-pop px-stagger flex min-w-0 flex-col items-center gap-2 break-words px-3 py-6 text-center sm:px-6">
+        <Panel className="px-pop px-stagger flex h-full min-w-0 flex-col items-center gap-2 break-words px-3 py-6 text-center sm:px-6">
           <p className="font-score text-xs uppercase tracking-widest" style={{ color: "var(--ink-label)" }}>Left</p>
           <p className="font-display text-2xl leading-tight">{round.leftLabel}</p>
-          {round.leftValue !== null ? (
-            <span className="px-frame font-score mt-2 px-3 py-2 text-base tabular-nums" style={{ background: "var(--mustard)" }}>
-              {round.leftValue.toLocaleString()} {round.leftUnit}
-            </span>
-          ) : (
-            <span className="font-hand mt-2 text-lg" style={{ color: "var(--ink-label)" }}>{round.leftUnit}</span>
-          )}
+          <span className="font-hand mt-auto text-lg" style={{ color: "var(--ink-label)" }}>{round.leftUnit}</span>
+          <span className="px-frame font-score px-3 py-2 text-base tabular-nums" style={{ background: "var(--mustard)" }}>
+            {round.leftValue !== null ? round.leftValue.toLocaleString() : "?"}
+          </span>
         </Panel>
 
         {/* VS */}
-        <div className="px-pop flex flex-col items-center gap-1" style={{ "--i": 1 } as React.CSSProperties}>
+        <div className="px-pop flex flex-col items-center justify-center gap-1" style={{ "--i": 1 } as React.CSSProperties}>
           <span className="font-score text-[32px]" style={{ color: "var(--mustard)" }}>VS</span>
         </div>
 
         {/* Right item */}
-        <div className="px-pop" style={{ "--i": 2 } as React.CSSProperties}>
-        <Panel className="flex min-w-0 flex-col items-center gap-2 break-words px-3 py-6 text-center sm:px-6">
+        <div className="px-pop flex" style={{ "--i": 2 } as React.CSSProperties}>
+        <Panel className="flex w-full min-w-0 flex-col items-center gap-2 break-words px-3 py-6 text-center sm:px-6">
           <p className="font-score text-xs uppercase tracking-widest" style={{ color: "var(--ink-label)" }}>Right</p>
           <p className="font-display text-2xl leading-tight">{round.rightLabel}</p>
-          <span className="font-hand mt-2 text-lg" style={{ color: "var(--ink-label)" }}>{round.rightUnit}</span>
+          <span className="font-hand mt-auto text-lg" style={{ color: "var(--ink-label)" }}>{round.rightUnit}</span>
           <span className="px-frame px-dark font-score px-3 py-2 text-base" style={{ background: "var(--p-ink-3)", color: "var(--mustard)" }}>?</span>
         </Panel>
         </div>
@@ -122,7 +120,8 @@ export function HolRevealView({
 
   return (
     <div className="flex w-full flex-col items-center gap-6">
-      <div className="grid w-full max-w-4xl grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 sm:gap-6">
+      {/* both cards stretch to the taller one and share one layout: label, unit, value chip */}
+      <div className="grid w-full max-w-4xl grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-3 sm:gap-6">
         <Panel className="flex min-w-0 flex-col items-center gap-2 break-words px-3 py-6 text-center sm:px-6">
           <p className="font-display text-xl">{round?.leftLabel}</p>
           <span className="px-frame font-score px-3 py-2 text-2xl tabular-nums" style={{ background: "var(--card-white)" }}>
@@ -224,8 +223,8 @@ export function HolVotePanel({
 
       <p className="font-hand text-center text-lg opacity-80">
         {round?.leftValue !== null
-          ? `Left is ${round?.leftValue?.toLocaleString()} ${round?.leftUnit}, is the right one…`
-          : "Is the right one…"}
+          ? `Left is ${round?.leftValue?.toLocaleString()} ${round?.leftUnit}, is the right value…`
+          : "Is the right value…"}
       </p>
 
       <div className="flex w-full gap-4">
