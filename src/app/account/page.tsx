@@ -10,6 +10,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { SignOutButton } from "@/components/SignOutButton";
 import { AccountPlans } from "@/components/AccountPlans";
 import { BillingNotice } from "@/components/BillingNotice";
+import { PixelSprite } from "@/components/pixel/PixelSprite";
 import {
   BRAND_NAME,
   PLAN_LABELS,
@@ -57,55 +58,60 @@ export default async function AccountPage({
         : "Free forever. Upgrade any time.";
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-5 pb-20 pt-5 md:px-8">
-      <header className="mb-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <Link href="/" className="font-display text-2xl uppercase leading-none md:text-3xl" aria-label={`${BRAND_NAME} home`}>
-          <span style={{ color: "var(--mustard)" }}>{BRAND_NAME.slice(0, 6)}</span>
-          <span style={{ color: "var(--coral)" }}>{BRAND_NAME.slice(6)}</span>
-        </Link>
-        <nav aria-label="Account" className="flex flex-wrap items-center gap-x-6">
-          <Link href="/dashboard" className="link-label" style={{ color: "var(--cream)" }}>
-            Dashboard
+    <div className="pixel site-page site-night flex flex-1 flex-col">
+      <header className="dash-bar">
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-1 px-5 py-2 md:px-8">
+          <Link href="/" className="site-logo font-display flex items-center gap-2 leading-none" aria-label={`${BRAND_NAME} home`}>
+            <PixelSprite avatarId="party" size={32} paused className="px-fixed-size" />
+            <span>
+              <span style={{ color: "var(--p-mustard-2)" }}>{BRAND_NAME.slice(0, 6)}</span>
+              <span style={{ color: "var(--p-coral-2)" }}>{BRAND_NAME.slice(6)}</span>
+            </span>
           </Link>
-          <Link href="/join" className="link-label" style={{ color: "var(--cream)" }}>
-            Join a game
-          </Link>
-          <SignOutButton />
-        </nav>
+          <nav aria-label="Account" className="dash-nav flex flex-wrap items-center">
+            <Link href="/dashboard" className="site-nav-link font-hand">
+              Dashboard
+            </Link>
+            <Link href="/join" className="site-nav-link font-hand">
+              Join a game
+            </Link>
+            <SignOutButton />
+          </nav>
+        </div>
       </header>
 
-      {billing === "success" && <BillingNotice kind="success" />}
-      {billing === "cancelled" && <BillingNotice kind="cancelled" />}
+      <main className="mx-auto w-full max-w-6xl flex-1 px-5 pb-20 pt-8 md:px-8 md:pt-10">
+        {billing === "success" && <BillingNotice kind="success" />}
+        {billing === "cancelled" && <BillingNotice kind="cancelled" />}
 
-      <section aria-labelledby="account-heading" className="mb-12 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-        <div className="flex flex-col gap-2">
-          <h1 id="account-heading" className="font-display text-[clamp(2rem,5vw,3rem)] uppercase leading-[0.95]" style={{ color: "var(--cream)" }}>
-            You&apos;re on <span style={{ color: "var(--mustard)" }}>{planName}</span>
-          </h1>
-          <p className="font-hand text-xl" style={{ color: "var(--cream-muted)" }}>
-            {status}
-          </p>
-        </div>
-        <dl className="flex flex-col md:items-end">
-          <dt className="font-score text-xs uppercase tracking-[0.2em]" style={{ color: "var(--cream-muted)" }}>
-            Signed in as
-          </dt>
-          <dd className="font-hand text-lg" style={{ color: "var(--cream)" }}>
-            {user.email}
-          </dd>
-        </dl>
-      </section>
+        <section aria-labelledby="account-heading" className="mb-12 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+          <div className="flex min-w-0 flex-col gap-3">
+            <h1 id="account-heading" className="font-display dash-h1">
+              You&apos;re on <span style={{ color: "var(--p-mustard-2)" }}>{planName}</span>
+            </h1>
+            <p className="font-hand dash-lede">{status}</p>
+          </div>
+          <dl className="site-tile dash-who flex min-w-0 flex-col gap-2 px-4 py-3">
+            <dt className="font-score dash-label" style={{ color: "var(--p-cream-3)" }}>
+              Signed in as
+            </dt>
+            <dd className="font-hand break-all text-lg leading-tight" style={{ color: "var(--p-cream-1)" }}>
+              {user.email}
+            </dd>
+          </dl>
+        </section>
 
-      <section aria-labelledby="plans-heading">
-        <h2 id="plans-heading" className="font-display mb-6 text-2xl uppercase" style={{ color: "var(--cream)" }}>
-          Plans
-        </h2>
-        <AccountPlans
-          subscribedTier={subscribedTier}
-          dayPassUntil={profile?.day_pass_expires_at ?? null}
-          passActive={hasDayPass}
-        />
-      </section>
-    </main>
+        <section aria-labelledby="plans-heading">
+          <h2 id="plans-heading" className="font-display dash-h2 mb-6">
+            Plans
+          </h2>
+          <AccountPlans
+            subscribedTier={subscribedTier}
+            dayPassUntil={profile?.day_pass_expires_at ?? null}
+            passActive={hasDayPass}
+          />
+        </section>
+      </main>
+    </div>
   );
 }

@@ -51,11 +51,11 @@ export function BillingNotice({ kind }: { kind: "success" | "cancelled" }) {
   return (
     <div
       role="status"
-      className="panel-paper mb-6 flex items-center gap-3 px-4 py-3"
-      style={{ background: success ? "var(--teal)" : "var(--cream)" }}
+      className="px-frame dash-notice mb-8 flex items-center gap-3 px-4 py-3"
+      data-kind={kind}
     >
-      <span aria-hidden className="h-3 w-3 shrink-0 rounded-full border-2" style={{ borderColor: "var(--ink)", background: success ? "var(--cream)" : "var(--paper)" }} />
-      <p className="font-hand text-lg leading-snug" style={{ color: "var(--ink)" }}>
+      <span aria-hidden className="dash-notice-dot shrink-0" />
+      <p className="font-hand text-lg leading-snug">
         {success ? "Payment received. Activating your plan…" : "Checkout cancelled, no changes made."}
       </p>
     </div>

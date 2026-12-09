@@ -18,6 +18,7 @@ import {
 import { SignOutButton } from "@/components/SignOutButton";
 import { BillingNotice } from "@/components/BillingNotice";
 import { GameCardDeck } from "@/components/GameCardDeck";
+import { PixelSprite } from "@/components/pixel/PixelSprite";
 
 export default async function DashboardPage({
   searchParams,
@@ -80,138 +81,133 @@ export default async function DashboardPage({
   ];
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-5 pb-20 pt-5 md:px-8">
-      <header className="mb-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <Link href="/" className="font-display text-2xl uppercase leading-none md:text-3xl" aria-label={`${BRAND_NAME} home`}>
-          <span style={{ color: "var(--mustard)" }}>{BRAND_NAME.slice(0, 6)}</span>
-          <span style={{ color: "var(--coral)" }}>{BRAND_NAME.slice(6)}</span>
-        </Link>
-        <nav aria-label="Dashboard" className="flex flex-wrap items-center gap-x-6">
-          <Link href="/store" className="link-label" style={{ color: "var(--cream)" }}>
-            Pack store
+    <div className="pixel site-page site-night flex flex-1 flex-col">
+      <header className="dash-bar">
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-1 px-5 py-2 md:px-8">
+          <Link href="/" className="site-logo font-display flex items-center gap-2 leading-none" aria-label={`${BRAND_NAME} home`}>
+            <PixelSprite avatarId="party" size={32} paused className="px-fixed-size" />
+            <span>
+              <span style={{ color: "var(--p-mustard-2)" }}>{BRAND_NAME.slice(0, 6)}</span>
+              <span style={{ color: "var(--p-coral-2)" }}>{BRAND_NAME.slice(6)}</span>
+            </span>
           </Link>
-          <Link href="/store/library" className="link-label" style={{ color: "var(--cream)" }}>
-            My packs
-          </Link>
-          <Link href="/account" className="link-label" style={{ color: "var(--cream)" }}>
-            Account
-          </Link>
-          <Link href="/join" className="link-label" style={{ color: "var(--cream)" }}>
-            Join a game
-          </Link>
-          <SignOutButton />
-        </nav>
+          <nav aria-label="Dashboard" className="dash-nav flex flex-wrap items-center">
+            <Link href="/store" className="site-nav-link font-hand">
+              Pack store
+            </Link>
+            <Link href="/store/library" className="site-nav-link font-hand">
+              My packs
+            </Link>
+            <Link href="/account" className="site-nav-link font-hand">
+              Account
+            </Link>
+            <Link href="/join" className="site-nav-link font-hand">
+              Join a game
+            </Link>
+            <SignOutButton />
+          </nav>
+        </div>
       </header>
 
-      {billing === "success" && <BillingNotice kind="success" />}
-      {billing === "cancelled" && <BillingNotice kind="cancelled" />}
+      <main className="mx-auto w-full max-w-6xl flex-1 px-5 pb-20 pt-8 md:px-8 md:pt-10">
+        {billing === "success" && <BillingNotice kind="success" />}
+        {billing === "cancelled" && <BillingNotice kind="cancelled" />}
 
-      {/* a live room is the fastest way back into the party, so it leads */}
-      {activeRooms.length > 0 && (
-        <section aria-labelledby="live-heading" className="mb-12">
-          <h2 id="live-heading" className="font-display mb-4 text-2xl uppercase" style={{ color: "var(--cream)" }}>
-            {activeRooms.length === 1 ? "Your room is live" : "Your live rooms"}
-          </h2>
-          <ul className="flex flex-col gap-4">
-            {activeRooms.map((room, i) => (
-              <li key={room.id} className="panel flex flex-wrap items-center justify-between gap-4 px-5 py-4">
-                <div className="flex items-center gap-5">
-                  <div className="flex flex-col">
-                    <span className="font-score text-xs uppercase tracking-[0.2em]" style={{ color: "var(--ink-label)" }}>
-                      Room code
-                    </span>
-                    <span className="font-display text-4xl leading-none tracking-[0.15em]" style={{ color: "var(--ink)" }}>
-                      {room.room_code}
+        {/* a live room is the fastest way back into the party, so it leads */}
+        {activeRooms.length > 0 && (
+          <section aria-labelledby="live-heading" className="mb-12">
+            <h2 id="live-heading" className="font-display dash-h2 mb-5">
+              <span aria-hidden className="dash-onair font-score">On air</span>
+              {activeRooms.length === 1 ? "Your room is live" : "Your live rooms"}
+            </h2>
+            <ul className="flex flex-col gap-5">
+              {activeRooms.map((room, i) => (
+                <li key={room.id} className="panel dash-room flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+                    <div className="flex flex-col gap-2">
+                      <span className="font-score dash-label">Room code</span>
+                      <span className="font-score dash-code">{room.room_code}</span>
+                    </div>
+                    <span className="px-badge font-score dash-status" data-live={room.status === "lobby" ? "lobby" : "game"}>
+                      <span aria-hidden className="dash-status-dot" />
+                      {room.status === "lobby" ? "In the lobby" : "Game on"}
                     </span>
                   </div>
-                  <span className="chip">
-                    <span
-                      aria-hidden
-                      className="mr-2 inline-block h-2.5 w-2.5 rounded-full"
-                      style={{ background: room.status === "lobby" ? "var(--leaf)" : "var(--tomato)" }}
-                    />
-                    {room.status === "lobby" ? "In the lobby" : "Game on"}
-                  </span>
-                </div>
-                <Link
-                  href={`/screen/${room.room_code}`}
-                  className="btn-rough px-6 py-2.5 text-lg"
-                  style={i === 0 ? undefined : { background: "var(--ink)", color: "var(--cream)" }}
-                >
-                  Open big screen
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+                  <Link
+                    href={`/screen/${room.room_code}`}
+                    className={`px-btn site-btn max-sm:w-full ${i === 0 ? "" : "site-btn--ink"}`}
+                  >
+                    Open big screen
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
-      <div className="mb-8 flex flex-col gap-1">
-        <h1 className="font-display text-[clamp(2rem,5vw,3rem)] uppercase leading-[0.95]" style={{ color: "var(--cream)" }}>
-          What are we <span style={{ color: "var(--mustard)" }}>playing?</span>
-        </h1>
-        <p className="font-hand text-xl" style={{ color: "var(--cream-muted)" }}>
-          Pick a game to set up a room. You&apos;ll get a code for everyone to join.
-        </p>
-      </div>
+        <div className="mb-8 flex flex-col gap-3">
+          <h1 className="font-display dash-h1">
+            What are we <span style={{ color: "var(--p-mustard-2)" }}>playing?</span>
+          </h1>
+          <p className="font-hand dash-lede">
+            Pick a game to set up a room. You&apos;ll get a code for everyone to join.
+          </p>
+        </div>
 
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-12">
-        <section aria-label="Games">
-          <GameCardDeck />
-        </section>
+        <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-12">
+          <section aria-label="Games">
+            <GameCardDeck />
+          </section>
 
-        <aside aria-label="Your plan" className="flex flex-col gap-6 lg:sticky lg:top-6 lg:h-fit">
-          <div className="panel-paper panel-grain flex flex-col gap-5 p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="font-score text-xs uppercase tracking-[0.2em]" style={{ color: "var(--ink-label)" }}>
-                  Your plan
-                </p>
-                <p className="font-display text-2xl leading-tight" style={{ color: "var(--ink)" }}>
-                  {planName}
-                </p>
-                {hasDayPass && profile?.day_pass_expires_at && (
-                  <p className="font-hand text-base" style={{ color: "var(--ink-label)" }}>
-                    Ends {new Date(profile.day_pass_expires_at).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}
+          <aside aria-label="Your plan" className="flex flex-col gap-6 lg:sticky lg:top-6 lg:h-fit">
+            <div className="panel dash-plan flex flex-col gap-5 p-5">
+              <div className="flex items-center gap-3">
+                <PixelSprite avatarId="wizard" size={64} paused className="px-fixed-size shrink-0" />
+                <div className="min-w-0">
+                  <p className="font-score dash-label">Your plan</p>
+                  <p className="font-display mt-1 text-2xl leading-tight" style={{ color: "var(--p-ink-4)" }}>
+                    {planName}
                   </p>
-                )}
+                  {hasDayPass && profile?.day_pass_expires_at && (
+                    <p className="font-hand text-base" style={{ color: "var(--p-cream-5)" }}>
+                      Ends {new Date(profile.day_pass_expires_at).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}
+                    </p>
+                  )}
+                </div>
               </div>
+
+              <dl className="site-dots flex flex-col gap-4" style={{ ["--dots" as string]: "var(--p-cream-4)" }}>
+                {meters.map((m) => {
+                  const pct = m.max > 0 ? Math.min(100, Math.round((m.used / m.max) * 100)) : 0;
+                  const full = m.used >= m.max;
+                  const lit = Math.round(pct / 10);
+                  return (
+                    <div key={m.label} className="flex flex-col gap-2">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <dt className="font-hand text-lg leading-tight" style={{ color: "var(--p-ink-2)" }}>
+                          {m.label} <span style={{ color: "var(--p-cream-5)" }}>{m.when}</span>
+                        </dt>
+                        <dd className="font-score dash-count" style={{ color: full ? "var(--p-tomato-4)" : "var(--p-ink-4)" }}>
+                          {m.used}/{m.max}
+                        </dd>
+                      </div>
+                      <div aria-hidden className="px-bar" data-tone={full ? "low" : "ok"}>
+                        {Array.from({ length: 10 }, (_, s) => (
+                          <span key={s} className="px-bar-seg" data-on={s < lit || undefined} />
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </dl>
+
+              <Link href="/account" className="px-btn site-btn site-btn--ink dash-plan-btn w-full">
+                {subscribed || hasDayPass ? "Manage plan" : "Need a bigger room? Upgrade"}
+              </Link>
             </div>
-
-            <dl className="flex flex-col gap-4">
-              {meters.map((m) => {
-                const pct = m.max > 0 ? Math.min(100, Math.round((m.used / m.max) * 100)) : 0;
-                const full = m.used >= m.max;
-                return (
-                  <div key={m.label} className="flex flex-col gap-1.5">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <dt className="font-hand text-lg leading-tight" style={{ color: "var(--ink-body)" }}>
-                        {m.label} <span style={{ color: "var(--ink-label)" }}>{m.when}</span>
-                      </dt>
-                      <dd className="font-score whitespace-nowrap text-base tabular-nums" style={{ color: full ? "var(--error-red)" : "var(--ink)" }}>
-                        {m.used} / {m.max}
-                      </dd>
-                    </div>
-                    <div aria-hidden className="h-3 overflow-hidden rounded-full border-2" style={{ borderColor: "var(--ink)", background: "var(--card-white)" }}>
-                      <div className="h-full" style={{ width: `${pct}%`, background: full ? "var(--tomato)" : "var(--teal)" }} />
-                    </div>
-                  </div>
-                );
-              })}
-            </dl>
-
-
-            <Link
-              href="/account"
-              className="font-score text-center text-sm uppercase tracking-[0.12em] underline decoration-2 underline-offset-4"
-              style={{ color: "var(--ink)" }}
-            >
-              {subscribed || hasDayPass ? "Manage plan" : "Need a bigger room? Upgrade"}
-            </Link>
-          </div>
-
-        </aside>
-      </div>
-    </main>
+          </aside>
+        </div>
+      </main>
+    </div>
   );
 }

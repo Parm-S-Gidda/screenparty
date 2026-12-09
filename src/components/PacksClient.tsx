@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { IconStar, IconX } from "@/components/pixel/icons";
+import { PixelSprite } from "@/components/pixel/PixelSprite";
 
 type Pack = {
   id: string;
@@ -81,29 +83,31 @@ export function PacksClient({ packs: initial, canCreate, canAiGenerate }: Props)
   return (
     <div>
       {error && (
-        <div className="mb-4 rounded-xl border-2 border-[var(--destructive)] bg-[var(--destructive)]/10 p-3 text-sm text-[var(--destructive)]">
+        <div role="alert" className="px-frame dash-error font-hand mb-6 p-3 text-lg">
           {error}
         </div>
       )}
 
       {/* AI Generate modal */}
       {showGen && (
-        <div className="panel mb-6 overflow-hidden">
-          <div className="border-b-2 border-current p-4">
-            <p className="font-display text-lg uppercase tracking-wide">AI Generate Pack</p>
-            <p className="mt-1 text-xs opacity-60">Enter a topic and we&apos;ll write the questions.</p>
+        <div className="panel mb-8">
+          <div className="dash-panel-head p-4">
+            <p className="font-display text-xl" style={{ color: "var(--p-ink-4)" }}>AI generate a pack</p>
+            <p className="font-hand mt-1 text-lg" style={{ color: "var(--p-ink-2)" }}>Enter a topic and we&apos;ll write the questions.</p>
           </div>
-          <div className="space-y-3 p-4">
+          <div className="flex flex-col gap-4 p-4">
             <input
-              className="w-full rounded-xl border-2 border-current bg-transparent px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[var(--primary)]"
+              aria-label="Topic"
+              className="px-input w-full px-3 py-2 text-lg"
               placeholder="Topic (e.g. 90s movies, world capitals, science…)"
               value={genTopic}
               onChange={(e) => setGenTopic(e.target.value)}
               maxLength={100}
             />
-            <div className="flex gap-3">
+            <div className="flex flex-col gap-4 sm:flex-row">
               <select
-                className="flex-1 rounded-xl border-2 border-current bg-transparent px-3 py-2 text-sm"
+                aria-label="Number of questions"
+                className="px-input flex-1 px-3 py-2 text-lg"
                 value={genCount}
                 onChange={(e) => setGenCount(Number(e.target.value))}
               >
@@ -112,7 +116,8 @@ export function PacksClient({ packs: initial, canCreate, canAiGenerate }: Props)
                 ))}
               </select>
               <select
-                className="flex-1 rounded-xl border-2 border-current bg-transparent px-3 py-2 text-sm"
+                aria-label="Difficulty"
+                className="px-input flex-1 px-3 py-2 text-lg"
                 value={genDiff}
                 onChange={(e) => setGenDiff(e.target.value)}
               >
@@ -122,17 +127,17 @@ export function PacksClient({ packs: initial, canCreate, canAiGenerate }: Props)
                 <option value="hard">Hard</option>
               </select>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-4">
               <button
                 onClick={generatePack}
                 disabled={generating || !genTopic.trim()}
-                className="btn-rough flex-1 py-2 text-sm font-semibold disabled:opacity-40"
+                className="px-btn site-btn flex-1"
               >
                 {generating ? "Generating…" : "Generate"}
               </button>
               <button
                 onClick={() => setShowGen(false)}
-                className="rounded-xl border-2 border-current px-4 py-2 text-sm opacity-60 hover:opacity-100"
+                className="px-btn site-btn site-btn--cream"
               >
                 Cancel
               </button>
@@ -143,41 +148,45 @@ export function PacksClient({ packs: initial, canCreate, canAiGenerate }: Props)
 
       {/* Create new pack inline form */}
       {creating && (
-        <div className="panel mb-4 overflow-hidden">
-          <div className="flex gap-2 p-4">
+        <div className="panel mb-8">
+          <div className="flex flex-wrap gap-4 p-4">
             <input
               autoFocus
-              className="flex-1 rounded-xl border-2 border-current bg-transparent px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[var(--primary)]"
+              aria-label="Pack title"
+              className="px-input min-w-0 flex-1 basis-48 px-3 py-2 text-lg"
               placeholder="Pack title"
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && createPack()}
               maxLength={60}
             />
-            <button
-              onClick={createPack}
-              disabled={busy || !newTitle.trim()}
-              className="btn-rough px-4 py-2 text-sm font-semibold disabled:opacity-40"
-            >
-              {busy ? "Creating…" : "Create"}
-            </button>
-            <button
-              onClick={() => { setCreating(false); setNewTitle(""); }}
-              className="rounded-xl border-2 border-current px-3 py-2 text-sm opacity-60 hover:opacity-100"
-            >
-              ✕
-            </button>
+            <div className="flex gap-4">
+              <button
+                onClick={createPack}
+                disabled={busy || !newTitle.trim()}
+                className="px-btn site-btn"
+              >
+                {busy ? "Creating…" : "Create"}
+              </button>
+              <button
+                aria-label="Cancel"
+                onClick={() => { setCreating(false); setNewTitle(""); }}
+                className="px-btn site-btn site-btn--cream dash-icon-btn"
+              >
+                <IconX size={16} />
+              </button>
+            </div>
           </div>
         </div>
       )}
 
       {/* Action row */}
       {!creating && !showGen && (
-        <div className="mb-4 flex gap-2">
+        <div className="mb-8 flex flex-wrap gap-4">
           {canCreate && (
             <button
               onClick={() => setCreating(true)}
-              className="btn-rough px-4 py-2 text-sm font-semibold"
+              className="px-btn site-btn max-sm:flex-1"
             >
               + Write questions
             </button>
@@ -185,48 +194,49 @@ export function PacksClient({ packs: initial, canCreate, canAiGenerate }: Props)
           {canAiGenerate && (
             <button
               onClick={() => setShowGen(true)}
-              className="rounded-xl border-2 border-current px-4 py-2 text-sm font-semibold opacity-70 hover:opacity-100"
+              className="px-btn site-btn site-btn--ink max-sm:flex-1"
             >
-              ✦ AI generate
+              <IconStar size={16} /> AI generate
             </button>
           )}
           {!canCreate && !canAiGenerate && (
-            <p className="text-sm opacity-50">Upgrade your plan to create more packs.</p>
+            <p className="font-hand text-lg" style={{ color: "var(--p-cream-3)" }}>Upgrade your plan to create more packs.</p>
           )}
         </div>
       )}
 
       {/* Pack list */}
       {packs.length === 0 ? (
-        <div className="panel flex flex-col items-center gap-2 py-12 text-center opacity-50">
-          <p className="text-sm font-semibold">No custom packs yet</p>
-          <p className="text-xs">Write your own questions or let AI generate a pack.</p>
+        <div className="panel flex flex-col items-center gap-3 px-6 py-12 text-center">
+          <PixelSprite avatarId="nerd" size={64} paused className="px-fixed-size" />
+          <p className="font-display text-2xl" style={{ color: "var(--p-ink-4)" }}>No custom packs yet</p>
+          <p className="font-hand text-lg" style={{ color: "var(--p-ink-2)" }}>Write your own questions or let AI generate a pack.</p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <ul className="flex flex-col gap-5">
           {packs.map((p) => (
-            <div key={p.id} className="panel flex items-center justify-between gap-4 p-4">
-              <div className="min-w-0">
-                <p className="truncate font-semibold">{p.title}</p>
-                <p className="text-xs opacity-50">{p.questionCount} question{p.questionCount !== 1 ? "s" : ""}</p>
+            <li key={p.id} className="panel flex flex-wrap items-center justify-between gap-4 p-4">
+              <div className="min-w-0 flex-1">
+                <p className="font-display truncate text-xl" style={{ color: "var(--p-ink-4)" }}>{p.title}</p>
+                <p className="font-hand text-lg" style={{ color: "var(--p-cream-5)" }}>{p.questionCount} question{p.questionCount !== 1 ? "s" : ""}</p>
               </div>
-              <div className="flex shrink-0 gap-2">
+              <div className="flex shrink-0 gap-4">
                 <a
                   href={`/dashboard/packs/${p.id}`}
-                  className="btn-rough px-3 py-1.5 text-xs font-semibold"
+                  className="px-btn site-btn site-btn--sm"
                 >
                   Edit
                 </a>
                 <button
                   onClick={() => deletePack(p.id)}
-                  className="rounded-xl border-2 border-current px-3 py-1.5 text-xs opacity-50 hover:opacity-100 hover:text-[var(--destructive)] hover:border-[var(--destructive)]"
+                  className="px-btn site-btn site-btn--cream site-btn--sm dash-danger"
                 >
                   Delete
                 </button>
               </div>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </div>
   );

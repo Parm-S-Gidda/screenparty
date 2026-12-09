@@ -40,13 +40,15 @@ export default async function PackEditorPage({
   if (!pack || pack.host_user_id !== user.id) notFound();
 
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 px-4 pb-10 pt-6">
-      <BackLink href="/dashboard/packs" label="my packs" className="mb-4" />
-      <PackEditorClient
-        pack={{ id: pack.id, title: pack.title, description: pack.description ?? "" }}
-        initialQuestions={questions ?? []}
-        maxQuestions={CUSTOM_PACK_QUESTION_MAX}
-      />
-    </main>
+    <div className="pixel site-page site-night flex flex-1 flex-col">
+      <main className="mx-auto w-full max-w-2xl flex-1 px-5 pb-16 pt-6 md:pt-10">
+        <BackLink href="/dashboard/packs" label="my packs" className="dash-back mb-6" />
+        <PackEditorClient
+          pack={{ id: pack.id, title: pack.title, description: pack.description ?? "" }}
+          initialQuestions={questions ?? []}
+          maxQuestions={CUSTOM_PACK_QUESTION_MAX}
+        />
+      </main>
+    </div>
   );
 }

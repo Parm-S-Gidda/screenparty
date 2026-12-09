@@ -8,8 +8,7 @@ export function SignOutButton() {
   return (
     <button
       type="button"
-      className="link-label focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[var(--mustard)]"
-      style={{ color: "var(--cream-muted)" }}
+      className="site-nav-link dash-signout font-hand"
       onClick={async () => {
         await createClient().auth.signOut();
         router.push("/");

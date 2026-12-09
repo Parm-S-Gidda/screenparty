@@ -36,26 +36,41 @@ export default async function PacksPage() {
     questionCount: countOf.get(p.id) ?? 0,
   }));
 
-  return (
-    <main className="mx-auto w-full max-w-2xl flex-1 px-4 pb-10 pt-6">
-      <BackLink href="/dashboard" label="dashboard" className="mb-4" />
-      <div className="mb-6 flex items-start justify-between gap-4">
-        <div>
-          <h1 className="font-display text-4xl uppercase tracking-wide">My Packs</h1>
-          <p className="mt-1 text-sm opacity-60">
-            {packsWithCounts.length} / {tierLimits.customPacksMax} packs
-          </p>
-        </div>
-        <Link href="/dashboard/packs/new" className="btn-rough px-4 py-2 text-sm font-semibold">
-          + New Pack
-        </Link>
-      </div>
+  const used = packsWithCounts.length;
+  const max = tierLimits.customPacksMax;
+  const lit = max > 0 ? Math.min(10, Math.round((used / max) * 10)) : 0;
 
-      <PacksClient
-        packs={packsWithCounts}
-        canCreate={packsWithCounts.length < tierLimits.customPacksMax}
-        canAiGenerate={tierLimits.aiPackGenPerMonth > 0}
-      />
-    </main>
+  return (
+    <div className="pixel site-page site-night flex flex-1 flex-col">
+      <main className="mx-auto w-full max-w-2xl flex-1 px-5 pb-16 pt-6 md:pt-10">
+        <BackLink href="/dashboard" label="dashboard" className="dash-back mb-6" />
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-x-4 gap-y-5">
+          <div className="flex min-w-0 flex-col gap-3">
+            <h1 className="font-display dash-h1">
+              My <span style={{ color: "var(--p-mustard-2)" }}>Packs</span>
+            </h1>
+            <div className="flex items-center gap-3">
+              <div aria-hidden className="px-bar dash-mini-bar" data-tone={used >= max ? "low" : "ok"}>
+                {Array.from({ length: 10 }, (_, s) => (
+                  <span key={s} className="px-bar-seg" data-on={s < lit || undefined} />
+                ))}
+              </div>
+              <p className="font-score dash-count" style={{ color: "var(--p-cream-2)" }}>
+                {used} / {max} packs
+              </p>
+            </div>
+          </div>
+          <Link href="/dashboard/packs/new" className="px-btn site-btn site-btn--teal max-sm:w-full">
+            + New Pack
+          </Link>
+        </div>
+
+        <PacksClient
+          packs={packsWithCounts}
+          canCreate={packsWithCounts.length < tierLimits.customPacksMax}
+          canAiGenerate={tierLimits.aiPackGenPerMonth > 0}
+        />
+      </main>
+    </div>
   );
 }

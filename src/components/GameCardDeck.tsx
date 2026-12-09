@@ -2,7 +2,8 @@
 
 // Dashboard game picker: one paper card per game, the whole card is the
 // action. A short lift-and-press plays before navigating (skipped under
-// reduced motion).
+// reduced motion). On the pixel dashboard the cards stay cartoon
+// (.cartoon-island, see site.css).
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -12,7 +13,7 @@ import { AVAILABLE_GAMES } from "@/lib/games";
 
 export function GameCardDeck() {
   return (
-    <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+    <ul className="cartoon-island grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
       {AVAILABLE_GAMES.map((game, i) => (
         <GameCard key={game.slug} game={game} index={i} />
       ))}

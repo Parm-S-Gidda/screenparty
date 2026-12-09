@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { IconX } from "@/components/pixel/icons";
+import { PixelSprite } from "@/components/pixel/PixelSprite";
 
 type Question = {
   id: string;
@@ -105,41 +107,41 @@ export function PackEditorClient({ pack: initial, initialQuestions, maxQuestions
   return (
     <div>
       {/* Pack title */}
-      <div className="panel mb-6 overflow-hidden">
-        <div className="p-4">
-          <p className="font-display mb-2 text-xs uppercase tracking-widest opacity-40">Pack Title</p>
-          <div className="flex gap-2">
-            <input
-              className="flex-1 rounded-xl border-2 border-current bg-transparent px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[var(--primary)]"
-              value={packTitle}
-              onChange={(e) => setPackTitle(e.target.value)}
-              onBlur={saveTitle}
-              onKeyDown={(e) => e.key === "Enter" && saveTitle()}
-              maxLength={60}
-            />
-            {savingTitle && <span className="self-center text-xs opacity-40">Saving…</span>}
-          </div>
+      <div className="panel mb-8 p-4">
+        <label htmlFor="pack-title" className="font-score dash-label mb-3 block">Pack title</label>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <input
+            id="pack-title"
+            className="px-input min-w-0 flex-1 px-3 py-2 text-xl"
+            value={packTitle}
+            onChange={(e) => setPackTitle(e.target.value)}
+            onBlur={saveTitle}
+            onKeyDown={(e) => e.key === "Enter" && saveTitle()}
+            maxLength={60}
+          />
+          {savingTitle && <span role="status" className="font-hand text-lg" style={{ color: "var(--p-cream-5)" }}>Saving…</span>}
         </div>
       </div>
 
       {/* Question editor form */}
       {editing && (
-        <div className="panel mb-6 overflow-hidden">
-          <div className="border-b-2 border-current p-4">
-            <p className="font-display text-sm uppercase tracking-widest">
-              {editing === "new" ? "Add Question" : "Edit Question"}
+        <div className="panel mb-8">
+          <div className="dash-panel-head p-4">
+            <p className="font-display text-xl" style={{ color: "var(--p-ink-4)" }}>
+              {editing === "new" ? "Add question" : "Edit question"}
             </p>
           </div>
-          <div className="space-y-3 p-4">
+          <div className="flex flex-col gap-4 p-4">
             {error && (
-              <p className="rounded-lg border border-[var(--destructive)] bg-[var(--destructive)]/10 px-3 py-2 text-xs text-[var(--destructive)]">
+              <p role="alert" className="px-frame dash-error font-hand px-3 py-2 text-lg">
                 {error}
               </p>
             )}
             <div>
-              <label className="mb-1 block text-xs opacity-50">Question</label>
+              <label htmlFor="q-text" className="dash-field-label font-hand mb-2 block">Question</label>
               <textarea
-                className="w-full rounded-xl border-2 border-current bg-transparent px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[var(--primary)] resize-none"
+                id="q-text"
+                className="px-input w-full resize-none px-3 py-2 text-lg"
                 rows={2}
                 placeholder="What is…"
                 value={draft.question_text}
@@ -148,9 +150,10 @@ export function PackEditorClient({ pack: initial, initialQuestions, maxQuestions
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs opacity-50">Correct Answer</label>
+              <label htmlFor="q-answer" className="dash-field-label font-hand mb-2 block">Correct answer</label>
               <input
-                className="w-full rounded-xl border-2 border-current bg-transparent px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                id="q-answer"
+                className="px-input w-full px-3 py-2 text-lg"
                 placeholder="The exact answer"
                 value={draft.correct_answer}
                 onChange={(e) => setDraft((d) => ({ ...d, correct_answer: e.target.value }))}
@@ -158,9 +161,10 @@ export function PackEditorClient({ pack: initial, initialQuestions, maxQuestions
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs opacity-50">Also Accept (one per line, optional)</label>
+              <label htmlFor="q-alts" className="dash-field-label font-hand mb-2 block">Also accept (one per line, optional)</label>
               <textarea
-                className="w-full rounded-xl border-2 border-current bg-transparent px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[var(--primary)] resize-none"
+                id="q-alts"
+                className="px-input w-full resize-none px-3 py-2 text-lg"
                 rows={2}
                 placeholder={"alternate spelling\nshorthand"}
                 value={draft.accepted_answers.join("\n")}
@@ -176,34 +180,33 @@ export function PackEditorClient({ pack: initial, initialQuestions, maxQuestions
                 }
               />
             </div>
-            <div>
-              <label className="mb-1 block text-xs opacity-50">Difficulty</label>
-              <div className="flex gap-2">
+            <div role="group" aria-labelledby="q-diff">
+              <p id="q-diff" className="dash-field-label font-hand mb-2">Difficulty</p>
+              <div className="flex gap-3">
                 {["easy", "medium", "hard"].map((d) => (
                   <button
                     key={d}
                     type="button"
+                    aria-pressed={draft.difficulty === d}
                     onClick={() => setDraft((x) => ({ ...x, difficulty: d }))}
-                    className={`flex-1 rounded-xl border-2 border-current py-2 text-xs font-semibold capitalize transition-colors ${
-                      draft.difficulty === d ? "bg-[var(--ink)] text-[var(--cream)]" : "opacity-50 hover:opacity-80"
-                    }`}
+                    className={`px-btn site-btn site-btn--sm flex-1 capitalize ${draft.difficulty === d ? "site-btn--ink" : "site-btn--cream"}`}
                   >
                     {d}
                   </button>
                 ))}
               </div>
             </div>
-            <div className="flex gap-2 pt-1">
+            <div className="flex flex-wrap gap-4 pt-1">
               <button
                 onClick={saveQuestion}
                 disabled={busy || !draft.question_text.trim() || !draft.correct_answer.trim()}
-                className="btn-rough flex-1 py-2 text-sm font-semibold disabled:opacity-40"
+                className="px-btn site-btn flex-1"
               >
-                {busy ? "Saving…" : "Save Question"}
+                {busy ? "Saving…" : "Save question"}
               </button>
               <button
                 onClick={() => { setEditing(null); setDraft(BLANK_Q()); setError(null); }}
-                className="rounded-xl border-2 border-current px-4 py-2 text-sm opacity-60 hover:opacity-100"
+                className="px-btn site-btn site-btn--cream"
               >
                 Cancel
               </button>
@@ -216,47 +219,49 @@ export function PackEditorClient({ pack: initial, initialQuestions, maxQuestions
       {!editing && questions.length < maxQuestions && (
         <button
           onClick={startNew}
-          className="btn-rough mb-4 w-full py-2 text-sm font-semibold"
+          className="px-btn site-btn mb-8 w-full"
         >
-          + Add Question
+          + Add question
         </button>
       )}
       {!editing && questions.length >= maxQuestions && (
-        <p className="mb-4 text-center text-xs opacity-40">Pack is full ({maxQuestions} questions max)</p>
+        <p className="font-hand mb-8 text-center text-lg" style={{ color: "var(--p-cream-3)" }}>Pack is full ({maxQuestions} questions max)</p>
       )}
 
       {/* Question list */}
-      <div className="space-y-2">
+      <div className="flex flex-col gap-5">
         {questions.length === 0 && !editing && (
-          <div className="panel flex items-center justify-center py-10 text-sm opacity-40">
-            No questions yet — add one above.
+          <div className="panel flex flex-col items-center gap-3 px-6 py-10 text-center">
+            <PixelSprite avatarId="nerd" size={64} paused className="px-fixed-size" />
+            <p className="font-hand text-lg" style={{ color: "var(--p-ink-2)" }}>No questions yet. Add one above.</p>
           </div>
         )}
         {questions.map((q, i) => (
           <div key={q.id} className="panel flex items-start gap-3 p-4">
-            <span className="font-score mt-0.5 shrink-0 text-xs opacity-40">{i + 1}.</span>
+            <span className="site-num font-score shrink-0">{i + 1}</span>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium leading-snug">{q.question_text}</p>
-              <p className="mt-1 text-xs opacity-60">
-                <span className="font-semibold">A:</span> {q.correct_answer}
+              <p className="font-hand break-words text-lg leading-snug" style={{ color: "var(--p-ink-4)" }}>{q.question_text}</p>
+              <p className="font-hand mt-1 break-words text-base" style={{ color: "var(--p-ink-2)" }}>
+                <span style={{ color: "var(--p-ink-4)" }}>A:</span> {q.correct_answer}
                 {q.accepted_answers.length > 0 && (
-                  <span className="opacity-60"> +{q.accepted_answers.length} alt</span>
+                  <span style={{ color: "var(--p-cream-5)" }}> +{q.accepted_answers.length} alt</span>
                 )}
-                <span className="ml-2 opacity-40">{DIFF_LABEL[q.difficulty]}</span>
+                <span className="ml-2" style={{ color: "var(--p-cream-5)" }}>{DIFF_LABEL[q.difficulty]}</span>
               </p>
             </div>
-            <div className="flex shrink-0 gap-1">
+            <div className="flex shrink-0 flex-col gap-3 sm:flex-row">
               <button
                 onClick={() => startEdit(q)}
-                className="rounded-lg border border-current px-2 py-1 text-xs opacity-50 hover:opacity-100"
+                className="px-btn site-btn site-btn--cream site-btn--sm"
               >
                 Edit
               </button>
               <button
+                aria-label={`Delete question ${i + 1}`}
                 onClick={() => deleteQuestion(q.id)}
-                className="rounded-lg border border-current px-2 py-1 text-xs opacity-40 hover:opacity-100 hover:text-[var(--destructive)]"
+                className="px-btn site-btn site-btn--cream site-btn--sm dash-icon-btn dash-danger"
               >
-                ✕
+                <IconX size={16} />
               </button>
             </div>
           </div>

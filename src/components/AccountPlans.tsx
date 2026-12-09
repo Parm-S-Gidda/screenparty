@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { LIMITS, type PlanTier } from "@/lib/constants";
 import type { PurchasePlan } from "@/lib/billing/stripe";
+import { IconCheck } from "@/components/pixel/icons";
 
 // Plan comparison + upgrade/downgrade actions for the account page.
 // Subscribers change or cancel plans through the Stripe customer portal;
@@ -133,50 +134,42 @@ export function AccountPlans({
   const goKey = CARDS.find((c, i) => i > currentIndex && !actionFor(c).disabled)?.key;
 
   return (
-    <div className="flex flex-col gap-6">
-      <ul className="grid gap-6 pt-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="flex flex-col gap-8">
+      <ul className="grid gap-x-6 gap-y-10 pt-4 sm:grid-cols-2 lg:grid-cols-4">
         {CARDS.map((card) => {
           const action = actionFor(card);
           const isCurrent = card.key === currentKey;
           return (
             <li
               key={card.key}
-              className="panel-paper panel-grain relative flex flex-col gap-4 p-5"
-              style={isCurrent ? { outline: "3px solid var(--mustard)", outlineOffset: "3px" } : undefined}
+              className="panel site-plan relative flex flex-col gap-4 p-5 pt-7"
+              data-current={isCurrent || undefined}
             >
-              {isCurrent && (
-                <span className="chip absolute -top-3.5 left-5" style={{ background: "var(--mustard)", color: "var(--ink)", border: "2px solid var(--ink)" }}>
-                  Your plan
-                </span>
-              )}
+              {isCurrent && <span className="px-badge font-score site-plan-badge">Your plan</span>}
               <div>
-                <h3 className="font-display text-xl" style={{ color: "var(--ink)" }}>
+                <h3 className="font-display text-2xl" style={{ color: "var(--p-ink-4)" }}>
                   {card.title}
                 </h3>
-                <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
-                  <span className="font-score text-3xl tabular-nums" style={{ color: "var(--ink)" }}>
-                    {card.price}
-                  </span>
-                  <span className="font-hand text-lg" style={{ color: "var(--ink-label)" }}>
+                <p className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <span className="font-score site-price">{card.price}</span>
+                  <span className="font-hand text-lg" style={{ color: "var(--p-cream-5)" }}>
                     {card.cadence}
                   </span>
                 </p>
-                <p className="font-hand mt-1 text-lg leading-snug" style={{ color: "var(--ink-body)" }}>
+                <p className="font-hand mt-2 text-lg leading-snug" style={{ color: "var(--p-ink-2)" }}>
                   {card.blurb}
                 </p>
               </div>
-              <ul className="flex flex-1 flex-col gap-1.5 border-t-2 border-dashed pt-4" style={{ borderColor: "rgba(34,31,48,0.25)" }}>
+              <ul className="site-dots flex flex-1 flex-col gap-2" style={{ ["--dots" as string]: "var(--p-cream-4)" }}>
                 {card.features.map((f) => (
-                  <li key={f} className="font-hand flex items-start gap-2.5 text-base leading-snug" style={{ color: "var(--ink-body)" }}>
-                    <svg aria-hidden viewBox="0 0 16 16" className="mt-1 h-3.5 w-3.5 shrink-0" fill="none" stroke="var(--ink)" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M2.5 8.5l3.5 3.5 7.5-8" />
-                    </svg>
+                  <li key={f} className="font-hand flex items-start gap-2.5 text-lg leading-snug" style={{ color: "var(--p-ink-2)" }}>
+                    <IconCheck size={16} className="mt-1 shrink-0" style={{ color: "var(--p-leaf-4)" }} />
                     {f}
                   </li>
                 ))}
               </ul>
               {action.disabled ? (
-                <p className="font-score min-h-11 content-center text-center text-sm uppercase tracking-[0.12em]" style={{ color: "var(--ink-label)" }}>
+                <p className="dash-plan-state font-hand min-h-11 content-center text-center text-lg">
                   {action.label}
                 </p>
               ) : (
@@ -184,8 +177,7 @@ export function AccountPlans({
                   type="button"
                   disabled={busy}
                   onClick={action.onClick}
-                  className="btn-rough px-4 py-2.5 text-lg"
-                  style={card.key === goKey ? undefined : { background: "var(--ink)", color: "var(--cream)" }}
+                  className={`px-btn site-btn w-full ${card.key === goKey ? "" : "site-btn--ink"}`}
                 >
                   {busy ? "One moment…" : action.label}
                 </button>
@@ -196,16 +188,16 @@ export function AccountPlans({
       </ul>
 
       {error && (
-        <p role="alert" className="font-hand rounded-lg border-[3px] px-3 py-2 text-center text-lg" style={{ borderColor: "var(--ink)", background: "var(--cream)", color: "var(--error-red)" }}>
+        <p role="alert" className="px-frame dash-error font-hand px-3 py-2 text-center text-lg">
           {error}
         </p>
       )}
 
       {subscribed && (
-        <div className="panel-paper panel-grain flex flex-col items-start gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="panel flex flex-col items-start gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="font-display text-lg" style={{ color: "var(--ink)" }}>Billing</p>
-            <p className="font-hand text-lg leading-snug" style={{ color: "var(--ink-body)" }}>
+            <p className="font-display text-xl" style={{ color: "var(--p-ink-4)" }}>Billing</p>
+            <p className="font-hand text-lg leading-snug" style={{ color: "var(--p-ink-2)" }}>
               Payment method, invoices and cancelling all live in the Stripe billing portal.
             </p>
           </div>
@@ -213,8 +205,7 @@ export function AccountPlans({
             type="button"
             disabled={busy}
             onClick={() => go("portal")}
-            className="btn-rough shrink-0 px-5 py-2.5 text-lg"
-            style={{ background: "var(--ink)", color: "var(--cream)" }}
+            className="px-btn site-btn site-btn--ink shrink-0 max-sm:w-full"
           >
             Open billing portal
           </button>
