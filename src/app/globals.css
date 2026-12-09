@@ -8,6 +8,9 @@
 @import "../styles/pixel/site.css";
 @import "../styles/pixel/site-pages.css";
 @import "../styles/pixel/site-store.css";
+@import "../styles/pixel/site-auth.css";
+@import "../styles/pixel/site-dashboard.css";
+@import "../styles/pixel/site-setup.css";
 
 @custom-variant dark (&:is(.dark *));
 
