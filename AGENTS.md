@@ -24,14 +24,15 @@ in `layout.tsx`. Reusable pieces live in `src/components/cartoon/` (Mascot with
 expressions, Panel/Tape/TapedLabel/RoundBanner, Stamp, Burst + doodle SVGs,
 TimerBar + PhaseTimerBar (the one countdown line every game uses; durations/AI
 time-outs come from `src/lib/game/phaseTimer.ts`), RoughButton, PlayerStand). `AvatarBadge` renders the SVG Mascot.
-Dashboard/marketing pages must NOT get `.stage`. New game views should compose
+ New game views should compose
 these primitives rather than styling from scratch.
 
 ## In-game pixel-art skin
-The game screens (MainScreen, PlayerScreen, JoinFlow, tutorials) and the website
-home page, PublicNav and PublicFooter (other public pages are being converted
-one by one; site-level styles live in `src/styles/pixel/site.css`) carry
-`.pixel`, which re-skins the cartoon classes as 16-bit pixel art (see
+The game screens (MainScreen, PlayerScreen, JoinFlow, tutorials) and every
+website page (public pages, login/signup, dashboard, account, packs, game setup)
+carry `.pixel`; site-level styles live in `src/styles/pixel/site*.css` (one file
+per page group), and product cards (game cards, store packs) keep the cartoon
+look inside a `.cartoon-island` wrapper. `.pixel` re-skins the cartoon classes as 16-bit pixel art (see
 `docs/PIXEL_ART.md` and `docs/pixel-art/OVERHAUL_SUMMARY.md`). Use palette tokens
 (`var(--p-<ramp>-<1..5>)`), `.px-frame`/`.px-btn`/`.px-plate`/`.px-dim`, pixel
 icons (`src/components/pixel/icons.tsx`), sprite sizes in multiples of 32, and the
