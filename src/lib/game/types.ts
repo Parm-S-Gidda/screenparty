@@ -236,9 +236,9 @@ export type PublicPayload = {
   numGuessing?: {
     examples: { playerId: string; exampleText: string }[];
     openedAt: string; // when the current example opened (its clock)
-    index: number; // the example being placed
+    index?: number; // the example being placed (missing = 0: rounds started before one-at-a-time)
     shown?: NumPlaced; // the current example's result, once locked
-    placed: NumPlaced[]; // earlier examples, already flipped
+    placed?: NumPlaced[]; // earlier examples, already flipped
     // the guesser's picks as they tap, mirrored on the big screen
     live?: { activeId: string; guesses: Record<string, number> };
   };

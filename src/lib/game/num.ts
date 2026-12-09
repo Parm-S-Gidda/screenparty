@@ -205,7 +205,7 @@ async function showCurrent(ctx: Ctx, guessed: number | null) {
   const guessing = payload.numGuessing;
   if (!guessing) throw new GameError(409, "Nothing to place");
   if (guessing.shown) throw new GameError(409, "That one's already placed");
-  const ex = guessing.examples[guessing.index];
+  const ex = guessing.examples[guessing.index ?? 0];
   if (!ex) throw new GameError(409, "Nothing to place");
   const guesserId = (ctx.session.settings.numGuesserOrder ?? [])[ctx.session.current_question_index];
 
@@ -251,7 +251,7 @@ async function handleNextExample(ctx: Ctx, index: number) {
   if (ctx.session.current_state !== "NUM_GUESSING") return;
   const payload = ctx.session.public_payload;
   const guessing = payload.numGuessing;
-  if (!guessing?.shown || guessing.index !== index) return;
+  if (!guessing?.shown || (guessing.index ?? 0) !== index) return;
 
   if (index + 1 >= guessing.examples.length) {
     await revealRound(ctx);
@@ -263,7 +263,7 @@ async function handleNextExample(ctx: Ctx, index: number) {
       numGuessing: {
         ...guessing,
         index: index + 1,
-        placed: [...guessing.placed, guessing.shown],
+        placed: [...(guessing.placed ?? []), guessing.shown],
         shown: undefined,
         live: undefined,
         openedAt: new Date().toISOString(),
@@ -286,7 +286,7 @@ async function handleDraftGuess(ctx: Ctx, examplePlayerId: string, number: numbe
   const payload = ctx.session.public_payload;
   const guessing = payload.numGuessing;
   // only the example being placed, and only until it's locked
-  if (!guessing || guessing.shown || guessing.examples[guessing.index]?.playerId !== examplePlayerId) return;
+  if (!guessing || guessing.shown || guessing.examples[guessing.index ?? 0]?.playerId !== examplePlayerId) return;
 
   await updateSession(ctx, {
     public_payload: {
@@ -310,8 +310,8 @@ async function handleForceReveal(ctx: Ctx) {
   // had picked), or move past one that's already flipped
   const guessing = ctx.session.public_payload.numGuessing;
   if (!guessing) return revealRound(ctx);
-  if (guessing.shown) return handleNextExample(ctx, guessing.index);
-  const current = guessing.examples[guessing.index];
+  if (guessing.shown) return handleNextExample(ctx, guessing.index ?? 0);
+  const current = guessing.examples[guessing.index ?? 0];
   const draft = current && guessing.live?.activeId === current.playerId ? guessing.live.guesses[current.playerId] : undefined;
   await showCurrent(ctx, draft ?? null);
 }

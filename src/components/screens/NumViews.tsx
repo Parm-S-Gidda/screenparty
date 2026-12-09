@@ -247,12 +247,14 @@ export function NumGuessingView({
   if (!round || !guessing) return null;
 
   const guesser = players.find((p) => p.id === round.guesserPlayerId);
-  const ex = guessing.examples[guessing.index];
+  const idx = guessing.index ?? 0;
+  const placed = guessing.placed ?? [];
+  const ex = guessing.examples[idx];
   const shown = guessing.shown;
   const total = guessing.examples.length;
   const live = guessing.live;
   const pick = !shown && ex && live?.activeId === ex.playerId ? live.guesses[ex.playerId] : undefined;
-  const isLast = guessing.index + 1 >= total;
+  const isLast = idx + 1 >= total;
 
   return (
     <div className="flex w-full flex-col items-center gap-6">
@@ -271,7 +273,7 @@ export function NumGuessingView({
       {ex && (
         <div className="flex w-full max-w-2xl flex-col items-center gap-3">
           <p className="px-plate font-score text-xs uppercase tracking-[0.2em]">
-            Answer {guessing.index + 1} of {total}
+            Answer {idx + 1} of {total}
           </p>
           <motion.div
             key={ex.playerId}
@@ -288,9 +290,9 @@ export function NumGuessingView({
         </div>
       )}
 
-      {guessing.placed.length > 0 && (
+      {placed.length > 0 && (
         <ul className="flex max-w-4xl flex-wrap justify-center gap-3" aria-label="Placed so far">
-          {guessing.placed.map((p) => (
+          {placed.map((p) => (
             <li key={p.playerId} className="px-plate font-hand flex items-center gap-2 text-lg">
               <span className="max-w-48 truncate">&ldquo;{p.exampleText}&rdquo;</span>
               <span className="font-score text-xs tabular-nums" style={{ color: "var(--mustard)" }}>
@@ -303,7 +305,7 @@ export function NumGuessingView({
 
       {isOwner && session!.hostMode === "self" &&
         (shown ? (
-          <RoughButton onClick={() => act({ type: "NEXT_NUM_EXAMPLE", index: guessing.index })} className="px-10 py-3 text-2xl">
+          <RoughButton onClick={() => act({ type: "NEXT_NUM_EXAMPLE", index: idx })} className="px-10 py-3 text-2xl">
             {isLast ? "See the results" : "Next answer"}
           </RoughButton>
         ) : (
@@ -619,7 +621,8 @@ export function NumGuessPhone({
   }
 
   const shown = guessing?.shown;
-  const ex = guessing?.examples[guessing.index];
+  const idx = guessing?.index ?? 0;
+  const ex = guessing?.examples[idx];
 
   if (!isGuesser) {
     const name = players.find((p) => p.id === round?.guesserPlayerId)?.username ?? "The guesser";
@@ -641,8 +644,8 @@ export function NumGuessPhone({
   }
 
   const total = guessing.examples.length;
-  const isLast = guessing.index + 1 >= total;
-  const chosen = pick?.index === guessing.index ? pick.n : null;
+  const isLast = idx + 1 >= total;
+  const chosen = pick?.index === idx ? pick.n : null;
 
   async function send(action: GameAction) {
     if (busy) return;
@@ -662,7 +665,7 @@ export function NumGuessPhone({
     <div className="flex flex-col gap-4">
       <PhoneTheme theme={round?.theme} low={round?.scaleLow} high={round?.scaleHigh} />
       <p className="font-score text-center text-xs uppercase tracking-[0.2em]" style={{ color: "var(--cream-muted)" }}>
-        Answer {guessing.index + 1} of {total}
+        Answer {idx + 1} of {total}
       </p>
       <div className="panel-paper px-4 py-4 text-center">
         <p className="font-hand text-2xl leading-snug" style={{ color: "var(--ink)" }}>&ldquo;{ex.exampleText}&rdquo;</p>
@@ -681,7 +684,7 @@ export function NumGuessPhone({
             )}
           </div>
           <PhoneError error={error} />
-          <RoughButton onClick={() => void send({ type: "NEXT_NUM_EXAMPLE", index: guessing.index })} disabled={busy} className="w-full py-3.5 text-2xl">
+          <RoughButton onClick={() => void send({ type: "NEXT_NUM_EXAMPLE", index: idx })} disabled={busy} className="w-full py-3.5 text-2xl">
             {isLast ? "See the results" : "Next answer"}
           </RoughButton>
         </>
@@ -697,7 +700,7 @@ export function NumGuessPhone({
                   type="button"
                   aria-pressed={on}
                   onClick={() => {
-                    setPick({ index: guessing.index, n });
+                    setPick({ index: idx, n });
                     sendDraft(ex.playerId, n);
                   }}
                   className="px-frame font-score flex h-12 items-center justify-center text-lg tabular-nums"

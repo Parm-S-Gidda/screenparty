@@ -431,8 +431,8 @@ function deriveNumCue(state: RoomStateResponse): Cue | null {
       const g = payload.numGuessing;
       // after each flip, a beat to take it in, then the next example
       if (g?.shown)
-        return { key: `num-shown:${session.questionIndex}:${g.index}`, moments: [], action: { type: "NEXT_NUM_EXAMPLE", index: g.index }, pauseMs: 3000 };
-      if (g && g.index > 0) return null;
+        return { key: `num-shown:${session.questionIndex}:${g.index ?? 0}`, moments: [], action: { type: "NEXT_NUM_EXAMPLE", index: g.index ?? 0 }, pauseMs: 3000 };
+      if ((g?.index ?? 0) > 0) return null;
       return {
         key: `num-guessing:${session.questionIndex}`,
         moments: ["num_guessing"],
