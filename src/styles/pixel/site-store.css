@@ -603,3 +603,10 @@
     display: none;
   }
 }
+
+/* plan buttons: one line in the narrow four-up cards so all four match */
+.pixel.pixel .site-plan .site-btn {
+  white-space: nowrap;
+  padding-inline: 0.5rem;
+  font-size: clamp(1rem, 1.25vw, 1.25rem);
+}

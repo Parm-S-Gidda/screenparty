@@ -332,6 +332,7 @@
 }
 .pixel.pixel .site-howset .site-phone {
   position: absolute;
+  z-index: 4; /* above the TV glass (z 3), as on the home hero */
   right: 0;
   bottom: 0;
   width: 7.5rem;
@@ -502,10 +503,6 @@
     width: calc(var(--px) * 2);
     background: repeating-linear-gradient(to bottom, var(--p-cream-4) 0 calc(var(--px) * 2), transparent 0 calc(var(--px) * 4));
   }
-}
-/* the podium night: frame the searchlights, not the rooftop the lobby pages show */
-.pixel.pixel .site-pagehead[data-scene="podium"] .site-world-strip .env-box {
-  --row: 84;
 }
 /* site.css lights every h2 (and the p after it) on the night/band surfaces;
    on cream paper inside them they go back to ink */
