@@ -56,3 +56,69 @@
     animation: px-bounce 400ms step-end both;
   }
 }
+
+/* phone, after buzzing: a pixel medal with the buzz place (PlayerScreen BuzzedCard).
+   --m1..4 are the medal ramp (gold / silver / bronze / grape) set inline. */
+.pixel.pixel .buzz-medal {
+  --frame: var(--p-ink-5);
+  --hi: var(--m1);
+  --lo: var(--m4);
+  --dd: calc(var(--px) * 2);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--px) * 4);
+  min-width: calc(var(--px) * 76);
+  margin-bottom: calc(var(--px) * 11);
+  padding: calc(var(--px) * 6) calc(var(--px) * 10) calc(var(--px) * 7);
+  /* a lit band across the top of the medal */
+  background: linear-gradient(var(--m2) 0 calc(var(--px) * 4), var(--m3) 0);
+  color: var(--p-ink-5);
+  text-shadow: none;
+}
+/* ribbon tails, V-notched, hanging from the bottom corners */
+.pixel.pixel .buzz-medal::before,
+.pixel.pixel .buzz-medal::after {
+  content: "";
+  position: absolute;
+  top: calc(100% + var(--px) * 2);
+  width: calc(var(--px) * 8);
+  height: calc(var(--px) * 9);
+  background: var(--m4);
+  box-shadow: var(--px) 0 0 var(--p-ink-5), calc(-1 * var(--px)) 0 0 var(--p-ink-5);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 70%, 0 100%);
+}
+.pixel.pixel .buzz-medal::before {
+  left: calc(var(--px) * 10);
+}
+.pixel.pixel .buzz-medal::after {
+  right: calc(var(--px) * 10);
+}
+.pixel.pixel .buzz-medal-label {
+  font-size: 8px;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--p-ink-4);
+}
+.pixel.pixel .buzz-medal-rank {
+  font-size: 48px;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--p-ink-5);
+  text-shadow: var(--px) var(--px) 0 var(--m1);
+}
+@media (min-width: 768px) {
+  .pixel.pixel .buzz-medal-label {
+    font-size: 16px;
+  }
+  .pixel.pixel .buzz-medal-rank {
+    font-size: 64px;
+  }
+}
+/* the medal lands with a stepped bounce; "out" just drops in */
+@media (prefers-reduced-motion: no-preference) {
+  .pixel.pixel .buzz-medal {
+    animation: px-bounce 400ms step-end both;
+  }
+}

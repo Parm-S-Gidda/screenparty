@@ -1,7 +1,6 @@
 "use client";
 
-import { PhaseTimerBar } from "@/components/cartoon/TimerBar";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, MotionConfig } from "framer-motion";
 import { useRoomState } from "@/hooks/useRoomState";
@@ -104,7 +103,6 @@ function PlayerScreenInner({ code, player }: { code: string; player: PlayerSessi
 
         <div className="relative z-10 mx-auto flex w-full max-w-md flex-1 flex-col md:max-w-xl">
         <PlayerHeader state={state} player={player} />
-        {inGame && <PhaseTimerBar state={state} className="mt-3" />}
 
         <div className="relative z-10 flex flex-1 flex-col justify-center py-6">
           {session.state === "LOBBY" && (
@@ -231,6 +229,8 @@ export function PlayerGameView({
   const payload = session.payload;
   const myBuzzOrder = state.me?.buzzOrder ?? null;
   const iAmAnswering = session.currentPlayerId === state.me?.playerId;
+  // my buzz was spent on a wrong answer: out until the next question
+  const iAmOut = !iAmAnswering && Boolean(state.buzzes?.find((b) => b.playerId === state.me?.playerId)?.usedAttempt);
 
   switch (session.state) {
     case "COLLECTING":
@@ -289,6 +289,7 @@ export function PlayerGameView({
             code={code}
             token={player.token}
             buzzOrder={myBuzzOrder}
+            avatarId={player.avatarId}
             hint={`Get ready for question ${session.questionIndex + 1}…`}
           />
         );
@@ -330,7 +331,7 @@ export function PlayerGameView({
         );
       }
       return (
-        <BuzzButton code={code} token={player.token} buzzOrder={myBuzzOrder} />
+        <BuzzButton code={code} token={player.token} buzzOrder={myBuzzOrder} avatarId={player.avatarId} out={iAmOut} />
       );
     case "SHOW_ANSWER": {
       const result = payload.lastResult;
@@ -462,24 +463,21 @@ function BuzzButton({
   code,
   token,
   buzzOrder,
+  avatarId,
+  out = false,
   hint,
 }: {
   code: string;
   token: string;
   buzzOrder: number | null;
+  avatarId: string;
+  out?: boolean;
   hint?: string;
 }) {
   const [cooldown, setCooldown] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const buzzed = buzzOrder !== null;
   const disabled = buzzed || cooldown;
-
-  // stays "BUZZ!" even while someone else is answering, buzzing then simply
-  // queues you for the steal (which only matters when retries are on)
-  const label = useMemo(() => {
-    if (buzzed) return `Buzzed ${ordinal(buzzOrder!)}`;
-    return "BUZZ!";
-  }, [buzzed, buzzOrder]);
 
   const btnRef = useRef<HTMLButtonElement>(null);
   async function buzz() {
@@ -503,6 +501,10 @@ function BuzzButton({
     }
   }
 
+  if (buzzed || out) return <BuzzedCard order={buzzOrder ?? 0} avatarId={avatarId} out={out} />;
+
+  // stays "BUZZ!" even while someone else is answering, buzzing then simply
+  // queues you for the steal (which only matters when retries are on)
   return (
     <div className="flex flex-col items-center gap-5">
       {/* the big physical button: base ring + cap that visibly depresses */}
@@ -510,21 +512,48 @@ function BuzzButton({
         ref={btnRef}
         onClick={buzz}
         disabled={disabled}
-        aria-label={label}
+        aria-label="Buzz"
         className="px-btn buzz-btn font-display relative h-60 w-60 select-none text-5xl uppercase tracking-wide md:h-72 md:w-72 md:text-6xl"
-        data-state={buzzed ? "buzzed" : cooldown ? "cooldown" : undefined}
+        data-state={cooldown ? "cooldown" : undefined}
       >
-        <span className="px-4 leading-tight">{label}</span>
+        <span className="px-4 leading-tight">BUZZ!</span>
       </button>
-      {buzzed && (
-        <p className="font-hand animate-pulse text-2xl opacity-80">
-          {buzzOrder === 1 ? "Answer out loud!" : "Waiting for your turn…"}
-        </p>
-      )}
-      {!buzzed && hint && (
+      {hint && (
         <p className="font-hand animate-pulse text-2xl opacity-80">{hint}</p>
       )}
       {error && <p className="font-hand text-lg" style={{ color: "var(--coral)" }}>{error}</p>}
+    </div>
+  );
+}
+
+// medal colours by buzz place: gold, silver, bronze, then grape
+const BUZZ_RAMPS = ["mustard", "steel", "rust"] as const;
+
+/** After buzzing: a pixel medal with your place in the queue (or "out" after a miss). */
+function BuzzedCard({ order, avatarId, out }: { order: number; avatarId: string; out: boolean }) {
+  const ramp = out ? "steel" : (BUZZ_RAMPS[order - 1] ?? "grape");
+  const line = out
+    ? "Not quite! Sit this one out, the next question is yours."
+    : order === 1
+      ? "You're first! Get ready to answer."
+      : `You're number ${order} in line. If they miss, it's your turn.`;
+  return (
+    <div className="px-pop flex flex-col items-center gap-6 text-center" role="status">
+      <Mascot avatarId={avatarId} expression={out ? "incorrect" : "buzzed"} size={128} />
+      <div
+        className="px-frame buzz-medal"
+        data-out={out ? "" : undefined}
+        style={{
+          ["--m1" as string]: `var(--p-${ramp}-1)`,
+          ["--m2" as string]: `var(--p-${ramp}-2)`,
+          ["--m3" as string]: `var(--p-${ramp}-3)`,
+          ["--m4" as string]: `var(--p-${ramp}-4)`,
+        }}
+      >
+        <span className="font-score buzz-medal-label">{out ? "Missed it" : "You buzzed"}</span>
+        <span className="font-score buzz-medal-rank">{out ? "OUT" : ordinal(order)}</span>
+      </div>
+      <p className="px-plate font-hand max-w-xs text-xl leading-snug">{line}</p>
     </div>
   );
 }

@@ -69,6 +69,9 @@ export function MainScreen({ code, isOwner }: { code: string; isOwner: boolean }
   const [actionError, setActionError] = useState<string | null>(null);
   // how-to-play demo runs on this screen between "Start the show!" and round 1
   const [inTutorial, setInTutorial] = useState(false);
+  // leave the tutorial once the game has really started (or the start failed)
+  // (adjusting state during render, React's pattern for state derived from props)
+  if (inTutorial && (state?.session?.state !== "LOBBY" || actionError)) setInTutorial(false);
   const isVirtual = state?.session?.hostMode === "virtual";
   const { caption, skip } = useVirtualHostDriver(code, state, isOwner && isVirtual);
 
@@ -156,7 +159,11 @@ export function MainScreen({ code, isOwner }: { code: string; isOwner: boolean }
   const { session } = state;
   const tutorial = session.settings.tutorial !== false ? getTutorial(session.gameType, session.hostMode, session.settings) : null;
   const showTutorial = inTutorial && session.state === "LOBBY" && tutorial;
-  const start = () => (tutorial ? setInTutorial(true) : act({ type: "START_GAME" }));
+  const start = () => {
+    setActionError(null); // a stale error would end the tutorial at once
+    if (tutorial) setInTutorial(true);
+    else void act({ type: "START_GAME" });
+  };
   const scene: BackdropScene =
     session.state === "LOBBY" && !showTutorial
       ? "lobby"
@@ -259,10 +266,9 @@ export function MainScreen({ code, isOwner }: { code: string; isOwner: boolean }
                   hostMode={session.hostMode}
                   steps={tutorial}
                   settings={session.settings}
-                  onDone={() => {
-                    setInTutorial(false);
-                    void act({ type: "START_GAME" });
-                  }}
+                  // the tutorial stays up until round 1 arrives (see the effect above);
+                  // dropping back to the lobby first remounted it and re-fired every join puff
+                  onDone={() => void act({ type: "START_GAME" })}
                 />
               ) : (
                 <StateView state={state} isOwner={isOwner} act={act} onStart={start} />

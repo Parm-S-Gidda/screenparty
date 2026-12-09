@@ -1,10 +1,13 @@
 "use client";
 
 // The countdown line every game shares: a segmented pixel bar (styled by
-// .px-bar in src/styles/pixel/ui.css) that drains one block at a time,
-// turning tomato in the last stretch and flashing in the last 5 seconds.
+// .px-bar in src/styles/pixel/ui.css) with one block per second, so a block
+// drops exactly when the number ticks, turning tomato in the last stretch and
+// flashing in the last 5 seconds.
 
-const SEGMENTS = 20;
+// past this many blocks the 1-art-px gaps would outweigh the blocks, so the
+// bar runs gapless (still one block per second)
+const DENSE = 40;
 
 import { useEffect, useState } from "react";
 import { phaseTimer } from "@/lib/game/phaseTimer";
@@ -29,7 +32,8 @@ export function TimerBar({
   const msLeft = Math.max(0, seconds * 1000 - (now - new Date(openedAt).getTime()));
   const left = Math.ceil(msLeft / 1000);
   const frac = Math.min(1, msLeft / (seconds * 1000));
-  const on = Math.ceil(frac * SEGMENTS);
+  const segments = Math.max(1, Math.round(seconds));
+  const on = Math.min(segments, left);
   // colour steps mustard -> tomato under 25% (or the last 5s), flashing at
   // 2 Hz in the last 5s (docs/PIXEL_ART.md §6)
   const low = frac < 0.25 || left <= 5;
@@ -41,8 +45,13 @@ export function TimerBar({
       aria-label={`${left} seconds left`}
       className={cn("flex w-full max-w-3xl items-center gap-3", className)}
     >
-      <div className={cn("px-bar flex-1", flash && "px-bar-flash")} data-tone={low ? "low" : undefined} aria-hidden>
-        {Array.from({ length: SEGMENTS }, (_, n) => (
+      <div
+        className={cn("px-bar flex-1", flash && "px-bar-flash")}
+        data-tone={low ? "low" : undefined}
+        data-dense={segments > DENSE ? "" : undefined}
+        aria-hidden
+      >
+        {Array.from({ length: segments }, (_, n) => (
           <span key={n} className="px-bar-seg" data-on={n < on ? "" : undefined} />
         ))}
       </div>

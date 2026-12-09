@@ -75,3 +75,13 @@
     animation: none !important;
   }
 }
+
+/* StampPop full-screen takeover: a 50% night dither over the stage (pixel
+   "dim" without opacity or blur), the stamp bouncing in on top */
+.stamp-takeover {
+  --d: calc(var(--px, 3px) * 2);
+  background: repeating-conic-gradient(#0e0b16 0 25%, transparent 0 50%) 0 0 / var(--d) var(--d);
+}
+.pixel .stamp-takeover-stamp {
+  --dd: calc(var(--px) * 3);
+}

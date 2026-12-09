@@ -615,6 +615,9 @@
     height: calc(var(--px) * 4);
     background: var(--p-ink-3);
   }
+  & .px-bar[data-dense] {
+    gap: 0;
+  }
   & .px-bar-seg[data-on] {
     --seg: var(--p-mustard-3);
     --seg-hi: var(--p-mustard-1);

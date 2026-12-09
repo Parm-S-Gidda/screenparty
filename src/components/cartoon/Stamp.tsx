@@ -2,10 +2,11 @@
 
 // Rubber-stamp result labels: CORRECT! / NOPE! / TIME'S UP!
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { playSfx, type SfxName } from "@/lib/sfx";
+import { fx, shake } from "@/components/pixel/fx";
 
 // pixel palette ramps (docs/PIXEL_ART.md §2), dark enough for AA on cream
 const STAMP_COLORS = {
@@ -61,9 +62,12 @@ export function Stamp({
   );
 }
 
-// Verdict popup: slams down in the top third of the stage, holds a beat, and
-// gets out of the way. Capped in size so it never covers the answer or the
-// avatars below it; the layout underneath never moves. Remount (key) to replay.
+// Verdict popup: takes over the whole screen so the room looks up. The stamp
+// bounces in big (stepped grow, overshoot, settle), holds a beat, then
+// collapses to nothing and hands the screen back. A dithered night screen sits
+// behind it (no blur, no opacity panels in .pixel). Remount (key) to replay.
+const RAMP = { green: "leaf", red: "tomato", mustard: "mustard", ink: "grape" } as const;
+
 export function StampPop({
   children,
   color = "green",
@@ -78,10 +82,20 @@ export function StampPop({
   sfx?: SfxName;
 }) {
   const [show, setShow] = useState(true);
+  const stampRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (sfx) playSfx(sfx);
+    // the stamp lands ~200ms in: burst + shockwave from it, a small shake
+    const land = setTimeout(() => {
+      fx.at(stampRef.current, "shockwave", { color: RAMP[color] });
+      fx.at(stampRef.current, "burst", { color: RAMP[color] });
+      shake(2);
+    }, 200);
     const timer = setTimeout(() => setShow(false), holdMs);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(land);
+      clearTimeout(timer);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- play once on mount
   }, [holdMs]);
 
@@ -92,35 +106,42 @@ export function StampPop({
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.16, ease: steps(2) }}
-          className="pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center px-4 pt-[12vh]"
+          exit={{ opacity: 0, transition: { duration: 0.12, delay: 0.12, ease: steps(2) } }}
+          transition={{ duration: 0.08, ease: steps(2) }}
+          className="stamp-takeover pointer-events-none fixed inset-0 z-40 flex items-center justify-center px-4"
+          role="status"
         >
-          {/* the slam itself is the .stamp CSS animation (stepped in .pixel) */}
-          <div className="flex max-w-[90vw] flex-col md:max-w-[60vw] items-center gap-2">
+          <motion.div
+            ref={stampRef}
+            initial={{ scale: 0 }}
+            animate={{ scale: [0, 1.3, 0.9, 1.06, 1] }}
+            exit={{ scale: [1, 1.12, 0], transition: { duration: 0.2, times: [0, 0.4, 1], ease: steps(5) } }}
+            transition={{ duration: 0.36, times: [0, 0.35, 0.6, 0.8, 1], ease: steps(9) }}
+            className="flex max-w-[94vw] flex-col items-center gap-4 md:gap-6"
+          >
             <Stamp
               color={color}
               size="xl"
               className={cn(
-                "max-w-full whitespace-normal break-words text-center",
+                "stamp-takeover-stamp max-w-full whitespace-normal break-words text-center",
                 caps === "short"
-                  ? "text-[16px] sm:text-[24px] md:text-[32px] lg:text-[48px]"
+                  ? "text-[32px] sm:text-[48px] md:text-[64px] lg:text-[96px]"
                   : caps === "long"
-                    ? "text-[12px] sm:text-[16px] md:text-[24px] lg:text-[32px]"
-                    : "text-3xl md:text-5xl lg:text-6xl"
+                    ? "text-[24px] sm:text-[32px] md:text-[48px] lg:text-[64px]"
+                    : "text-5xl md:text-7xl lg:text-8xl"
               )}
             >
               {children}
             </Stamp>
             {subtitle && (
               <p
-                className="font-hand text-center text-2xl md:text-3xl"
-                style={{ color: "var(--cream)", textShadow: "var(--px, 3px) var(--px, 3px) 0 var(--p-ink-5, #0e0b16)" }}
+                className="font-display text-center text-4xl md:text-6xl"
+                style={{ color: "var(--p-cream-1, var(--cream))", textShadow: "var(--px, 3px) var(--px, 3px) 0 var(--p-ink-5, #0e0b16)" }}
               >
                 {subtitle}
               </p>
             )}
-          </div>
+          </motion.div>
         </motion.div>
       )}
     </AnimatePresence>

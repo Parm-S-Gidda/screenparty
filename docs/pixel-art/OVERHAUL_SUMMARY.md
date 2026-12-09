@@ -31,17 +31,17 @@ After changing the sheets, bump `SHEET_VERSION` in `avatarSprites.ts`.
 ## Shared changes (every game)
 - **Type:** Pixelify Sans for display and body text, Press Start 2P for scores, timers and short stamps. Ligatures are off. Sizes have minimums for TV viewing.
 - **Frames:** notched pixel frames with a bevel and a hard drop shadow. No rounded corners, blur or rotation inside `.pixel`.
-- **Timer and counters:** the timer is a segmented bar that turns tomato and blinks in the last 5s. Scores roll digit by digit.
+- **Timer and counters:** the timer is a segmented bar with one block per second (it drops a block on every tick), turns tomato and blinks in the last 5s. It shows on the main screen only, not on phones. Scores roll digit by digit.
 - **Avatars:** pixel ghost-blob sprites with idle and random blinks, plus cheer, buzzed, sad, hurt, winner, spawn and despawn. They are drawn at whole multiples of 32px, at least 3x on the big screen.
 - **Lobby:** players spawn in with a smoke poof and despawn when they leave.
-- **Transitions:** phase changes use a stepped pixel dissolve or iris wipe. Stamps slam in at the top third and never cover the answer.
+- **Transitions:** phase changes use a stepped pixel dissolve or iris wipe. Verdict pop-ups (BUZZ!, Correct!, Wrong!, Time's up!) take over the whole main screen over a night dither: bounce in, hold about a second, then collapse before the answer reveal.
 - **Backdrops:** each game has its own place, scaled by a whole-number factor and kept calm behind the content column.
 
 ## Per game
 
 | Game | Environment | Added game-feel effects |
 |---|---|---|
-| Fact Frenzy | neon studio: truss towers, bulb chase, ON AIR sign, stepped spotlights | buzz: hit-stop, impact flash and speed lines on the buzzer's stand, afterimage. Correct: burst and sparkle, cheer. Wrong: smoke, small shake, sad. Steals: smoke on the player who missed |
+| Fact Frenzy | neon studio: truss towers, bulb chase, ON AIR sign, stepped spotlights | phones show a gold/silver/bronze medal with your buzz place, or OUT after a miss. buzz: hit-stop, impact flash and speed lines on the buzzer's stand, afterimage. Correct: burst and sparkle, cheer. Wrong: smoke, small shake, sad. Steals: smoke on the player who missed |
 | Two Truths and a Lie (+ two lies) | foggy alley, flickering lamp, cat | lie unveil inside the existing timed beat sequence: hit-stop, flash and burst on the lie card, dust on the decoys. TRUE/FALSE tiles. Ready players sparkle |
 | Would You Rather | crossroads, dusk/night split sky | majority reveal: shockwave and confetti from the winning side, dust on a tie. Opaque dim on the losing side. Phone lock-in pop |
 | Most Likely To | forest campfire, fireflies | top pick: hit-stop, burst, shockwave, spotlight sparkle, 96px cheering hero |
