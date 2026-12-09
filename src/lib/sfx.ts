@@ -23,7 +23,7 @@ export type SfxName =
 
 const SFX_FILES: Partial<Record<SfxName, string>> = {
   buzz: "/audio/buzz.wav",
-  correct: "/audio/correct.mp3",
+  correct: "/audio/correct.wav",
   wrong: "/audio/incorrect.wav",
   tick: "/audio/timer-tick.wav",
   question: "/audio/question-revealed.wav",
@@ -199,9 +199,8 @@ export function preloadSfx(name: SfxName) {
   if (ac && file) loadBuffer(ac, file).catch(() => {});
 }
 
-// The tick file packs ~4 ticks per second, which is frantic, instead we play
-// just its first tick transient once per second on our own clock, so the
-// audio matches the countdown pace and stops the instant the window closes.
+// The tick file is a single tick; we replay it on our own clock so the audio
+// matches the countdown pace and stops the instant the window closes.
 let tickTimer: ReturnType<typeof setInterval> | null = null;
 let tickWanted = false;
 
@@ -264,7 +263,7 @@ export type MusicTrack = "lobby" | "game" | "end";
 
 const MUSIC_FILES: Partial<Record<MusicTrack, string>> = {
   lobby: "/audio/lobby.wav",
-  end: "/audio/end-screen.mp3",
+  end: "/audio/end-screen.wav",
 };
 // the synth loop is much quieter than the produced tracks
 const MUSIC_VOLS: Record<MusicTrack, number> = { lobby: 0.3, game: 0.5, end: 0.35 };
