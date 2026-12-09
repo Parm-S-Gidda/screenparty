@@ -50,7 +50,7 @@ export const HOST_MOMENTS = [
   // charades
   "charades_round_intro",
   "charades_reveal",
-  // number rating
+  // Number Crunch
   "num_round_intro",
   "num_guessing",
   "num_reveal",
@@ -131,7 +131,7 @@ export type HostLineContext = {
   charadesCategory?: string;
   charadesWord?: string;
   charadesWinnerName?: string;
-  // number rating
+  // Number Crunch
   numGuesserName?: string;
   numTheme?: string;
   numScaleLow?: string;

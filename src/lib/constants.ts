@@ -141,7 +141,7 @@ export const CHARADES_POINTS = {
   actor: 100,          // actor earns if someone guesses correctly
 } as const;
 
-// Number Rating: scored by accuracy (0–100 scale per example)
+// Number Crunch: scored by accuracy (0–100 scale per example)
 export const NUM_POINTS = {
   exactMatch: 200,   // guesser got the exact number
   close: 100,        // within 1 away

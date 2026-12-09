@@ -18,7 +18,7 @@ Completed July 2026. This document covers the public route map, SEO decisions, s
 | `/games/guess-the-player` | Individual game page | 0.85 |
 | `/games/shark-tank` | Individual game page | 0.85 |
 | `/games/charades` | Individual game page | 0.85 |
-| `/games/number-rating` | Individual game page | 0.85 |
+| `/games/number-crunch` | Individual game page | 0.85 |
 | `/how-it-works` | Product explainer | 0.8 |
 | `/virtual-host` | Virtual Host feature page | 0.8 |
 | `/pricing` | Full pricing page | 0.8 |
@@ -68,7 +68,7 @@ These pages are excluded from robots.txt and emit `robots: { index: false }` met
 | `/games/guess-the-player` | "online social guessing game" |
 | `/games/shark-tank` | "online pitching party game" |
 | `/games/charades` | "play Charades online with phones" |
-| `/games/number-rating` | "online ranking party game" |
+| `/games/number-crunch` | "online ranking party game" |
 | `/how-it-works` | "phone-controlled party games setup" |
 | `/virtual-host` | "virtual game host party games" |
 | `/pricing` | "ScreenParty pricing plans" |

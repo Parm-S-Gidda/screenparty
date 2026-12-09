@@ -53,7 +53,7 @@ const ACTION_TYPES = [
   "SUBMIT_TANK_INVESTMENT",
   // charades
   "SUBMIT_CHARADES_GUESS",
-  // number rating game
+  // Number Crunch game
   "SUBMIT_NUM_EXAMPLE",
   "SUBMIT_NUM_GUESSES",
   "DRAFT_NUM_GUESS",

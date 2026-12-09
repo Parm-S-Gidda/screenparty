@@ -392,7 +392,7 @@ export function StateView({
     // Charades
     case "CHARADES_ACTING":
       return <CharadesActingView state={state} isOwner={isOwner} act={act} />;
-    // Number Rating
+    // Number Crunch
     case "NUM_SUBMITTING":
       return <NumSubmittingView state={state} isOwner={isOwner} act={act} />;
     case "NUM_GUESSING":

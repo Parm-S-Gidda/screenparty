@@ -10,7 +10,7 @@ const GAMES_LINKS = [
   { label: "Guess the Player", href: "/games/guess-the-player" },
   { label: "Shark Tank", href: "/games/shark-tank" },
   { label: "Charades", href: "/games/charades" },
-  { label: "Number Rating", href: "/games/number-rating" },
+  { label: "Number Crunch", href: "/games/number-crunch" },
 ];
 
 const PRODUCT_LINKS = [

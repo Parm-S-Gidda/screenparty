@@ -1,4 +1,4 @@
-// Number Rating Game: each round one player is "the guesser", they see a
+// Number Crunch Game: each round one player is "the guesser", they see a
 // theme but no number. Everyone else secretly gets a number 1–10 and submits
 // an example that represents that position on the scale. Once all examples are
 // in, the guesser sees them (authors hidden) and assigns a number to each.
@@ -62,7 +62,7 @@ async function handleStart(ctx: Ctx) {
   assertState(ctx.session, ["LOBBY"]);
   const players = await activePlayers(ctx);
   if (players.length < MIN_PLAYERS)
-    throw new GameError(400, `Need at least ${MIN_PLAYERS} players for Number Rating`);
+    throw new GameError(400, `Need at least ${MIN_PLAYERS} players for Number Crunch`);
 
   const { data: rows, error } = await ctx.admin
     .from("num_themes")

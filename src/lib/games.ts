@@ -240,7 +240,7 @@ export const GAMES: PublicGame[] = [
     seoDescription:
       "Online Higher or Lower game for groups. Vote whether each answer is higher or lower than the last. Everyone joins from their phone. Free to host.",
     primaryKeyword: "online Higher or Lower game",
-    relatedGameSlugs: ["fact-frenzy", "number-rating", "would-you-rather"],
+    relatedGameSlugs: ["fact-frenzy", "number-crunch", "would-you-rather"],
     recommendedOccasionSlugs: ["house-parties", "family-game-night", "birthday-parties"],
     status: "available",
     gameFaq: [
@@ -334,7 +334,7 @@ export const GAMES: PublicGame[] = [
     seoDescription:
       "Pitch ridiculous products and win over the sharks. Online pitching party game for groups. Join from any phone. Free to host.",
     primaryKeyword: "online pitching party game",
-    relatedGameSlugs: ["charades", "two-truths-and-a-lie", "number-rating"],
+    relatedGameSlugs: ["charades", "two-truths-and-a-lie", "number-crunch"],
     recommendedOccasionSlugs: ["house-parties", "office-parties", "team-building", "birthday-parties"],
     status: "available",
     gameFaq: [
@@ -407,15 +407,15 @@ export const GAMES: PublicGame[] = [
     ],
   },
   {
-    slug: "number-rating",
-    name: "Number Rating",
+    slug: "number-crunch",
+    name: "Number Crunch",
     gameType: "num",
     category: "Ranking Game",
     tagline: "Submit an example. Hope the Guesser places it where you intended.",
     shortDescription:
       "Everyone secretly gets a number 1–10 and submits an example to match it. One player tries to guess each example's number.",
     longDescription:
-      "Number Rating is a game of calibration and creativity. Each round, one player is the Guesser. They see a category theme but no numbers. Everyone else gets a secret number between 1 and 10 and submits an example designed to sit at that exact position on the scale. The Guesser then sees all the anonymous examples and assigns a number to each. Points go to the Guesser based on how close they get.",
+      "Number Crunch is a game of calibration and creativity. Each round, one player is the Guesser. They see a category theme but no numbers. Everyone else gets a secret number between 1 and 10 and submits an example designed to sit at that exact position on the scale. The Guesser then sees all the anonymous examples and assigns a number to each. Points go to the Guesser based on how close they get.",
     howItWorks:
       "A category theme (like 'things you'd find in an office') appears on screen. Every player except the Guesser gets a secret number and submits an example to match. The Guesser sees all the examples without names or numbers and assigns a number from 1 to 10 to each one. The reveal shows how accurate the Guesser was.",
     scoring:
@@ -425,7 +425,7 @@ export const GAMES: PublicGame[] = [
     manualHostSupported: true,
     color: "#a3e635",
     sticker: "scale",
-    seoTitle: "Play Number Rating Online | ScreenParty",
+    seoTitle: "Play Number Crunch Online | ScreenParty",
     seoDescription:
       "Submit examples to match a secret number. The Guesser tries to place each one on a 1–10 scale. Online ranking party game for groups. Free to host.",
     primaryKeyword: "online ranking party game",

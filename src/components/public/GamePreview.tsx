@@ -105,7 +105,7 @@ export function GamePreview({ slug }: { slug: string }) {
           <span className={`${chip} text-sm`} style={chipStyle}>Act it out</span>
         </div>
       );
-    case "number-rating":
+    case "number-crunch":
       return (
         <div className="flex gap-0.5">
           {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (

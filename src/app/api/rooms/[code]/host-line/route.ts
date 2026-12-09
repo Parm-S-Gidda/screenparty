@@ -115,7 +115,7 @@ type SessionRow = {
     // charades
     charadesRound?: { actorId: string; category: string; actStart: string; actSeconds: number };
     charadesReveal?: { actorId: string; word: string; winnerId: string | null; guesserPoints: number; actorPoints: number };
-    // number rating
+    // Number Crunch
     numRound?: { guesserPlayerId: string; theme: string; scaleLow: string; scaleHigh: string };
     numReveal?: { guesserPlayerId: string; theme: string; scaleLow: string; scaleHigh: string; guesserPoints: number };
   };
@@ -397,7 +397,7 @@ async function buildContext(
         context.charadesWinnerName = nameOf(payload.charadesReveal.winnerId ?? undefined);
       }
       break;
-    // Number Rating
+    // Number Crunch
     case "num_round_intro":
     case "num_guessing":
       if (payload.numRound) {

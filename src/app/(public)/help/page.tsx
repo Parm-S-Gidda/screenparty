@@ -67,7 +67,7 @@ const VIRTUAL_HOST_FAQS = [
   },
   {
     q: "Which games support the Virtual Host?",
-    a: `All ${AVAILABLE_GAMES.length} games: Fact Frenzy, Two Truths & a Lie, Would You Rather, Most Likely To, Higher or Lower, Guess the Player, Shark Tank, Charades, and Number Rating.`,
+    a: `All ${AVAILABLE_GAMES.length} games: Fact Frenzy, Two Truths & a Lie, Would You Rather, Most Likely To, Higher or Lower, Guess the Player, Shark Tank, Charades, and Number Crunch.`,
   },
   {
     q: "Is the Virtual Host free?",
@@ -82,7 +82,7 @@ const VIRTUAL_HOST_FAQS = [
 const GAMES_FAQS = [
   {
     q: "What games are available?",
-    a: `There are ${AVAILABLE_GAMES.length} games: Fact Frenzy (buzz-in trivia), Two Truths & a Lie (bluffing), Would You Rather (voting), Most Likely To (group voting), Higher or Lower (number trivia), Guess the Player (social guessing), Shark Tank (pitching), Charades (acting), and Number Rating (ranking).`,
+    a: `There are ${AVAILABLE_GAMES.length} games: Fact Frenzy (buzz-in trivia), Two Truths & a Lie (bluffing), Would You Rather (voting), Most Likely To (group voting), Higher or Lower (number trivia), Guess the Player (social guessing), Shark Tank (pitching), Charades (acting), and Number Crunch (ranking).`,
   },
   {
     q: "Are all games included on the free plan?",
@@ -94,7 +94,7 @@ const GAMES_FAQS = [
   },
   {
     q: "Can I create custom questions or prompts?",
-    a: "Yes. When configuring a game room, you can add custom questions for Fact Frenzy, custom prompts for Would You Rather and Most Likely To, custom word lists for Charades, and custom category themes for Number Rating.",
+    a: "Yes. When configuring a game room, you can add custom questions for Fact Frenzy, custom prompts for Would You Rather and Most Likely To, custom word lists for Charades, and custom category themes for Number Crunch.",
   },
 ];
 

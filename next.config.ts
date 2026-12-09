@@ -11,6 +11,10 @@ const nextConfig: NextConfig = {
       { pathname: "/**", search: "" },
     ],
   },
+  // the game was renamed from Number Rating; keep old links and search results working
+  async redirects() {
+    return [{ source: "/games/number-rating", destination: "/games/number-crunch", permanent: true }];
+  },
 };
 
 export default nextConfig;

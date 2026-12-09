@@ -24,7 +24,7 @@ export type SessionState =
   | "TANK_INVESTING"
   // charades
   | "CHARADES_ACTING"
-  // number rating game
+  // Number Crunch game
   | "NUM_SUBMITTING"
   | "NUM_GUESSING"
   // shared
@@ -78,7 +78,7 @@ export type GameSettings = {
   tankPitchSeconds?: number;
   // charades: word assignments (server-side only, never in public response)
   charadesWords?: { actorId: string; word: string; category: string }[];
-  // number rating game
+  // Number Crunch game
   numThemes?: { theme: string; scaleLow: string; scaleHigh: string }[];
   numGuesserOrder?: string[];
   numNumberAssignments?: { playerId: string; number: number }[][];
@@ -222,7 +222,7 @@ export type PublicPayload = {
     guesserPoints: number;
     actorPoints: number;
   };
-  // ── number rating game ─────────────────────────────────────────────────────
+  // ── Number Crunch game ─────────────────────────────────────────────────────
   numRound?: {
     guesserPlayerId: string;
     theme: string;
@@ -283,7 +283,7 @@ export type GameAction =
   | { type: "SUBMIT_TANK_INVESTMENT"; invest: boolean }
   // charades
   | { type: "SUBMIT_CHARADES_GUESS"; text: string }
-  // number rating game
+  // Number Crunch game
   | { type: "SUBMIT_NUM_EXAMPLE"; text: string }
   | { type: "SUBMIT_NUM_GUESSES"; guesses: { playerId: string; number: number }[] }
   | { type: "DRAFT_NUM_GUESS"; playerId: string; number: number };

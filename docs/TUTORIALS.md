@@ -109,4 +109,4 @@ All have both modes, scenes and clips. Scripts follow the engines, not
 `src/lib/games.ts` marketing copy, which still disagrees in places (e.g. it says
 Most Likely To ties both score, Higher or Lower and Charades need 3 players;
 the engines say ties score nothing and 2 players is enough; `num` is still
-"Number Rating" there).
+"Number Crunch" there).
