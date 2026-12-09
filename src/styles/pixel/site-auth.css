@@ -1,1 +1,129 @@
-/* Pixel-art skin for the auth pages (website conversion). Scoped under .pixel. */
+/* Pixel-art skin for the auth pages (website conversion). Scoped under .pixel.
+   /login + /signup (AuthForm): a "player select" screen. Night sky, the logo,
+   a cast of ghosts standing on a cream sign-in panel, and a strip of the lobby
+   rooftop world along the bottom (site-pages.css .site-world-strip, kept below
+   the content, never behind it). Palette tokens only; offsets in --px. */
+
+.pixel.pixel.auth-page {
+  padding-top: clamp(0.75rem, 3vh, 2rem);
+  min-height: 100dvh;
+}
+/* the strip is the page's last flex row: it takes the height left under the
+   content (4.5rem at least, 11rem at most) so short laptops keep the panel on
+   screen; any space beyond that centres the content (its auto margins) */
+.pixel.pixel .auth-inner {
+  margin-block: auto;
+}
+.pixel.pixel .auth-strip {
+  position: relative;
+  flex: 1 0 4.5rem;
+  max-height: 11rem;
+  margin-top: clamp(1rem, 3vh, 2.5rem);
+  /* bleed to the page edges past main's side padding */
+  width: calc(100% + 2.5rem);
+}
+.pixel.pixel .auth-strip .env-box {
+  /* the lobby scene's skyline tops and lit windows */
+  --row: 150;
+}
+
+.pixel.pixel .auth-cabinet {
+  margin-top: clamp(0.5rem, 2vh, 1.5rem);
+}
+/* ghosts stand on the panel's top edge: their hem sits 3 art px (6 css px at
+   2x) above the frame bottom, so pull the row down by that much */
+.pixel.pixel .auth-cast {
+  display: flex;
+  justify-content: center;
+  gap: calc(var(--px) * 2);
+  margin-bottom: -6px;
+  position: relative;
+  z-index: 1;
+}
+.pixel.pixel .auth-panel {
+  position: relative;
+}
+
+/* ---------- mode switch: a segmented pixel track ---------- */
+.pixel.pixel .auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--px);
+  padding: var(--px);
+  background: var(--p-cream-3);
+  box-shadow:
+    0 0 0 var(--px) var(--p-ink-4),
+    inset var(--px) var(--px) 0 0 var(--p-cream-4);
+}
+.pixel.pixel .auth-tab {
+  position: relative;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.5rem;
+  font-size: 1.125rem;
+  line-height: 1.1;
+  color: var(--p-ink-3);
+}
+.pixel.pixel .auth-tab[aria-selected="true"] {
+  color: var(--p-ink-4);
+  font-weight: 700;
+}
+.pixel.pixel .auth-tab:not([aria-selected="true"]):hover {
+  background: var(--p-cream-2);
+}
+.pixel.pixel .auth-tab-pill {
+  position: absolute;
+  inset: 0;
+  background: var(--p-mustard-3);
+  box-shadow:
+    0 0 0 var(--px) var(--p-ink-4),
+    inset var(--px) var(--px) 0 0 var(--p-mustard-2),
+    inset 0 calc(-1 * var(--px)) 0 0 var(--p-mustard-4);
+}
+
+/* ---------- fields, error, footer ---------- */
+.pixel.pixel .auth-field {
+  height: 3.25rem;
+  font-size: 1.25rem;
+}
+.pixel.pixel .auth-error {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(var(--px) * 3);
+  margin-block: -0.25rem;
+  padding: 0.5rem 0.75rem 0.5rem calc(var(--px) * 2 + 0.75rem);
+  color: var(--p-tomato-5);
+  background: var(--p-cream-1);
+  box-shadow:
+    0 0 0 var(--px) var(--p-tomato-4),
+    inset calc(var(--px) * 2) 0 0 0 var(--p-tomato-3);
+}
+.pixel.pixel .auth-error-icon {
+  flex: none;
+  margin-top: 0.2rem;
+  color: var(--p-tomato-4);
+}
+.pixel.pixel .auth-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: 0.75rem;
+  margin-top: clamp(0.5rem, 2vh, 1.5rem);
+  color: var(--p-cream-3);
+}
+.pixel.pixel .auth-foot .site-text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  white-space: nowrap;
+  color: var(--p-cream-1) !important;
+}
+.pixel.pixel .auth-foot .site-text-link:hover {
+  color: var(--p-mustard-2) !important;
+}
+
+@media (max-width: 639px) {
+  .pixel.pixel .auth-tab {
+    font-size: 1rem;
+  }
+}
