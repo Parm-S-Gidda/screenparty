@@ -14,8 +14,18 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const OUT = path.join(ROOT, "public/sprites/env");
 const MANIFEST = path.join(ROOT, "src/components/pixel/backdrops/scenes.gen.ts");
 const PREVIEW = path.join(ROOT, "docs/pixel-art/backdrops-preview.png");
+// Safe core W x H: every framing/focal prop lives inside it and it is always
+// shown whole (PixelBackdrop contains it at an integer scale). Each scene
+// canvas adds a bleed of BX/BY art px per side (CW x CH) that continues the
+// sky, ground and side scenery and may be cropped. Scene code draws in core
+// coordinates: x runs X0..X1 (-80..400), y runs Y0..Y1 (-45..225).
 const W = 320;
 const H = 180;
+const BX = 80;
+const BY = 45;
+const CW = W + 2 * BX;
+const CH = H + 2 * BY;
+const X0 = -BX, X1 = W + BX, Y0 = -BY, Y1 = H + BY;
 
 // ---------------------------------------------------------------- palette
 const RAMPS = {
@@ -74,17 +84,22 @@ const bayer = (x, y) => BAYER[(mod(y, 2) << 1) | mod(x, 2)];
 const B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const bayer4 = (x, y) => (B4[mod(y, 4) * 4 + mod(x, 4)] + 0.5) / 16;
 
+// `new Img()` is a full scene canvas (origin offset by the bleed); `new Img(w, h)`
+// is a sprite. x0..x1 / y0..y1 are the logical bounds callers loop over.
 class Img {
-  constructor(w = W, h = H, wrap = false) {
+  constructor(w = CW, h = CH, wrap = false, ox = w === CW ? BX : 0, oy = h === CH ? BY : 0) {
     this.w = w;
     this.h = h;
     this.wrap = wrap;
+    this.ox = ox;
+    this.oy = oy;
+    [this.x0, this.x1, this.y0, this.y1] = [-ox, w - ox, -oy, h - oy];
     this.d = new Uint8ClampedArray(w * h * 4);
     this.n = new Array(w * h).fill(null);
   }
   idx(x, y) {
-    x = Math.floor(x);
-    y = Math.floor(y);
+    x = Math.floor(x) + this.ox;
+    y = Math.floor(y) + this.oy;
     if (this.wrap) x = mod(x, this.w);
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return -1;
     return y * this.w + x;
@@ -131,26 +146,31 @@ function blit(dst, src, ox, oy, { flip = false, alphaMul = 1 } = {}) {
     }
 }
 function strip(frames) {
-  const s = new Img(frames[0].w * frames.length, frames[0].h);
+  const s = new Img(frames[0].w * frames.length, frames[0].h, false, 0, 0);
   frames.forEach((f, i) => blit(s, f, i * f.w, 0));
   return s;
 }
 
 // Boolean mask with 1-px edge lighting (top/left lit, bottom/right shadow).
 class Mask {
-  constructor(w = W, h = H, wrap = false) {
+  constructor(w = CW, h = CH, wrap = false, ox = w === CW ? BX : 0, oy = h === CH ? BY : 0) {
     this.w = w;
     this.h = h;
     this.wrap = wrap;
+    this.ox = ox;
+    this.oy = oy;
+    [this.x0, this.x1, this.y0, this.y1] = [-ox, w - ox, -oy, h - oy];
     this.m = new Uint8Array(w * h);
   }
   set(x, y, v = 1) {
-    x = Math.floor(x);
-    y = Math.floor(y);
+    x = Math.floor(x) + this.ox;
+    y = Math.floor(y) + this.oy;
     if (this.wrap) x = mod(x, this.w);
     if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.m[y * this.w + x] = v;
   }
   get(x, y) {
+    x += this.ox;
+    y += this.oy;
     if (this.wrap) x = mod(x, this.w);
     if (x < 0 || x >= this.w || y >= this.h) return 1; // outside sides/bottom counts as filled
     if (y < 0) return 0;
@@ -158,9 +178,9 @@ class Mask {
   }
 }
 function paint(img, mask, { hi, base, lo, hi2, a = 255, fn }) {
-  for (let y = 0; y < mask.h; y++)
-    for (let x = 0; x < mask.w; x++) {
-      if (!mask.m[y * mask.w + x]) continue;
+  for (let y = mask.y0; y < mask.y1; y++)
+    for (let x = mask.x0; x < mask.x1; x++) {
+      if (!mask.m[(y + mask.oy) * mask.w + x + mask.ox]) continue;
       let c = base;
       const up = mask.get(x, y - 1), left = mask.get(x - 1, y);
       const down = mask.get(x, y + 1), right = mask.get(x + 1, y);
@@ -181,8 +201,8 @@ function disc(mask, cx, cy, r) {
 
 // Vertical gradient through colour stops, dithered (2x2 ordered) at each seam.
 function skyGrad(img, stops, xFn, soft = false, th = bayer) {
-  for (let y = 0; y < img.h; y++)
-    for (let x = 0; x < img.w; x++) {
+  for (let y = img.y0; y < img.y1; y++)
+    for (let x = img.x0; x < img.x1; x++) {
       const st = xFn ? xFn(x, y) : stops;
       let k = 0;
       while (k < st.length - 2 && y >= st[k + 1][0]) k++;
@@ -205,19 +225,24 @@ const STAR = {
 };
 // Scatter stars on the sky (denser near the top). Bright ones go to `tw`.
 function stars(img, R, { n = 100, yMax = 110, tw, twN = 8, keep = () => true }) {
+  // same density as the core over the whole canvas width and the top bleed
+  const ys = yMax - img.y0;
+  n = Math.round((n * (img.x1 - img.x0) * ys) / (W * yMax));
   for (let i = 0; i < n; i++) {
-    const x = Math.floor(R() * img.w);
-    const y = Math.floor(Math.pow(R(), 1.6) * yMax);
+    const x = img.x0 + Math.floor(R() * (img.x1 - img.x0));
+    const y = img.y0 + Math.floor(Math.pow(R(), 1.6) * ys);
     if (!keep(x, y)) continue;
     const r = R();
     (r < 0.55 ? STAR.dim : r < 0.88 ? STAR.mid : STAR.hi)(img, x, y);
   }
-  if (tw)
+  if (tw) {
+    twN = Math.round((twN * (tw.x1 - tw.x0)) / W);
     for (let i = 0; i < twN; i++) {
-      const x = 3 + Math.floor(R() * (tw.w - 6));
-      const y = 3 + Math.floor(Math.pow(R(), 1.4) * (yMax - 20));
+      const x = tw.x0 + 3 + Math.floor(R() * (tw.x1 - tw.x0 - 6));
+      const y = tw.y0 + 3 + Math.floor(Math.pow(R(), 1.4) * (yMax - 20 - tw.y0));
       if (keep(x, y)) STAR.plus(tw, x, y);
     }
+  }
 }
 function moon(img, cx, cy, r, { halo = true } = {}) {
   if (halo)
@@ -246,7 +271,7 @@ function moon(img, cx, cy, r, { halo = true } = {}) {
 }
 // Puffy cloud: union of discs, flat-ish bottom, lit top-left.
 function cloud(img, x, y, w, C, R, a = 255) {
-  const m = new Mask(img.w, img.h, img.wrap);
+  const m = new Mask(img.w, img.h, img.wrap, img.ox, img.oy);
   const n = Math.max(2, Math.round(w / 9));
   for (let i = 0; i < n; i++) {
     const t = n === 1 ? 0.5 : i / (n - 1);
@@ -260,34 +285,33 @@ function cloud(img, x, y, w, C, R, a = 255) {
 // Mountains from peak list; lit left faces, shadowed right faces, snow caps.
 function mountains(img, peaks, C, seed = 1) {
   const R = rng(seed);
-  const jag = Array.from({ length: img.w }, (_, x) => Math.round(Math.sin(x * 0.37 + seed) * 1.1 + Math.sin(x * 0.11 + seed * 3) * 1.6));
-  const top = [];
-  for (let x = 0; x < img.w; x++) {
+  const J = (x) => Math.round(Math.sin(x * 0.37 + seed) * 1.1 + Math.sin(x * 0.11 + seed * 3) * 1.6);
+  const top = {};
+  for (let x = img.x0; x < img.x1; x++) {
     let best = 1e9, bp = null;
     for (const p of peaks) {
       const dx = Math.abs(x - p.x);
-      const y = p.y + Math.floor(dx * (x < p.x ? p.sl ?? 0.75 : p.sr ?? 0.9)) + (dx > 2 ? jag[x] : 0);
+      const y = p.y + Math.floor(dx * (x < p.x ? p.sl ?? 0.75 : p.sr ?? 0.9)) + (dx > 2 ? J(x) : 0);
       if (y < best) (best = y), (bp = p);
     }
-    top.push([best, bp]);
+    top[x] = [best, bp];
   }
-  for (let x = 0; x < img.w; x++) {
+  for (let x = img.x0; x < img.x1; x++) {
     const [ty, p] = top[x];
     const lit = x < p.x;
-    for (let y = Math.max(0, ty); y < img.h; y++) {
+    for (let y = Math.max(img.y0, ty); y < img.y1; y++) {
       let c = lit ? C.lit : C.shade;
       if (y === ty) c = lit ? C.ridge ?? c : c;
-      const snowLine = p.y + (p.snow ?? 0) + jag[mod(x * 3, img.w)];
+      const snowLine = p.y + (p.snow ?? 0) + J(mod(x * 3, W));
       if (C.snowLit && y < snowLine) c = lit ? C.snowLit : C.snowShade;
       // rock gullies on the lit faces
       if (lit && y > snowLine + 2 && mod(x + y * 2 + Math.floor(p.x), 23) === 0 && R() < 0.5) c = C.shade;
       // atmospheric fade toward the base
-      const f = (y - ty) / Math.max(1, (C.base ?? img.h) - ty);
+      const f = (y - ty) / Math.max(1, (C.base ?? H) - ty);
       if (C.fade && f > 0.35 && (f - 0.35) * 1.6 > bayer(x, y)) c = C.fade;
       img.set(x, y, c);
     }
   }
-  return top.map((t) => t[0]);
 }
 function pine(img, cx, base, h, C) {
   const trunkH = Math.max(1, Math.round(h * 0.08));
@@ -309,7 +333,7 @@ function pine(img, cx, base, h, C) {
   }
   for (let y = base - trunkH; y < base; y++) img.set(cx, y, C.trunk ?? C.lo);
 }
-function building(img, x, y, w, C, R, { litP = 0.25, winW = 1, winH = 2, gx = 2, gy = 2, bottom = H, rim = true } = {}) {
+function building(img, x, y, w, C, R, { litP = 0.25, winW = 1, winH = 2, gx = 2, gy = 2, bottom = Y1, rim = true } = {}) {
   for (let j = y; j < bottom; j++)
     for (let i = x; i < x + w; i++) {
       let c = C.base;
@@ -406,13 +430,13 @@ function sweep(o, base, amp, n = 6) {
 }
 // Drifting fog band: blobby stepped shapes with dithered alpha edges.
 function fog(w, R, { y0, y1, c, a = 60, n = 14 }) {
-  const img = new Img(w, H, true);
-  const m = new Mask(w, H, true);
+  const img = new Img(w, CH, true, 0, BY);
+  const m = new Mask(w, CH, true, 0, BY);
   for (let i = 0; i < n; i++) {
     const x = R() * w, y = y0 + R() * (y1 - y0), r = 6 + R() * 12;
     for (let k = 0; k < 4; k++) disc(m, x + k * r * 0.9, y + Math.sin(k) * 2, r * (1 - k * 0.15));
   }
-  for (let y = 0; y < H; y++)
+  for (let y = Y0; y < Y1; y++)
     for (let x = 0; x < w; x++) {
       if (!m.get(x, y)) continue;
       const edge = !m.get(x, y - 2) || !m.get(x - 3, y) || !m.get(x + 3, y);
@@ -473,9 +497,10 @@ const firefly = (() => {
 const bubble = spr([".aa.", "ab.a", "a..a", ".aa."], { a: "sky2", b: "sky1" });
 const vignette = (() => {
   // stepped elliptical darkening toward the edges (keeps centred panels readable)
+  // normalised to the core, so it keeps darkening out through the bleed
   const v = new Img();
-  for (let y = 0; y < H; y++)
-    for (let x = 0; x < W; x++) {
+  for (let y = Y0; y < Y1; y++)
+    for (let x = X0; x < X1; x++) {
       const d = Math.hypot((x - W / 2 + 0.5) / (W / 2), (y - H / 2 + 0.5) / (H / 2));
       const k = Math.floor((d - 0.76) * 6 + bayer(x, y) * 0.6);
       if (k > 0) v.set(x, y, "ink5", Math.min(170, k * 38));
@@ -517,12 +542,12 @@ function city(id) {
   moon(sky, 44, 30, 10);
   sc.layer("sky", sky);
   sc.layer("twinkle", tw, { anim: "twinkle", dur: 5 });
-  const clouds = new Img(640, H, true);
+  const clouds = new Img(640, CH, true, 0, BY);
   for (let i = 0; i < 6; i++) cloud(clouds, i * 107 + R() * 40, 54 + R() * 26, 26 + R() * 30, { hi: "ink3", base: "night1", lo: "ink4" }, R);
   sc.layer("clouds", clouds, { drift: 260 });
   // far skyline
   const far = new Img();
-  for (let x = -3; x < W + 3; ) {
+  for (let x = X0 - 3; x < X1 + 3; ) {
     const w = 7 + Math.floor(R() * 13);
     const top = 104 + Math.floor(R() * 30) - (Math.abs(x - 160) < 70 ? 0 : 6);
     building(far, x, top, w, { base: "grape5", hi: "grape4", lo: "night1", win: "grape5", lit: ["coral4", "mustard4", "grape3"] }, R, { litP: 0.18, gy: 3, rim: false });
@@ -533,7 +558,8 @@ function city(id) {
   // mid: tall blocks framing the sides, low ones in the middle
   const mid = new Img();
   const C = { base: "ink4", hi: "ink3", lo: "ink5", win: "night3", lit: ["mustard3", "mustard4", "mustard4", "coral3"] };
-  const blocks = [[-4, 64, 30], [26, 88, 22], [48, 118, 18], [66, 132, 26], [92, 140, 30], [200, 138, 24], [224, 122, 22], [246, 96, 26], [272, 70, 30], [302, 84, 22]];
+  // [-78..-4] and [324..] are bleed: the skyline keeps stepping down/up past the frame
+  const blocks = [[-82, 80, 24], [-58, 104, 20], [-38, 74, 34], [-4, 64, 30], [26, 88, 22], [48, 118, 18], [66, 132, 26], [92, 140, 30], [200, 138, 24], [224, 122, 22], [246, 96, 26], [272, 70, 30], [302, 84, 22], [324, 108, 20], [344, 78, 32], [376, 96, 26]];
   for (const [x, y, w] of blocks) building(mid, x, y, w, C, R, { litP: 0.28, gx: 2, gy: 3 });
   // water tower on the left block
   const tower = spr(
@@ -563,8 +589,8 @@ function city(id) {
   sc.prop("antenna", blink, { layer: midL, x: 284, y: 45, anim: "blink", dur: 2.4 });
   // near: rooftop parapet + marquee sign
   const near = new Img();
-  for (let y = 156; y < H; y++)
-    for (let x = 0; x < W; x++) {
+  for (let y = 156; y < Y1; y++)
+    for (let x = X0; x < X1; x++) {
       let c = y === 156 ? "ink2" : y < 159 ? "ink3" : y === 159 ? "ink5" : "night1";
       if (y > 159) {
         const row = Math.floor((y - 160) / 4);
@@ -614,6 +640,11 @@ function city(id) {
     near.set(272, j, "ink4");
   }
   for (let i = 268; i < 275; i++) near.set(i, 139, "ink3"), near.set(i, 138, "ink4");
+  // bleed: roof hatch on the left, a second vent pipe on the right
+  for (let j = 0; j < 9; j++)
+    for (let i = 0; i < 22; i++) near.set(-52 + i, 147 + j, j === 0 ? "ink2" : i === 0 ? "ink3" : i === 21 || j === 8 ? "ink5" : j === 1 ? "ink3" : "ink4");
+  for (let j = 132; j < 156; j++) near.set(346, j, "ink2"), near.set(347, j, "ink3"), near.set(348, j, "ink4");
+  for (let i = 344; i < 351; i++) near.set(i, 131, "ink3"), near.set(i, 130, "ink4");
   const nearL = sc.layer("near", near);
   const chase = bulbChase(pts.map(([x, y]) => [x - sx + 1, y - sy + 1]), sw + 2, sh + 2);
   sc.prop("sign-bulbs", chase, { layer: nearL, x: sx - 1, y: sy - 1, frames: 3, dur: 1.2 });
@@ -641,8 +672,8 @@ city("lobby");
   const bg = new Img();
   skyGrad(bg, [[0, "ink5"], [40, "night3"], [100, "night2"], [128, "grape5"]]);
   // back-wall panels: grid of dim squares, brighter toward the sides
-  for (let y = 24; y < 128; y += 8)
-    for (let x = 2; x < W; x += 8) {
+  for (let y = Y0 + 4; y < 128; y += 8)
+    for (let x = X0 + 2; x < X1; x += 8) {
       const side = Math.abs(x + 3 - 160) / 160;
       if (side < 0.45) continue;
       const c = side > 0.75 ? "grape5" : "night1";
@@ -679,14 +710,14 @@ city("lobby");
   // mid: stage floor with perspective grid
   const mid = new Img();
   const hz = 134;
-  for (let y = hz; y < H; y++)
-    for (let x = 0; x < W; x++) {
+  for (let y = hz; y < Y1; y++)
+    for (let x = X0; x < X1; x++) {
       let c = y === hz ? "teal3" : y === hz + 1 ? "teal5" : "night3";
       if (y > hz + 1) {
         const t = (y - hz) / (H - hz);
         const u = (x - 160) / (t * 6 + 0.25);
         if (Math.abs(mod(u + 10, 20) - 10) < 0.9) c = "ink4";
-        const rows = [140, 147, 157, 171];
+        const rows = [140, 147, 157, 171, 189, 213];
         if (rows.includes(y)) c = "ink4";
         // reflection of the rings near the horizon
         if (y < hz + 6 && Math.abs(x - 160) > 100 && bayer(x, y) < 0.5) c = "grape5";
@@ -706,28 +737,34 @@ city("lobby");
   const midL = sc.layer("stage", mid);
   // near: marquee header + pillars + audience
   const near = new Img();
-  for (let x = 0; x < W; x++) {
-    const sag = Math.round(10 + 4 * Math.sin((x / W) * Math.PI));
-    for (let y = 0; y < sag; y++) near.set(x, y, y === sag - 1 ? "ink5" : y === sag - 2 ? "mustard5" : y === sag - 3 ? "mustard4" : "tomato5");
+  // lighting truss across the top bleed; the marquee header hangs off it
+  for (let x = X0; x < X1; x++)
+    for (let y = -9; y < -3; y++) {
+      const k = mod(x - (y + 9) * 2, 12);
+      near.set(x, y, y === -9 || y === -4 ? "ink3" : k < 2 ? "ink3" : "ink5");
+    }
+  for (let x = X0; x < X1; x++) {
+    const sag = Math.round(10 + 4 * Math.sin((clamp(x, 0, W) / W) * Math.PI));
+    for (let y = -3; y < sag; y++) near.set(x, y, y === sag - 1 ? "ink5" : y === sag - 2 ? "mustard5" : y === sag - 3 ? "mustard4" : "tomato5");
     if (mod(x, 8) < 4 && sag < 16) near.set(x, sag, "mustard5"), mod(x, 8) < 2 && near.set(x, sag + 1, "mustard5");
   }
-  for (const px of [0, 306])
-    for (let y = 0; y < H; y++)
+  for (const px of [-62, 0, 306, 368])
+    for (let y = -3; y < Y1; y++)
       for (let i = 0; i < 14; i++) near.set(px + i, y, i === 0 || i === 13 ? "ink5" : i === 1 ? "tomato4" : i === 12 ? "tomato5" : "tomato5");
   const bulbs = [];
   for (let x = 18; x < 304; x += 7) bulbs.push([x, Math.round(5 + 2 * Math.sin((x / W) * Math.PI))]);
-  for (let y = 10; y < 176; y += 7) bulbs.push([6, y], [313, y]);
+  for (let y = 3; y < 176; y += 7) bulbs.push([6, y], [313, y], [-56, y], [375, y]);
   for (const [x, y] of bulbs) near.set(x, y, "mustard5");
   // audience heads along the bottom
   const crowd = new Mask();
-  for (let x = 8; x < W; x += 11 + Math.floor(R() * 4)) {
+  for (let x = X0 + 4; x < X1; x += 11 + Math.floor(R() * 4)) {
     const hy = 164 + Math.floor(R() * 5);
     disc(crowd, x, hy, 4 + R());
-    for (let y = hy + 4; y < H; y++) for (let i = -7; i <= 7; i++) if (Math.abs(i) < 5 + (y - hy - 4)) crowd.set(x + i, y);
+    for (let y = hy + 4; y < Y1; y++) for (let i = -7; i <= 7; i++) if (Math.abs(i) < 5 + (y - hy - 4)) crowd.set(x + i, y);
   }
   paint(near, crowd, { hi: "grape5", base: "ink5", lo: "ink5" });
   const nearL = sc.layer("near", near);
-  sc.prop("bulbs", bulbChase(bulbs, W, H), { layer: nearL, x: 0, y: 0, frames: 3, dur: 1.2 });
+  sc.prop("bulbs", bulbChase(bulbs, CW, CH), { layer: nearL, x: X0, y: Y0, frames: 3, dur: 1.2 });
   // side spots hang off the light towers and sweep the wings, not the centre
   const o = { len: 150, w0: 3, w1: 48, c: "mustard1", a: 26 };
   const L = sweep(o, 12, 10);
@@ -777,8 +814,8 @@ city("lobby");
       }
     // fire escape on inner edge
   };
-  wall(0, 74, 22, "L");
-  wall(250, 320, 10, "R");
+  wall(X0, 74, 22, "L");
+  wall(250, X1, 10, "R");
   // windows
   const win = (x, y, lit) => {
     for (let j = -1; j < 15; j++) for (let i = -1; i < 11; i++) mid.set(x + i, y + j, j === 14 ? "ink3" : "ink5");
@@ -792,19 +829,30 @@ city("lobby");
   win(296, 30, true);
   win(270, 74, true);
   win(296, 74, false);
+  // bleed windows keep the walls' rhythm
+  win(-18, 40, false);
+  win(-50, 40, false);
+  win(-18, 82, true);
+  win(-50, 82, false);
+  win(322, 30, false);
+  win(348, 30, false);
+  win(322, 74, false);
+  win(348, 74, true);
+  win(374, 30, true);
+  win(374, 74, false);
   // fire escape on right wall
   for (const fy of [64, 106]) {
-    for (let x = 252; x < 320; x++) mid.set(x, fy, "ink2"), mid.set(x, fy + 1, "ink4");
-    for (let x = 252; x < 320; x += 3) for (let j = fy - 6; j < fy; j++) mid.set(x, j, "ink3");
-    for (let x = 252; x < 320; x++) mid.set(x, fy - 6, "ink3");
+    for (let x = 252; x < 340; x++) mid.set(x, fy, "ink2"), mid.set(x, fy + 1, "ink4");
+    for (let x = 252; x < 340; x += 3) for (let j = fy - 6; j < fy; j++) mid.set(x, j, "ink3");
+    for (let x = 252; x < 340; x++) mid.set(x, fy - 6, "ink3");
   }
   for (let y = 66; y < 106; y++) mid.set(258 + Math.floor((y - 66) / 4), y, "ink3");
   // drainpipe
   for (let y = 22; y < 150; y++) mid.set(68, y, "ink3"), mid.set(69, y, "ink4");
   // cobbles
-  for (let y = 150; y < H; y++)
-    for (let x = 0; x < W; x++) {
-      const rh = 3 + Math.floor((y - 150) / 10);
+  for (let y = 150; y < Y1; y++)
+    for (let x = X0; x < X1; x++) {
+      const rh = 3 + Math.floor(Math.min(y - 150, 50) / 10);
       const row = Math.floor((y - 150) / rh);
       const cw = 5 + row;
       const gap = (y - 150) % rh === rh - 1 || mod(x + row * 3, cw) === 0;
@@ -820,8 +868,8 @@ city("lobby");
     }
   for (let y = 163; y < 172; y += 2) for (let x = 82 + (y % 4); x < 98 - (y % 4); x++) mid.set(x, y, y < 166 ? "mustard4" : "mustard5");
   // lamp light pool
-  for (let y = 120; y < H; y++)
-    for (let x = 0; x < 150; x++) {
+  for (let y = 120; y < Y1; y++)
+    for (let x = X0; x < 150; x++) {
       const d = Math.hypot((x - 58) / 70, (y - 162) / 22);
       const n = Math.floor((1 - d) * 2.2 + bayer(x, y) * 0.9);
       if (n > 0 && d < 1) mid.shift(x, y, n, true);
@@ -875,7 +923,7 @@ city("lobby");
     ),
   );
   sc.prop("cat", cat, { layer: nearL, x: 278, y: 128, frames: 2, dur: 3 });
-  const fogNear = fog(640, R, { y0: 140, y1: 182, c: "ink1", a: 46, n: 18 });
+  const fogNear = fog(640, R, { y0: 140, y1: 200, c: "ink1", a: 46, n: 22 });
   sc.layer("fog-near", fogNear, { drift: 120 });
 }
 
@@ -893,7 +941,7 @@ city("lobby");
   skyGrad(sky, null, (x, y) => (seam(x, y) ? cool : warm));
   // centre column stays low contrast: darken the dusk glow one step within ~44 art px of the seam
   for (let y = 56; y < 136; y++)
-    for (let x = 0; x < W; x++) {
+    for (let x = X0; x < X1; x++) {
       const d = Math.abs(x - seamX(y));
       if (d < 3 || (d < 44 && bayer(x, y) < (44 - d) / 30)) sky.shift(x, y, -1);
     }
@@ -906,22 +954,22 @@ city("lobby");
   moon(sky, 278, 38, 6);
   sc.layer("sky", sky);
   sc.layer("twinkle", tw, { anim: "twinkle", dur: 5 });
-  const clouds = new Img(640, H, true);
+  const clouds = new Img(640, CH, true, 0, BY);
   for (let i = 0; i < 5; i++) cloud(clouds, i * 128 + R() * 50, 56 + R() * 30, 34 + R() * 26, { hi: "grape4", base: "grape5", lo: "ink4" }, R, 230);
   sc.layer("clouds", clouds, { drift: 300 });
   // far hills, warm on the left, cool on the right
   const far = new Img();
   const side = (x, y) => clamp((x - 158.5) / 3, 0, 1) > bayer(x, y);
-  for (let x = 0; x < W; x++) {
+  for (let x = X0; x < X1; x++) {
     const top = Math.round(124 + Math.sin(x * 0.03 + 1) * 5 + Math.sin(x * 0.083) * 3);
-    for (let y = top; y < H; y++) far.set(x, y, side(x, y) ? (y === top ? "grape4" : "grape5") : y === top ? "coral4" : "coral5");
+    for (let y = top; y < Y1; y++) far.set(x, y, side(x, y) ? (y === top ? "grape4" : "grape5") : y === top ? "coral4" : "coral5");
   }
   sc.layer("hills", far);
   // mid: fields + forking road
   const mid = new Img();
-  for (let y = 136; y < H; y++)
-    for (let x = 0; x < W; x++) {
-      const t = (y - 136) / (H - 136);
+  for (let y = 136; y < Y1; y++)
+    for (let x = X0; x < X1; x++) {
+      const t = Math.min(1, (y - 136) / (H - 136));
       const cool = side(x, y);
       let c = cool ? (mod(x + y * 3, 9) === 0 ? "ink3" : "teal5") : mod(x + y * 3, 9) === 0 ? "mustard5" : "leaf5";
       if (y === 136) c = cool ? "teal4" : "leaf4";
@@ -970,17 +1018,23 @@ city("lobby");
     }
   };
   branch(300, 180, 1.75, 42, 5);
+  for (let y = 180; y < Y1; y++) for (let k = 0; k < 6; k++) tree.set(300 + k + Math.round((y - 180) * 0.06), y);
+  // bleed: smaller bare trees further out on both sides
+  branch(-46, 176, 1.45, 30, 4);
+  for (let y = 176; y < Y1; y++) for (let k = 0; k < 5; k++) tree.set(-46 + k, y);
+  branch(362, 172, 1.65, 34, 4);
+  for (let y = 172; y < Y1; y++) for (let k = 0; k < 5; k++) tree.set(362 + k, y);
   paint(near, tree, { hi: "grape4", base: "ink5", lo: "ink5" });
   // grass tufts along the bottom
-  for (let x = 0; x < W; x++) {
+  for (let x = X0; x < X1; x++) {
     const gh = Math.abs(x - 160) < 50 ? 0 : 3 + Math.floor(Math.abs(Math.sin(x * 1.7)) * 6);
     for (let j = 0; j < gh; j++) if (mod(x, 2) === 0 || j < gh - 2) near.set(x, H - 1 - j, x < 160 ? (j === gh - 1 ? "leaf4" : "leaf5") : j === gh - 1 ? "teal4" : "teal5");
   }
   const nearL = sc.layer("near", near);
   fireflies(sc, nearL, R, [[230, 140], [262, 120], [280, 150], [250, 160], [205, 152]]);
   const bird = strip([spr(["a...a", ".a.a.", "..a.."], { a: "ink5" }), spr([".....", "aa.aa", "..a.."], { a: "ink5" })]);
-  sc.prop("bird", bird, { layer: 1, x: 330, y: 60, frames: 2, dur: 0.8, anim: "swim", dx: -380, swimDur: 70 });
-  sc.propAgain(sc.last, bird, { layer: 1, x: 344, y: 66, frames: 2, dur: 0.8, anim: "swim", dx: -380, swimDur: 70, delay: -0.4 });
+  sc.prop("bird", bird, { layer: 1, x: X1 + 4, y: 60, frames: 2, dur: 0.8, anim: "swim", dx: -520, swimDur: 96 });
+  sc.propAgain(sc.last, bird, { layer: 1, x: X1 + 18, y: 66, frames: 2, dur: 0.8, anim: "swim", dx: -520, swimDur: 96, delay: -0.4 });
 }
 
 // ================================================================ MLT: forest campfire
@@ -995,14 +1049,14 @@ city("lobby");
   sc.layer("sky", sky);
   sc.layer("twinkle", tw, { anim: "twinkle", dur: 5 });
   const far = new Img();
-  for (let x = -4; x < W + 4; x += 5 + Math.floor(R() * 8))
+  for (let x = X0 - 4; x < X1 + 4; x += 5 + Math.floor(R() * 8))
     pine(far, x, 134 - Math.floor(R() * 4), 14 + Math.floor(R() * 24), { hi: "teal5", base: "night1", lo: "ink4", trunk: "ink4", fat: 0.22 + R() * 0.14 });
-  far.rect(0, 133, W, 47, "night1");
+  far.rect(X0, 133, CW, Y1 - 133, "night1");
   sc.layer("far", far);
   const mid = new Img();
   const trees = [];
-  for (let x = -6; x < W + 6; x += 12 + Math.floor(R() * 20)) {
-    const edge = Math.abs(x - 160) / 160;
+  for (let x = X0 - 6; x < X1 + 6; x += 12 + Math.floor(R() * 20)) {
+    const edge = Math.min(1, Math.abs(x - 160) / 160);
     trees.push([x, Math.round(26 + edge * edge * 76 + R() * 22), edge, R()]);
   }
   trees.sort((a, b) => a[1] - b[1]);
@@ -1015,12 +1069,12 @@ city("lobby");
     }),
   );
   // ground + fire glow
-  for (let y = 150; y < H; y++)
-    for (let x = 0; x < W; x++) mid.set(x, y, y === 150 ? "leaf5" : mod(x * 5 + y * 3, 17) === 0 ? "leaf5" : mod(x + y, 23) === 0 ? "night1" : "ink4");
+  for (let y = 150; y < Y1; y++)
+    for (let x = X0; x < X1; x++) mid.set(x, y, y === 150 ? "leaf5" : mod(x * 5 + y * 3, 17) === 0 ? "leaf5" : mod(x + y, 23) === 0 ? "night1" : "ink4");
   // campfire sits in the lower-left third, clear of the caption bar (QA #13)
   const fx = 50;
-  for (let y = 100; y < H; y++)
-    for (let x = 0; x < 140; x++) {
+  for (let y = 100; y < Y1; y++)
+    for (let x = X0; x < 140; x++) {
       const d = Math.hypot((x - fx) / 72, (y - 166) / 30);
       const n = Math.floor((1 - d) * 2.4 + bayer(x, y) * 0.9);
       if (n > 0 && d < 1) mid.shift(x, y, n, true);
@@ -1029,7 +1083,7 @@ city("lobby");
   const near = new Img();
   // big trunks framing the sides
   const trunk = (x0, w) => {
-    for (let y = 0; y < H; y++)
+    for (let y = Y0; y < Y1; y++)
       for (let i = 0; i < w; i++) {
         const x = x0 + i;
         let c = i === 0 || i === w - 1 ? "ink5" : i < 3 ? "grape5" : i < w / 2 ? "night1" : "ink4";
@@ -1037,11 +1091,13 @@ city("lobby");
         near.set(x, y, c);
       }
   };
+  trunk(-62, 16);
   trunk(-3, 20);
   trunk(300, 24);
+  trunk(366, 18);
   // ferns/bushes bottom corners
   const bush = new Mask();
-  for (const [x, y, r] of [[2, 162, 9], [300, 170, 13], [282, 177, 9], [318, 158, 9], [262, 178, 7]]) disc(bush, x, y, r);
+  for (const [x, y, r] of [[2, 162, 9], [300, 170, 13], [282, 177, 9], [318, 158, 9], [262, 178, 7], [-30, 170, 12], [-70, 176, 10], [-14, 190, 11], [344, 166, 11], [384, 172, 12], [330, 192, 10], [40, 196, 9], [120, 200, 8], [210, 198, 9]]) disc(bush, x, y, r);
   paint(near, bush, { hi: "leaf4", base: "leaf5", lo: "ink4", fn: (x, y, c) => (c === "leaf5" && mod(x * 3 + y, 7) === 0 ? "teal5" : c) });
   // logs + fire ring
   const log = (x, y, w) => {
@@ -1086,25 +1142,25 @@ city("lobby");
   moon(sky, 18, 34, 6);
   sc.layer("sky", sky);
   sc.layer("twinkle", tw, { anim: "twinkle", dur: 5 });
-  const hiClouds = new Img(640, H, true);
+  const hiClouds = new Img(640, CH, true, 0, BY);
   for (let i = 0; i < 6; i++) cloud(hiClouds, i * 106 + R() * 40, 48 + R() * 20, 22 + R() * 26, { hi: "grape3", base: "grape4", lo: "grape5" }, R);
   sc.layer("clouds-high", hiClouds, { drift: 320 });
   const far = new Img();
   mountains(
     far,
     // snowy summits frame the sides; the centre ridge stays low and bare behind the title (QA #13)
-    [{ x: 40, y: 50, snow: 16 }, { x: 124, y: 98, snow: -6 }, { x: 196, y: 94, snow: -6, sl: 0.6 }, { x: 286, y: 46, snow: 16 }],
+    [{ x: -46, y: 64, snow: 14 }, { x: 40, y: 50, snow: 16 }, { x: 124, y: 98, snow: -6 }, { x: 196, y: 94, snow: -6, sl: 0.6 }, { x: 286, y: 46, snow: 16 }, { x: 372, y: 60, snow: 14 }],
     { lit: "grape4", shade: "grape5", ridge: "grape3", snowLit: "cream3", snowShade: "grape3", fade: "grape5" },
     6,
   );
   sc.layer("far", far);
-  const loClouds = new Img(640, H, true);
+  const loClouds = new Img(640, CH, true, 0, BY);
   for (let i = 0; i < 7; i++) cloud(loClouds, i * 92 + R() * 30, 112 + R() * 18, 30 + R() * 30, { hi: "grape3", base: "grape4", lo: "grape5" }, R, 210);
   sc.layer("clouds-low", loClouds, { drift: 180 });
   const mid = new Img();
-  mountains(mid, [{ x: 20, y: 92 }, { x: 96, y: 122 }, { x: 226, y: 118 }, { x: 302, y: 86 }], { lit: "ink3", shade: "ink4", ridge: "ink2", fade: "night1" }, 9);
-  for (let x = 0; x < W; x += 4 + Math.floor(R() * 4)) {
-    let ty = 0;
+  mountains(mid, [{ x: -62, y: 100 }, { x: 20, y: 92 }, { x: 96, y: 122 }, { x: 226, y: 118 }, { x: 302, y: 86 }, { x: 380, y: 98 }], { lit: "ink3", shade: "ink4", ridge: "ink2", fade: "night1" }, 9);
+  for (let x = X0; x < X1; x += 4 + Math.floor(R() * 4)) {
+    let ty = Y0;
     while (ty < H && !mid.get(x, ty)) ty++;
     if (ty < 150 && (x < 90 || x > 230)) pine(mid, x, ty + 6, 8 + Math.floor(R() * 6), { hi: "teal5", base: "ink4", lo: "ink5" });
   }
@@ -1112,11 +1168,12 @@ city("lobby");
   // near: cliffs at both bottom corners
   const near = new Img();
   const cliff = new Mask();
-  for (let x = 0; x < W; x++) {
-    const l = 118 + Math.floor(x * 0.55 + Math.sin(x * 0.4) * 1.5);
-    const r = 128 + Math.floor((W - x) * 0.5 + Math.sin(x * 0.5) * 1.5);
+  for (let x = X0; x < X1; x++) {
+    // past the core edges the cliffs level off into a ledge instead of climbing on
+    const l = 118 + Math.floor(Math.max(x, -20) * 0.55 + Math.sin(x * 0.4) * 1.5);
+    const r = 128 + Math.floor((W - Math.min(x, W + 20)) * 0.5 + Math.sin(x * 0.5) * 1.5);
     const top = Math.min(l, r);
-    for (let y = top; y < H; y++) cliff.set(x, y);
+    for (let y = top; y < Y1; y++) cliff.set(x, y);
   }
   paint(near, cliff, {
     hi: "ink2",
@@ -1125,8 +1182,8 @@ city("lobby");
     lo: "ink5",
     fn: (x, y, c) => (c === "ink4" && mod(x * 2 + y * 5, 19) === 0 ? "night1" : c === "ink4" && mod(x - y * 2, 23) === 0 ? "ink3" : c),
   });
-  for (const [x, h] of [[8, 30], [20, 22], [300, 32], [312, 24], [288, 18]]) {
-    let ty = 0;
+  for (const [x, h] of [[-66, 26], [-40, 34], [-24, 20], [8, 30], [20, 22], [300, 32], [312, 24], [288, 18], [336, 28], [358, 36], [384, 24]]) {
+    let ty = Y0;
     while (!near.get(x, ty)) ty++;
     pine(near, x, ty + 3, h, { hi: "teal5", base: "night3", lo: "ink5" });
   }
@@ -1150,17 +1207,18 @@ city("lobby");
   const sky = new Img();
   skyGrad(sky, [[0, "ink5"], [80, "night3"], [180, "night2"]]);
   // nebula wisps
-  for (let y = 0; y < H; y++)
-    for (let x = 0; x < W; x++) {
+  for (let y = Y0; y < Y1; y++)
+    for (let x = X0; x < X1; x++) {
       const n = Math.sin(x * 0.03 + y * 0.02) + Math.sin(x * 0.011 - y * 0.05 + 2) + Math.sin((x + y) * 0.07) * 0.4;
       if (n > 1.2 && bayer(x, y) < (n - 1.2) * 1.2) sky.set(x, y, x > 160 ? "grape5" : "teal5");
     }
   sc.layer("space", sky);
   const starL = (seed, n, big) => {
     const r = rng(seed);
-    const img = new Img(640, H, true);
+    const img = new Img(640, CH, true, 0, BY);
+    n = Math.round((n * CH) / H);
     for (let i = 0; i < n; i++) {
-      const x = Math.floor(r() * 640), y = Math.floor(r() * H), k = r();
+      const x = Math.floor(r() * 640), y = Y0 + Math.floor(r() * CH), k = r();
       if (big && k < 0.2) STAR.plus(img, x, y);
       else img.set(x, y, k < 0.5 ? "ink2" : k < 0.85 ? "ink1" : "sky2");
     }
@@ -1207,14 +1265,25 @@ city("lobby");
         near.set(x + i, y + j, c);
       }
   };
+  // bleed: the lab wall the window is set into (riveted panels)
+  for (let y = Y0; y < 142; y++)
+    for (let x = X0; x < X1; x++) {
+      if (x >= 0 && x < W && y >= 0) continue;
+      const px = mod(x, 40), py = mod(y + 45, 30);
+      let c = "steel5";
+      if (px === 0 || py === 0) c = "ink4";
+      else if (px === 1 || py === 1) c = "ink3";
+      else if ((px === 4 || px === 36) && (py === 4 || py === 26)) c = "steel4";
+      near.set(x, y, c);
+    }
   metal(0, 0, W, 10);
   metal(0, 0, 12, 150);
   metal(308, 0, 12, 150);
   for (let y = 18; y < 150; y += 24) for (const x of [5, 313]) near.set(x, y, "steel3"), near.set(x + 1, y + 1, "ink5");
   for (let x = 24; x < 300; x += 24) near.set(x, 4, "steel3"), near.set(x + 1, 5, "ink5");
   // desk
-  for (let y = 142; y < H; y++)
-    for (let x = 0; x < W; x++) {
+  for (let y = 142; y < Y1; y++)
+    for (let x = X0; x < X1; x++) {
       let c = y === 142 ? "steel4" : y < 146 ? "steel5" : y === 146 ? "ink5" : "ink3";
       if (y > 150 && mod(x, 40) === 0) c = "ink4";
       if (y > 150 && mod(x, 40) === 1) c = "ink2";
@@ -1246,6 +1315,9 @@ city("lobby");
   };
   crt(14, 104);
   crt(256, 104);
+  // bleed: an extra (switched-off) terminal past each side
+  crt(-66, 104);
+  crt(336, 104);
   const nearL = sc.layer("console", near);
   const screenF = [0, 1, 2, 3].map((k) => {
     const f = new Img(38, 24);
@@ -1289,7 +1361,7 @@ city("lobby");
   sc.layer("twinkle", tw, { anim: "twinkle", dur: 5 });
   // far rooftops with upturned eaves
   const far = new Img();
-  for (let x = -4; x < W; ) {
+  for (let x = X0 - 4; x < X1; ) {
     const w = 18 + Math.floor(R() * 16), top = 92 + Math.floor(R() * 22);
     building(far, x + 2, top + 4, w - 4, { base: "night1", hi: "ink3", lo: "night3", win: "night1", lit: ["mustard4", "coral4"] }, R, { litP: 0.2, gy: 4, gx: 3 });
     for (let i = 0; i < w; i++) {
@@ -1304,8 +1376,8 @@ city("lobby");
   const mid = new Img();
   const stripes = [["tomato3", "cream3"], ["teal3", "cream3"], ["mustard3", "tomato4"], ["grape3", "cream3"], ["coral3", "cream2"]];
   const goods = ["tomato2", "leaf3", "mustard2", "coral2", "sky3", "cream2"];
-  let si = 0;
-  for (let x = -10; x < W; x += 56) {
+  let si = 28; // two bleed stalls first; 30 % 5 and 31 % 6 keep the core stalls' colours
+  for (let x = -10 - 56 * 2; x < X1; x += 56) {
     const centre = Math.abs(x + 26 - 160) < 90;
     const dim = centre ? 2 : 0;
     // centre stalls (behind the player row) get tone-on-tone stripes: low contrast (QA #12)
@@ -1347,10 +1419,10 @@ city("lobby");
     mid.rect(tx, 136, 11, 1, "ink5");
     text(mid, "$", tx + 4, 130, "tomato4");
   }
-  for (let y = 166; y < H; y++) for (let x = 0; x < W; x++) mid.set(x, y, y === 166 ? "ink3" : mod(x + (y % 4 < 2 ? 0 : 3), 6) === 0 || y % 4 === 3 ? "ink5" : "ink4");
+  for (let y = 166; y < Y1; y++) for (let x = X0; x < X1; x++) mid.set(x, y, y === 166 ? "ink3" : mod(x + (y % 4 < 2 ? 0 : 3), 6) === 0 || y % 4 === 3 ? "ink5" : "ink4");
   // warm light spill from stalls
-  for (let y = 100; y < H; y++)
-    for (let x = 0; x < W; x++) {
+  for (let y = 100; y < Y1; y++)
+    for (let x = X0; x < X1; x++) {
       const d = Math.abs(y - 150) / 40;
       if (d < 1 && (x < 80 || x > 240) && bayer(x, y) < (1 - d) * 0.6) mid.shift(x, y, 1, true);
     }
@@ -1372,8 +1444,11 @@ city("lobby");
   };
   swag(4, 104, 26, 16);
   swag(216, 316, 26, 16);
-  for (const px of [0, 314])
-    for (let y = 0; y < H; y++) for (let i = 0; i < 6; i++) near.set(px + i, y, i === 0 ? "ink5" : i === 1 ? "mustard4" : i < 4 ? "mustard5" : i === 4 ? "tomato5" : "ink5");
+  // bleed: the strings carry on to the next poles out
+  swag(-72, 0, 22, 12);
+  swag(320, 392, 22, 12);
+  for (const px of [-78, 0, 314, 392])
+    for (let y = Y0; y < Y1; y++) for (let i = 0; i < 6; i++) near.set(px + i, y, i === 0 ? "ink5" : i === 1 ? "mustard4" : i < 4 ? "mustard5" : i === 4 ? "tomato5" : "ink5");
   // barrels + crate bottom corners
   const barrel = (x, y) => {
     for (let j = 0; j < 18; j++)
@@ -1389,6 +1464,10 @@ city("lobby");
   barrel(8, 162);
   barrel(22, 164);
   barrel(296, 162);
+  barrel(-40, 164);
+  barrel(-26, 180);
+  barrel(340, 166);
+  barrel(360, 182);
   const nearL = sc.layer("near", near);
   const lantern = (c1, c2, c3) =>
     strip(
@@ -1417,31 +1496,32 @@ city("lobby");
   const sc = scene("tank");
   const water = new Img();
   // 4x4 ordered dither over more stops: 16 levels per seam instead of 4 hard bands
-  skyGrad(water, [[0, "sky4"], [26, "sky5"], [58, "teal5"], [96, "grape5"], [132, "ink4"], [176, "night3"]], null, true, bayer4);
+  skyGrad(water, [[Y0, "sky3"], [-14, "sky4"], [26, "sky5"], [58, "teal5"], [96, "grape5"], [132, "ink4"], [176, "night3"]], null, true, bayer4);
   // caustic speckles near the surface
-  for (let i = 0; i < 160; i++) {
-    const x = Math.floor(R() * W), y = Math.floor(Math.pow(R(), 2) * 50);
-    water.set(x, y, y < 20 ? "sky3" : "sky4");
+  for (let i = 0; i < 300; i++) {
+    const x = X0 + Math.floor(R() * CW), y = Y0 + Math.floor(Math.pow(R(), 2) * 95);
+    water.set(x, y, y < -25 ? "sky2" : y < 20 ? "sky3" : "sky4");
   }
   sc.layer("water", water);
   // god rays pre-slanted on the grid (no CSS rotate), kept to the side thirds
-  const ro = { len: 150, w0: 8, w1: 30, c: "sky1", a: 22, th: 14 };
+  const ro = { len: 196, w0: 8, w1: 34, c: "sky1", a: 22, th: 14 };
   const rb = coneBox(ro, [14]);
   const rays = cone(new Img(rb.w, rb.h), rb.px, rb.py, ro);
-  sc.prop("ray", rays, { layer: 0, x: 18 - rb.px, y: -6 - rb.py, anim: "ray", dur: 9 });
-  sc.propAgain(sc.last, rays, { layer: 0, x: 58 - rb.px, y: -6 - rb.py, anim: "ray", dur: 11, delay: -4 });
-  sc.propAgain(sc.last, rays, { layer: 0, x: 236 - rb.px, y: -6 - rb.py, anim: "ray", dur: 13, delay: -8 });
+  // rays start at the canvas surface (top of the bleed), so they still cross the core where they did
+  const raySrc = save("tank", "ray", rays);
+  for (const [x, dur, delay] of [[-42, 10, -2], [6, 9, 0], [46, 11, -4], [224, 13, -8], [330, 12, -6]])
+    sc.propAgain(raySrc, rays, { layer: 0, x: x - rb.px, y: Y0 - rb.py, anim: "ray", dur, delay });
   // far reef ridge
   const far = new Img();
-  for (let x = 0; x < W; x++) {
+  for (let x = X0; x < X1; x++) {
     const top = Math.round(128 + Math.sin(x * 0.05) * 6 + Math.sin(x * 0.17 + 1) * 3 - (Math.abs(x - 160) > 100 ? 14 : 0));
-    for (let y = top; y < H; y++) far.set(x, y, y === top ? "teal5" : y < top + 3 && bayer(x, y) < 0.5 ? "teal5" : "ink4");
+    for (let y = top; y < Y1; y++) far.set(x, y, y === top ? "teal5" : y < top + 3 && bayer(x, y) < 0.5 ? "teal5" : "ink4");
   }
   sc.layer("far", far);
   // mid: coral clusters + sand
   const mid = new Img();
-  for (let y = 150; y < H; y++)
-    for (let x = 0; x < W; x++) {
+  for (let y = 150; y < Y1; y++)
+    for (let x = X0; x < X1; x++) {
       const top = 150 + Math.round(Math.sin(x * 0.04) * 3);
       if (y < top) continue;
       mid.set(x, y, y === top ? "cream5" : mod(x * 7 + y * 13, 29) === 0 ? "cream5" : y < top + 3 ? "night1" : "ink4");
@@ -1482,15 +1562,23 @@ city("lobby");
   fan(12, 140, 16, "grape3");
   fan(306, 136, 14, "tomato4");
   fan(226, 150, 9, "teal3");
+  // bleed reef
+  brain(-34, 156, 12, { hi: "teal2", base: "teal3", lo: "teal4" });
+  brain(352, 156, 12, { hi: "coral2", base: "coral3", lo: "coral4" });
+  branchy(-62, 158, 24, "grape3", "grape1");
+  branchy(384, 160, 22, "mustard3", "mustard1");
+  fan(-14, 146, 12, "coral3");
+  fan(-74, 140, 13, "tomato4");
+  fan(334, 140, 13, "grape3");
   // rocks
   const rocks = new Mask();
-  for (const [x, y, r] of [[48, 170, 10], [6, 168, 12], [300, 172, 12], [270, 176, 9], [130, 178, 6], [196, 178, 7]]) disc(rocks, x, y, r);
+  for (const [x, y, r] of [[48, 170, 10], [6, 168, 12], [300, 172, 12], [270, 176, 9], [130, 178, 6], [196, 178, 7], [-50, 172, 11], [-20, 184, 9], [366, 174, 12], [388, 186, 9], [24, 200, 10], [96, 210, 8], [232, 206, 9], [300, 214, 11], [-60, 214, 10]]) disc(rocks, x, y, r);
   paint(mid, rocks, { hi: "teal5", base: "ink3", lo: "ink4" });
   sc.layer("reef", mid);
   // near: kelp
   const near = new Img();
   const kelp = (x, top, seed) => {
-    for (let y = top; y < H; y++) {
+    for (let y = top; y < Y1; y++) {
       const sx = x + Math.round(Math.sin(y * 0.09 + seed) * 2);
       near.set(sx, y, "leaf5");
       near.set(sx + 1, y, "leaf4");
@@ -1504,11 +1592,17 @@ city("lobby");
   kelp(312, 30, 4);
   kelp(300, 80, 5);
   kelp(290, 120, 6);
+  kelp(-24, 60, 7);
+  kelp(-48, 20, 8);
+  kelp(-70, 90, 9);
+  kelp(334, 50, 10);
+  kelp(358, 10, 11);
+  kelp(384, 84, 12);
   const nearL = sc.layer("kelp", near, { anim: "kelp", dur: 6 });
   const shimmer = strip(
     [0, 1, 2, 3].map((k) => {
-      const f = new Img(W, 6);
-      for (let x = 0; x < W; x++) {
+      const f = new Img(CW, 6, false, BX, 0);
+      for (let x = X0; x < X1; x++) {
         const y = Math.round(2 + Math.sin(x * 0.12 + (k * Math.PI) / 2) * 1.5 + Math.sin(x * 0.05 - k) * 1);
         if (mod(x + k * 3, 7) < 4) f.set(x, y, "sky2", 150);
         if (mod(x + k * 5, 13) === 0) f.set(x, y + 1, "sky1", 200);
@@ -1516,7 +1610,7 @@ city("lobby");
       return f;
     }),
   );
-  sc.prop("surface", shimmer, { layer: 0, x: 0, y: 0, frames: 4, dur: 2.4 });
+  sc.prop("surface", shimmer, { layer: 0, x: X0, y: Y0, frames: 4, dur: 2.4 });
   const fish = (body, hi, lo) =>
     strip(
       [0, 1].map((k) =>
@@ -1528,10 +1622,10 @@ city("lobby");
     );
   const f1 = fish("mustard3", "cream1", "mustard4");
   const f2 = fish("coral3", "cream1", "coral4");
-  sc.prop("fish0", f1, { layer: 1, x: 330, y: 46, frames: 2, dur: 0.8, anim: "swim", dx: -360, swimDur: 55 });
-  sc.prop("fish1", f2, { layer: 1, x: 340, y: 92, frames: 2, dur: 0.7, anim: "swim", dx: -370, swimDur: 70, delay: -30 });
-  sc.propAgain(sc.last, f2, { layer: 1, x: 350, y: 98, frames: 2, dur: 0.7, anim: "swim", dx: -370, swimDur: 70, delay: -28 });
-  const spots = [[20, 150], [36, 140], [60, 160], [282, 140], [296, 150], [250, 156], [100, 170], [230, 170], [12, 120], [304, 124]];
+  sc.prop("fish0", f1, { layer: 1, x: X1 + 4, y: 46, frames: 2, dur: 0.8, anim: "swim", dx: -510, swimDur: 78 });
+  sc.prop("fish1", f2, { layer: 1, x: X1 + 10, y: 92, frames: 2, dur: 0.7, anim: "swim", dx: -520, swimDur: 98, delay: -30 });
+  sc.propAgain(sc.last, f2, { layer: 1, x: X1 + 20, y: 98, frames: 2, dur: 0.7, anim: "swim", dx: -520, swimDur: 98, delay: -28 });
+  const spots = [[20, 150], [36, 140], [60, 160], [282, 140], [296, 150], [250, 156], [100, 170], [230, 170], [12, 120], [304, 124], [-40, 160], [-64, 136], [350, 150], [376, 130], [160, 204]];
   spots.forEach(([x, y], i) => sc.propAgain(BUBBLE, bubble, { layer: nearL, x, y, anim: "rise", dur: 6 + (i % 4) * 1.5, delay: -i * 1.3 }));
 }
 
@@ -1541,7 +1635,7 @@ city("lobby");
   const bg = new Img();
   skyGrad(bg, [[0, "ink5"], [70, "night3"], [130, "night2"]]);
   // painted backdrop flat: cardboard hills + moon + stars, very dim
-  for (let x = 0; x < W; x++) {
+  for (let x = X0; x < X1; x++) {
     const top = Math.round(118 + Math.sin(x * 0.035) * 7 + Math.sin(x * 0.09 + 2) * 3);
     for (let y = top; y < 142; y++) bg.set(x, y, y === top ? "grape4" : "grape5");
   }
@@ -1553,27 +1647,33 @@ city("lobby");
   sc.layer("backdrop", bg);
   // mid: stage floor with spotlight pool
   const mid = new Img();
-  for (let y = 140; y < H; y++)
-    for (let x = 0; x < W; x++) {
+  for (let y = 140; y < Y1; y++)
+    for (let x = X0; x < X1; x++) {
       const row = Math.floor((y - 140) / 4);
       let c = (y - 140) % 4 === 3 ? "ink5" : mod(x + row * 17, 37) === 0 ? "ink5" : "tomato5";
       if (y === 140) c = "mustard5";
       if ((y - 140) % 4 === 0 && y > 140 && mod(x * 3 + row, 11) === 0) c = "mustard5";
       mid.set(x, y, c);
     }
-  for (let y = 140; y < H; y++)
-    for (let x = 0; x < W; x++) {
+  for (let y = 140; y < Y1; y++)
+    for (let x = X0; x < X1; x++) {
       const d = Math.hypot((x - 160) / 80, (y - 158) / 16);
       const n = Math.floor((1 - d) * 1.2 + bayer(x, y) * 0.9);
       if (n > 0 && d < 1) mid.shift(x, y, n);
     }
   // stage lip
-  for (let x = 0; x < W; x++) for (let y = 170; y < H; y++) mid.set(x, y, y === 170 ? "ink2" : y === 171 ? "ink3" : "ink4");
+  // stage lip, then the stage front (panelled) dropping into the dark pit below the core
+  for (let x = X0; x < X1; x++)
+    for (let y = 170; y < Y1; y++) {
+      let c = y === 170 ? "ink2" : y === 171 ? "ink3" : y < 196 ? (mod(x, 32) === 0 ? "ink5" : mod(x, 32) === 1 ? "ink3" : "ink4") : y === 196 ? "ink5" : "night3";
+      if (y > 197 && mod(x * 3 + y * 7, 41) === 0) c = "night1";
+      mid.set(x, y, c);
+    }
   const midL = sc.layer("stage", mid);
   // near: curtains, valance, footlights
   const near = new Img();
   const curtain = (x0, w, side) => {
-    for (let y = 0; y < H; y++) {
+    for (let y = Y0; y < Y1; y++) {
       // tie-back pulls the inner edge in around y=110
       const pull = Math.round(Math.max(0, 1 - Math.abs(y - 112) / 70) * 22);
       const ww = w - pull + (y > 112 ? Math.round(((y - 112) / 68) * 12) : 0);
@@ -1587,13 +1687,18 @@ city("lobby");
       }
     }
     // tieback rope
-    const tx = side < 0 ? x0 + w - 24 : x0 - w + 22;
+    const tx = side < 0 ? x0 + w - 24 : x0 - w + 22; // same core spot whatever the bleed width
     for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) near.set(tx + i, 111 + j, j === 0 ? "mustard2" : j === 1 ? "mustard3" : "mustard5");
   };
-  curtain(0, 56, -1);
-  curtain(319, 56, 1);
+  // the curtains reach out through the side bleed (same core edge as before)
+  curtain(X0, 56 + BX, -1);
+  curtain(X1 - 1, 56 + BX, 1);
+  // proscenium header above the core: dark wood with a gold trim line
+  for (let x = X0; x < X1; x++)
+    for (let y = Y0; y < 0; y++)
+      near.set(x, y, y === -1 ? "mustard4" : y === -2 ? "mustard3" : y === -3 ? "ink5" : mod(x + (y < -24 ? 16 : 0), 32) === 0 ? "ink5" : y === -25 ? "ink3" : "grape5");
   // valance with scallops + fringe
-  for (let x = 0; x < W; x++) {
+  for (let x = X0; x < X1; x++) {
     const sc2 = Math.round(Math.abs(Math.sin((x / 32) * Math.PI)) * 5);
     const bottom = 18 + sc2;
     for (let y = 0; y < bottom; y++) {
@@ -1641,7 +1746,9 @@ for (const [id, s] of Object.entries(SCENES)) manifest[id] = { layers: s.layers,
 fs.writeFileSync(
   MANIFEST,
   `// Generated by scripts/pixel/gen-backdrops.mjs. Do not edit by hand.
-// Coordinates are art pixels on the 320x180 backdrop grid.
+// Coordinates are art pixels on the 320x180 safe core; layers are ${CW}x${CH}
+// canvases with a bleed of ENV_GRID.bx / .by art px around the core.
+export const ENV_GRID = { w: ${W}, h: ${H}, bx: ${BX}, by: ${BY}, cw: ${CW}, ch: ${CH} } as const;
 export type EnvLayer = { src: string; drift?: number; anim?: string; dur?: number };
 export type EnvProp = {
   src: string; layer: number; x: number; y: number; w: number; h: number; frames: number;
@@ -1654,37 +1761,43 @@ ${Object.entries(manifest).map(([id, m]) => `  ${id}: {\n    layers: [\n${m.laye
 `,
 );
 
-// contact sheet: every scene's layers + frame 0 of props, 2x, 2 columns
+// contact sheet: every scene's full canvas (layers + frame 0 of props), 2x,
+// 2 columns. Preview only: dotted corner ticks mark the 320x180 safe core.
 function compose(s) {
-  const out = new Float32Array(W * H * 3);
+  const out = new Float32Array(CW * CH * 3);
   const vig = { img: vignette, frames: 1 };
-  for (const { img, frames, x = 0, y = 0 } of [...s.imgs, vig]) {
+  for (const { img, frames, x, y, prop } of [...s.imgs, vig]) {
     const fw = img.w / frames;
+    // layers sit on the canvas; prop coordinates are core-relative
+    const px = prop ? Math.round(x) + BX : 0, py = prop ? Math.round(y) + BY : 0;
     for (let j = 0; j < img.h; j++)
-      for (let i = 0; i < Math.min(fw, img.wrap ? W : fw); i++) {
+      for (let i = 0; i < Math.min(fw, img.wrap ? CW : fw); i++) {
         const k = (j * img.w + i) * 4;
         const a = img.d[k + 3] / 255;
-        const X = Math.round(x) + i, Y = Math.round(y) + j;
-        if (!a || X < 0 || Y < 0 || X >= W || Y >= H) continue;
-        const o = (Y * W + X) * 3;
+        const X = px + i, Y = py + j;
+        if (!a || X < 0 || Y < 0 || X >= CW || Y >= CH) continue;
+        const o = (Y * CW + X) * 3;
         for (let c = 0; c < 3; c++) out[o + c] = out[o + c] * (1 - a) + img.d[k + c] * a;
       }
   }
+  for (const [cx, cy, sx, sy] of [[BX - 1, BY - 1, 1, 1], [BX + W, BY - 1, -1, 1], [BX - 1, BY + H, 1, -1], [BX + W, BY + H, -1, -1]])
+    for (let t = 0; t < 8; t++)
+      for (const [X, Y] of [[cx + t * sx, cy], [cx, cy + t * sy]]) out.set([255, 255, 255], (Y * CW + X) * 3);
   return Buffer.from(Uint8ClampedArray.from(out));
 }
 const ids = Object.keys(SCENES);
 const tiles = await Promise.all(
-  ids.map((id) => sharp(compose(SCENES[id]), { raw: { width: W, height: H, channels: 3 } }).resize(W * 2, H * 2, { kernel: "nearest" }).png().toBuffer()),
+  ids.map((id) => sharp(compose(SCENES[id]), { raw: { width: CW, height: CH, channels: 3 } }).resize(CW * 2, CH * 2, { kernel: "nearest" }).png().toBuffer()),
 );
 fs.mkdirSync(path.dirname(PREVIEW), { recursive: true });
 const cols = 2, gap = 8;
-await sharp({ create: { width: cols * (W * 2 + gap) + gap, height: Math.ceil(ids.length / cols) * (H * 2 + gap) + gap, channels: 3, background: "#0e0b16" } })
-  .composite(tiles.map((input, i) => ({ input, left: gap + (i % cols) * (W * 2 + gap), top: gap + Math.floor(i / cols) * (H * 2 + gap) })))
+await sharp({ create: { width: cols * (CW * 2 + gap) + gap, height: Math.ceil(ids.length / cols) * (CH * 2 + gap) + gap, channels: 3, background: "#0e0b16" } })
+  .composite(tiles.map((input, i) => ({ input, left: gap + (i % cols) * (CW * 2 + gap), top: gap + Math.floor(i / cols) * (CH * 2 + gap) })))
   .png()
   .toFile(PREVIEW);
 if (process.argv.includes("--scenes")) {
   const dir = process.argv[process.argv.indexOf("--scenes") + 1];
   fs.mkdirSync(dir, { recursive: true });
-  await Promise.all(ids.map((id, i) => sharp(tiles[i]).resize(W * 3, H * 3, { kernel: "nearest" }).toFile(path.join(dir, id + ".png"))));
+  await Promise.all(ids.map((id, i) => sharp(tiles[i]).resize(CW * 3, CH * 3, { kernel: "nearest" }).toFile(path.join(dir, id + ".png"))));
 }
 console.log(`backdrops: ${ids.length} scenes -> ${path.relative(ROOT, OUT)}, preview ${path.relative(ROOT, PREVIEW)}`);

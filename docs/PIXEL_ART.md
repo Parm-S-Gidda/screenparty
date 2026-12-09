@@ -13,7 +13,7 @@ sampling. No pixel filters over high-res art, no blur, no anti-aliasing.
 |---|---|---|
 | Avatar sprites | 32 x 32 frame | 1x (sm 32), 2x (md 64), 3x (lg 96), 4x (xl 128) |
 | Icons / UI glyphs | 16 x 16 (8 x 8 for tiny) | 2x-4x |
-| Backdrop layers | 320 x 180 (16:9) | smallest WHOLE-number scale that covers the viewport (4x at 1280, 5x at 1600, 6x at 1920), pixel-aligned, `image-rendering: pixelated`; see env.css |
+| Backdrop layers | 480 x 270 canvas = 320 x 180 **safe core** + 80 / 45 art px **bleed** per side | largest WHOLE-number scale at which the core fits inside the viewport (contain: 4x at 1280x800-1536x864, 5x at 1680x1050, 6x at 1920x1080, 3x at 1024x768), raised only if the canvas would not cover (portrait phones/tablets, 32:9: core cropped around its centre). Core centred on whole px, bleed fills the rest; `image-rendering: pixelated`; see env.css |
 | Particles | 1-4 art px squares | snapped to the art-pixel grid |
 
 - One **art pixel** in UI chrome = `--px` CSS pixels: `4px` on the big screen
@@ -140,7 +140,13 @@ Screen transitions: pixel-dissolve / iris wipe in 8 steps.
 ## 9. Environments (`src/components/pixel/backdrops/`)
 
 Each game has its own pixel-art place, drawn as 3-4 parallax layers at
-320 x 180 + animated elements, sharing the palette and the night-sky top:
+480 x 270 + animated elements, sharing the palette and the night-sky top.
+Every framing or focal prop (curtains, pillars, monitors, cliffs, lantern
+strings, signs) sits inside the 320 x 180 safe core, which is always shown
+whole on landscape screens; the bleed only continues sky (up), ground or floor
+(down) and side scenery (left/right) and may be cropped. Scene code in
+`gen-backdrops.mjs` draws in core coordinates (x -80..400, y -45..225), and
+the contact sheet marks the core with corner ticks:
 
 | Game | Place |
 |---|---|
