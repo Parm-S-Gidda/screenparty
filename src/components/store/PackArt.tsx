@@ -210,12 +210,15 @@ export function PackArt({
   accent,
   className,
   motifClassName,
+  children,
 }: {
-  art: string;
+  art?: string;
   color: string;
   accent: string;
   className?: string;
   motifClassName?: string;
+  /** replaces the pack motif (the game cards centre their GamePreview here) */
+  children?: React.ReactNode;
 }) {
   return (
     <div aria-hidden className={cn("relative flex items-center justify-center overflow-hidden", className)} style={{ background: color }}>
@@ -229,9 +232,11 @@ export function PackArt({
         className="absolute inset-0 opacity-20"
         style={{ backgroundImage: "radial-gradient(var(--ink) 1px, transparent 1.6px)", backgroundSize: "10px 10px" }}
       />
-      <svg viewBox="0 0 100 100" className={cn("pack-art-motif relative h-[62%] w-auto drop-shadow-[4px_4px_0_rgba(0,0,0,0.35)]", motifClassName)}>
-        <Motif art={art} accent={accent} />
-      </svg>
+      {children ?? (
+        <svg viewBox="0 0 100 100" className={cn("pack-art-motif relative h-[62%] w-auto drop-shadow-[4px_4px_0_rgba(0,0,0,0.35)]", motifClassName)}>
+          <Motif art={art ?? ""} accent={accent} />
+        </svg>
+      )}
     </div>
   );
 }

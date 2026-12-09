@@ -4,6 +4,143 @@
    Palette tokens only; every offset is a multiple of --px; motion is stepped.
    Tiles are 1-bit SVG pixel maps scaled by --px with nearest-neighbour. */
 
+/* ---------- .cartoon-island: opt out of the pixel skin ----------
+   Put `cartoon-island` on any element inside a .pixel page and its subtree
+   renders exactly as on a non-pixel (cartoon) page: Luckiest Guy / Gochi
+   Hand / Oswald, the .stage colour tokens, rounded corners, cartoon .panel /
+   .panel-paper / .chip / .game-card, normal text-transform, no pixel text
+   shadows, mustard focus ring. Used by PublicGameCard and the store's PackCard
+   grids. ui.css's `border-radius: 0 !important` and Press Start size floors
+   skip islands (`:not(.cartoon-island *)`); everything else is restored here
+   at 0,3,0+ (beats ui.css's 0,2,0 / 0,3,0 rules, which load earlier).
+   Not covered: px-btn/btn-rough, inputs, shadcn slots, nameplate, stamp, tape
+   (add them here when an island needs them). */
+html {
+  /* the cartoon faces, captured before .pixel re-points the same names */
+  --cartoon-font-display: var(--font-display);
+  --cartoon-font-hand: var(--font-hand);
+  --cartoon-font-score: var(--font-score);
+}
+.pixel.pixel .cartoon-island {
+  --font-display: var(--cartoon-font-display);
+  --font-hand: var(--cartoon-font-hand);
+  --font-score: var(--cartoon-font-score);
+  --ink: #221f30;
+  --ink-soft: #35304a;
+  --cream: #f5ecd4;
+  --paper: #eaddbd;
+  --mustard: #f0b429;
+  --tomato: #e2493b;
+  --teal: #2fa8a0;
+  --coral: #ee7c8e;
+  --grape: #6f5aa0;
+  --leaf: #76b041;
+  --sky: #5aa9e6;
+  --ink-body: #4a4460;
+  --ink-label: #6b6248;
+  --cream-muted: #c9bfa4;
+  --card-white: #fffdf3;
+  --error-red: #b8321f;
+  --radius: 0.75rem;
+  --border: var(--ink);
+  --input: var(--ink);
+  --ring: var(--mustard);
+  --card: var(--cream);
+  --card-foreground: var(--ink);
+  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --tsh: none;
+  --tsh-sm: none;
+  font-family: var(--font-geist-sans);
+  font-variant-ligatures: normal;
+  font-feature-settings: normal;
+  text-shadow: none;
+}
+.pixel.pixel .cartoon-island :is(*, *::before, *::after) {
+  text-shadow: none;
+}
+.pixel.pixel .cartoon-island .uppercase {
+  text-transform: uppercase;
+}
+.pixel.pixel .cartoon-island .font-display {
+  font-weight: 400;
+  letter-spacing: 0.03em;
+}
+.pixel.pixel .cartoon-island .font-hand {
+  font-weight: 400;
+}
+.pixel.pixel .cartoon-island .font-score {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: revert-layer;
+}
+.pixel.pixel .cartoon-island:is(.panel, .panel-paper),
+.pixel.pixel .cartoon-island :is(.panel, .panel-paper) {
+  background: var(--cream);
+  color: var(--ink);
+  border: 4px solid var(--ink);
+  box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.5);
+}
+.pixel.pixel .cartoon-island:is(.panel),
+.pixel.pixel .cartoon-island :is(.panel) {
+  border-width: 5px;
+  box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.55);
+}
+.pixel.pixel .cartoon-island.panel-grain::before,
+.pixel.pixel .cartoon-island .panel-grain::before {
+  display: block;
+}
+.pixel.pixel .cartoon-island .chip {
+  font-family: var(--font-score), var(--font-geist-sans), sans-serif;
+  font-weight: 700;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  letter-spacing: 0.16em;
+  background: var(--ink);
+  color: var(--cream);
+  padding: 0.25rem 0.6rem;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.4);
+}
+.pixel.pixel .cartoon-island:is(.game-card),
+.pixel.pixel .cartoon-island .game-card {
+  transition: transform 180ms var(--ease-pop), box-shadow 180ms var(--ease-pop);
+}
+.pixel.pixel .cartoon-island:is(.game-card):hover,
+.pixel.pixel .cartoon-island .game-card:hover {
+  transform: translate(-2px, -3px);
+  box-shadow: 8px 9px 0 rgba(0, 0, 0, 0.5);
+  filter: none;
+}
+.pixel.pixel .cartoon-island:is(.game-card):active,
+.pixel.pixel .cartoon-island .game-card:active {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.5);
+}
+.pixel.pixel .cartoon-island:is(.game-card):hover .game-card-art,
+.pixel.pixel .cartoon-island .game-card:hover .game-card-art {
+  animation: wiggle-once 450ms var(--ease-pop);
+}
+.pixel.pixel .cartoon-island:focus-visible,
+.pixel.pixel .cartoon-island :is(a, button, summary, input, textarea, select, [role="button"], [tabindex]):focus-visible {
+  outline: 3px solid var(--mustard);
+  outline-offset: 4px;
+}
+.pixel.pixel .cartoon-island .cartoon-only {
+  display: revert-layer;
+}
+.pixel.pixel .cartoon-island .px-only {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pixel.pixel .cartoon-island:is(.game-card):hover,
+  .pixel.pixel .cartoon-island .game-card:hover {
+    transform: none;
+  }
+  .pixel.pixel .cartoon-island .game-card-art {
+    animation: none !important;
+  }
+}
+
 /* ---------- page surfaces ---------- */
 .pixel.pixel.site-page {
   background: var(--p-night-1);
@@ -104,26 +241,48 @@
 }
 
 /* ---------- hero ---------- */
+/* The lobby scene is drawn at a fixed art-pixel size per breakpoint
+   (--hero-s) with its 320x180 safe core's bottom on the hero's bottom (the
+   45 art px of bottom bleed hang below and are clipped); its sky's top row is
+   night-0, so a hero taller than the scene blends upward. The rooftop (bottom
+   24 art px of the core) is floor under the content: the hero's bottom
+   padding is that ground plus a gap, so nothing stands on the bricks at any
+   viewport. Width/height/left come from env.css. */
 .pixel.pixel .site-hero {
-  min-height: 46rem;
+  --hero-s: 3px;
+  --hero-ground: calc(var(--hero-s) * 24);
+  padding-bottom: calc(var(--hero-ground) + 2.5rem);
   background: var(--p-night-0);
 }
-/* keep the backdrop's rooftop in view: pin the scene to the bottom; on wide
-   screens pin it right too, which slides the moon out from behind the h1 */
 .pixel.pixel .site-hero > .env .env-box {
+  --s: var(--hero-s);
   top: auto;
-  bottom: 0;
+  bottom: calc(var(--s) * -45);
 }
-@media (min-width: 1024px) and (max-width: 1919px) {
-  /* 6x art pinned right: the moon and the SCREEN PARTY sign fall off the left
-     edge instead of sitting behind (or half-cropped beside) the text column.
-     From 1920 the whole scene fits and both read in full. */
+@media (min-width: 640px) {
+  .pixel.pixel .site-hero {
+    --hero-s: 4px;
+  }
+}
+@media (min-width: 1024px) {
+  /* core pinned right: the moon and the SCREEN PARTY sign fall off the left
+     edge instead of sitting behind (or half-cropped beside) the text column */
+  .pixel.pixel .site-hero {
+    --hero-s: 6px;
+  }
   .pixel.pixel .site-hero > .env .env-box {
-    --s: 6px;
-    width: 1920px;
-    height: 1080px;
     left: auto;
-    right: 0;
+    right: calc(var(--s) * -80);
+  }
+}
+@media (min-width: 1920px) {
+  /* the whole core fits from here: centred (env.css's left) at the width that covers */
+  .pixel.pixel .site-hero {
+    --hero-s: max(6px, round(up, 100vw / 320, 1px));
+  }
+  .pixel.pixel .site-hero > .env .env-box {
+    right: auto;
+    left: calc(round(down, (100cqw - var(--s) * 320) / 2, 1px) - var(--s) * 80);
   }
 }
 .pixel.pixel .site-h1 {
@@ -679,90 +838,6 @@
 @media (min-width: 1024px) {
   .pixel.pixel .site-board-pts {
     font-size: 16px;
-  }
-}
-
-/* ---------- game cards ---------- */
-.pixel.pixel .game-card {
-  --dd: calc(var(--px) * 2);
-  overflow: visible;
-}
-.pixel.pixel .site-thumb {
-  border-bottom: var(--px) solid var(--p-ink-4);
-  background: var(--p-night-0);
-}
-/* worlds are not even fetched until LazyThumb marks the card near the viewport */
-.pixel.pixel .site-thumb:not([data-near]) > * {
-  display: none;
-}
-/* show the ground the sprite stands on */
-.pixel.pixel .site-thumb .env-box {
-  top: auto;
-  bottom: 0;
-}
-.pixel.pixel .site-thumb-sprite {
-  position: absolute;
-  left: 50%;
-  bottom: calc(var(--px) * 2);
-  translate: -50% 0;
-  z-index: 1;
-}
-/* worlds hold still until the card is hovered or focused */
-.pixel.pixel .site-thumb :is(.env-track, .env-art, .env-prop, .env-prop > i, .px-sprite) {
-  animation-play-state: paused !important;
-}
-.pixel.pixel .game-card:is(:hover, :focus-visible) .site-thumb :is(.env-track, .env-art, .env-prop, .env-prop > i, .px-sprite) {
-  animation-play-state: running !important;
-}
-.pixel.pixel .site-card-vh {
-  z-index: 2;
-  --dd: 0px;
-  right: calc(var(--px) * 3);
-  top: calc(var(--px) * 3);
-  padding: calc(var(--px) * 2) calc(var(--px) * 2);
-  font-size: 8px;
-  letter-spacing: 0.04em;
-  background: var(--p-ink-4) !important;
-  color: var(--p-mustard-2) !important;
-  box-shadow: 0 0 0 var(--px) var(--p-ink-5);
-}
-.pixel.pixel .game-card .px-badge {
-  padding: calc(var(--px) * 1.5) calc(var(--px) * 2);
-  font-size: 8px;
-  line-height: 1.2;
-  letter-spacing: 0.04em;
-  --frame: var(--p-ink-4);
-  background: var(--p-ink-3) !important;
-  color: var(--p-cream-2) !important;
-  margin-left: var(--px);
-}
-.pixel.pixel .game-card .font-score.text-xs {
-  font-size: 8px;
-  letter-spacing: 0.04em;
-}
-.pixel.pixel .game-card .font-score.text-xs {
-  white-space: nowrap;
-}
-/* "See how it plays" reads better in Pixelify than Press Start off its 8px grid */
-.pixel.pixel .site-card-go {
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-family: var(--font-pixel-text), monospace;
-  font-weight: 700;
-  font-size: 1rem !important;
-  letter-spacing: 0.02em !important;
-  text-transform: none;
-}
-.pixel.pixel .game-card:is(:hover, :focus-visible) .site-card-arrow {
-  translate: var(--px) 0;
-}
-@media (min-width: 1024px) {
-  .pixel.pixel .site-card-vh,
-  .pixel.pixel .game-card .px-badge,
-  .pixel.pixel .game-card .font-score.text-xs {
-    font-size: 8px;
   }
 }
 

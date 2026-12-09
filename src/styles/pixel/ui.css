@@ -162,10 +162,11 @@
   --ease-out: steps(3, end);
 
   /* ---- no curves anywhere ---- */
+  /* except .cartoon-island subtrees (site.css) */
   &,
-  & *,
-  & *::before,
-  & *::after {
+  & *:not(.cartoon-island, .cartoon-island *),
+  & *:not(.cartoon-island, .cartoon-island *)::before,
+  & *:not(.cartoon-island, .cartoon-island *)::after {
     border-radius: 0 !important;
   }
   & [class*="blur"] {
@@ -668,13 +669,13 @@
 /* Press Start 2P floor (§5): 8px only on phones, 12px on tablets, 16px on
    the big screen. Elements that pick their own md:/lg: size are left alone. */
 @media (min-width: 641px) {
-  .pixel.pixel .font-score:is([class*="text-[8px]"], [class*="text-[10px]"]):not([class*="md:text-"], [class*="lg:text-"], [class*="xl:text-"]) {
+  .pixel.pixel .font-score:is([class*="text-[8px]"], [class*="text-[10px]"]):not([class*="md:text-"], [class*="lg:text-"], [class*="xl:text-"], .cartoon-island *) {
     font-size: 0.75rem;
   }
 }
 @media (min-width: 1024px) {
-  .pixel.pixel :is(.font-score, .chip, .px-badge):is(.text-xs, .text-sm, [class*="text-[8px]"], [class*="text-[10px]"], [class*="text-[12px]"], [class*="text-[14px]"]):not([class*="lg:text-"], [class*="xl:text-"]),
-  .pixel.pixel :is(.chip, .link-label, [data-slot="label"]) {
+  .pixel.pixel :is(.font-score, .chip, .px-badge):is(.text-xs, .text-sm, [class*="text-[8px]"], [class*="text-[10px]"], [class*="text-[12px]"], [class*="text-[14px]"]):not([class*="lg:text-"], [class*="xl:text-"], .cartoon-island *),
+  .pixel.pixel :is(.chip, .link-label, [data-slot="label"]):not(.cartoon-island *) {
     font-size: 1rem;
   }
 }

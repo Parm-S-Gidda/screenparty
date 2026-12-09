@@ -191,7 +191,7 @@ export default function HomePage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 
       {/* ── Hero: the rooftop lobby, with a live round on the TV ── */}
-      <section className="site-hero relative z-10 overflow-hidden px-6 pb-16 pt-10 md:pt-16 lg:pb-24 lg:pt-28">
+      <section className="site-hero relative z-10 overflow-hidden px-6 pt-10 md:pt-14 lg:pt-16">
         <PixelBackdrop scene="lobby" contained />
 
         <div className="relative z-10 mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start">
