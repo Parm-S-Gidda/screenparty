@@ -9,7 +9,6 @@ import { BRAND_NAME, LIMITS } from "@/lib/constants";
 import { PixelBackdrop } from "@/components/pixel/backdrops/PixelBackdrop";
 import { PixelSprite } from "@/components/pixel/PixelSprite";
 import { IconPlay, IconX } from "@/components/pixel/icons";
-import { TextLink } from "@/components/public/PageParts";
 
 type Mode = "login" | "signup";
 
@@ -86,25 +85,29 @@ export function AuthForm({ mode: initialMode }: { mode: Mode }) {
       };
 
   return (
-    <main className="pixel site-page site-night auth-page relative flex flex-1 flex-col items-center px-5">
-      <div className="auth-inner relative z-10 flex w-full max-w-2xl flex-col items-center">
-        <Link href="/" className="site-logo font-display flex items-center gap-2 leading-none" aria-label={`${BRAND_NAME} home`}>
-          <PixelSprite avatarId="party" size={32} paused className="site-logo-sprite px-fixed-size" />
-          <span>
-            <span style={{ color: "var(--p-mustard-2)" }}>{BRAND_NAME.slice(0, 6)}</span>
-            <span style={{ color: "var(--p-coral-2)" }}>{BRAND_NAME.slice(6)}</span>
-          </span>
-        </Link>
+    <main className="pixel site-page auth-page relative flex flex-1 flex-col px-5">
+      {/* the rooftop world fills the screen: this is the game's title screen */}
+      <PixelBackdrop scene="lobby" />
 
-        <div className="auth-cabinet w-full max-w-md">
+      <Link href="/" className="auth-home font-display relative z-10 flex items-center gap-2 self-start leading-none" aria-label={`${BRAND_NAME} home`}>
+        <PixelSprite avatarId="party" size={32} paused className="px-fixed-size" />
+        <span>
+          <span style={{ color: "var(--p-mustard-2)" }}>{BRAND_NAME.slice(0, 6)}</span>
+          <span style={{ color: "var(--p-coral-2)" }}>{BRAND_NAME.slice(6)}</span>
+        </span>
+      </Link>
+
+      <div className="auth-stage relative z-10 flex w-full flex-1 flex-col items-center justify-center">
+        <div className="auth-cabinet w-full">
           <div aria-hidden className="auth-cast">
             {CAST.map((id) => (
               <PixelSprite key={id} avatarId={id} size={64} className="px-fixed-size" />
             ))}
           </div>
 
-          <motion.div layout={!reduce} transition={SPRING} className="panel auth-panel w-full overflow-hidden p-5 sm:p-6">
-            <motion.div layout="position" role="tablist" aria-label="Account" className="auth-tabs">
+          <motion.div layout={!reduce} transition={SPRING} className="auth-card w-full overflow-hidden">
+            {/* a game menu: the cursor marks the chosen option */}
+            <div role="tablist" aria-label="Account" className="auth-menu">
               {(["login", "signup"] as const).map((m) => {
                 const active = m === mode;
                 return (
@@ -115,31 +118,31 @@ export function AuthForm({ mode: initialMode }: { mode: Mode }) {
                     aria-selected={active}
                     aria-controls="auth-panel"
                     onClick={() => switchTo(m)}
-                    className="auth-tab font-hand"
+                    className="auth-option font-hand"
                   >
-                    {active && (
-                      <motion.span layoutId="auth-pill" transition={reduce ? { duration: 0 } : STEPPED} className="auth-tab-pill" />
-                    )}
-                    <span className="relative">{m === "login" ? "Sign in" : "Create account"}</span>
+                    <span className="auth-cursor-slot" aria-hidden>
+                      {active && (
+                        <motion.span layoutId="auth-cursor" transition={reduce ? { duration: 0 } : STEPPED} className="auth-cursor">
+                          <IconPlay size={16} />
+                        </motion.span>
+                      )}
+                    </span>
+                    {m === "login" ? "Sign in" : "Create account"}
                   </button>
                 );
               })}
-            </motion.div>
+            </div>
 
-            <form id="auth-panel" role="tabpanel" onSubmit={submit} className="mt-5 flex flex-col gap-4">
+            <form id="auth-panel" role="tabpanel" onSubmit={submit} className="auth-form flex flex-col gap-5">
               <AnimatePresence mode="popLayout" initial={false}>
-                <motion.div key={mode} {...slide} className="flex flex-col gap-2">
-                  <h1 className="font-display text-balance text-3xl leading-[1.05]" style={{ color: "var(--p-ink-4)" }}>
-                    {copy.title}
-                  </h1>
-                  <p className="font-hand text-lg leading-snug" style={{ color: "var(--p-ink-2)" }}>
-                    {copy.body}
-                  </p>
+                <motion.div key={mode} {...slide} className="flex flex-col gap-1.5">
+                  <h1 className="auth-title font-display text-balance">{copy.title}</h1>
+                  <p className="auth-body font-hand">{copy.body}</p>
                 </motion.div>
               </AnimatePresence>
 
-              <motion.div layout="position" transition={SPRING} className="flex flex-col gap-2">
-                <label htmlFor="email" className="font-score site-field-label">
+              <motion.div layout="position" transition={SPRING} className="flex flex-col gap-1.5">
+                <label htmlFor="email" className="auth-label font-hand">
                   Email
                 </label>
                 <input
@@ -147,16 +150,17 @@ export function AuthForm({ mode: initialMode }: { mode: Mode }) {
                   type="email"
                   required
                   autoComplete="email"
+                  placeholder="you@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   aria-invalid={error ? true : undefined}
                   aria-describedby={error ? "auth-error" : undefined}
-                  className="px-input font-hand site-field auth-field"
+                  className="auth-field font-hand"
                 />
               </motion.div>
 
-              <motion.div layout="position" transition={SPRING} className="flex flex-col gap-2">
-                <label htmlFor="password" className="font-score site-field-label">
+              <motion.div layout="position" transition={SPRING} className="flex flex-col gap-1.5">
+                <label htmlFor="password" className="auth-label font-hand">
                   Password
                 </label>
                 <input
@@ -169,7 +173,7 @@ export function AuthForm({ mode: initialMode }: { mode: Mode }) {
                   onChange={(e) => setPassword(e.target.value)}
                   aria-invalid={error ? true : undefined}
                   aria-describedby={[signup && "password-hint", error && "auth-error"].filter(Boolean).join(" ") || undefined}
-                  className="px-input font-hand site-field auth-field"
+                  className="auth-field font-hand"
                 />
                 <AnimatePresence initial={false}>
                   {signup && (
@@ -179,8 +183,7 @@ export function AuthForm({ mode: initialMode }: { mode: Mode }) {
                       animate={{ opacity: 1, height: "auto" }}
                       exit={{ opacity: 0, height: 0 }}
                       transition={{ duration: reduce ? 0.15 : 0.2 }}
-                      className="font-hand overflow-hidden text-base"
-                      style={{ color: "var(--p-cream-5)" }}
+                      className="auth-hint font-hand overflow-hidden"
                     >
                       At least 6 characters.
                     </motion.p>
@@ -189,16 +192,15 @@ export function AuthForm({ mode: initialMode }: { mode: Mode }) {
               </motion.div>
 
               {error && (
-                <p id="auth-error" role="alert" className="auth-error font-hand text-lg leading-snug">
+                <p id="auth-error" role="alert" className="auth-error font-hand">
                   <IconX size={16} className="auth-error-icon" />
                   {error}
                 </p>
               )}
 
               {/* wrapper carries the layout move so framer's inline transform never fights px-btn's press */}
-              <motion.div layout="position" transition={SPRING} className="mt-1 flex flex-col">
-                <button type="submit" className="px-btn site-btn site-btn--big" disabled={busy}>
-                  {!busy && <IconPlay size={16} />}
+              <motion.div layout="position" transition={SPRING} className="flex flex-col">
+                <button type="submit" className="px-btn site-btn auth-submit" disabled={busy}>
                   {busy ? copy.busy : copy.submit}
                 </button>
               </motion.div>
@@ -206,16 +208,9 @@ export function AuthForm({ mode: initialMode }: { mode: Mode }) {
           </motion.div>
         </div>
 
-        <p className="auth-foot font-hand text-center text-lg">
-          Just joining a friend&apos;s game?{" "}
-          <TextLink href="/join" arrow>
-            Enter a room code
-          </TextLink>
+        <p className="auth-foot font-hand">
+          Joining a friend&apos;s game? <Link href="/join">Enter a room code</Link>
         </p>
-      </div>
-
-      <div aria-hidden className="px-only site-world-strip auth-strip">
-        <PixelBackdrop scene="lobby" contained />
       </div>
     </main>
   );

@@ -1,129 +1,192 @@
-/* Pixel-art skin for the auth pages (website conversion). Scoped under .pixel.
-   /login + /signup (AuthForm): a "player select" screen. Night sky, the logo,
-   a cast of ghosts standing on a cream sign-in panel, and a strip of the lobby
-   rooftop world along the bottom (site-pages.css .site-world-strip, kept below
-   the content, never behind it). Palette tokens only; offsets in --px. */
+/* Pixel-art skin for /login (+ the signup tab): the game's title screen.
+   The rooftop world fills the viewport (PixelBackdrop, fixed); a dark arcade
+   dialog sits on it with the cast standing on its ledge. One loud element
+   (the world), a quiet form, one mustard action. Palette tokens only. */
 
 .pixel.pixel.auth-page {
-  padding-top: clamp(0.75rem, 3vh, 2rem);
   min-height: 100dvh;
+  isolation: isolate; /* the fixed backdrop (z -1) paints above the page fill */
+  padding-block: clamp(1rem, 3vh, 1.75rem);
 }
-/* the strip is the page's last flex row: it takes the height left under the
-   content (4.5rem at least, 11rem at most) so short laptops keep the panel on
-   screen; any space beyond that centres the content (its auto margins) */
-.pixel.pixel .auth-inner {
-  margin-block: auto;
+.pixel.pixel .auth-home {
+  font-size: 1.5rem;
+  text-shadow: var(--tsh-sm);
 }
-.pixel.pixel .auth-strip {
-  position: relative;
-  flex: 1 0 4.5rem;
-  max-height: 11rem;
-  margin-top: clamp(1rem, 3vh, 2.5rem);
-  /* bleed to the page edges past main's side padding */
-  width: calc(100% + 2.5rem);
+.pixel.pixel .auth-stage {
+  padding-block: clamp(1rem, 4vh, 3rem);
 }
-.pixel.pixel .auth-strip .env-box {
-  /* the lobby scene's skyline tops and lit windows */
-  --row: 150;
+.pixel.pixel .auth-cabinet {
+  max-width: 26rem;
 }
 
-.pixel.pixel .auth-cabinet {
-  margin-top: clamp(0.5rem, 2vh, 1.5rem);
-}
-/* ghosts stand on the panel's top edge: their hem sits 3 art px (6 css px at
-   2x) above the frame bottom, so pull the row down by that much */
+/* ghosts stand on the dialog's ledge (hems 3 art px above the frame at 2x) */
 .pixel.pixel .auth-cast {
-  display: flex;
-  justify-content: center;
-  gap: calc(var(--px) * 2);
-  margin-bottom: -6px;
   position: relative;
   z-index: 1;
-}
-.pixel.pixel .auth-panel {
-  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin-bottom: -6px;
 }
 
-/* ---------- mode switch: a segmented pixel track ---------- */
-.pixel.pixel .auth-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--px);
-  padding: var(--px);
-  background: var(--p-cream-3);
-  box-shadow:
-    0 0 0 var(--px) var(--p-ink-4),
-    inset var(--px) var(--px) 0 0 var(--p-cream-4);
-}
-.pixel.pixel .auth-tab {
+/* ---------- the dialog: ink, 1 art px frame, notched corners, lit top ledge ---------- */
+.pixel.pixel .auth-card {
   position: relative;
+  background: var(--p-ink-4);
+  color: var(--p-cream-1);
+  box-shadow:
+    inset 0 calc(var(--px) * 2) 0 0 var(--p-grape-3),
+    inset var(--px) 0 0 0 var(--p-ink-2),
+    inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 0 var(--p-ink-5),
+    0 calc(-1 * var(--px)) 0 0 var(--p-ink-5),
+    0 var(--px) 0 0 var(--p-ink-5),
+    calc(-1 * var(--px)) 0 0 0 var(--p-ink-5),
+    var(--px) 0 0 0 var(--p-ink-5),
+    calc(var(--px) * 3) calc(var(--px) * 3) 0 0 var(--p-ink-5);
+}
+
+/* ---------- mode switch: a game menu with a ▶ cursor ---------- */
+.pixel.pixel .auth-menu {
+  display: flex;
+  gap: 0.25rem;
+  padding: calc(var(--px) * 2 + 0.75rem) 1.25rem 0;
+}
+.pixel.pixel .auth-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
   min-height: 2.75rem;
-  padding: 0.25rem 0.5rem;
+  padding-right: 0.75rem;
   font-size: 1.125rem;
-  line-height: 1.1;
-  color: var(--p-ink-3);
+  color: var(--p-cream-4);
+  text-shadow: none;
 }
-.pixel.pixel .auth-tab[aria-selected="true"] {
-  color: var(--p-ink-4);
-  font-weight: 700;
+.pixel.pixel .auth-option:hover,
+.pixel.pixel .auth-option[aria-selected="true"] {
+  color: var(--p-cream-1);
 }
-.pixel.pixel .auth-tab:not([aria-selected="true"]):hover {
-  background: var(--p-cream-2);
+.pixel.pixel .auth-cursor-slot {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
 }
-.pixel.pixel .auth-tab-pill {
-  position: absolute;
-  inset: 0;
-  background: var(--p-mustard-3);
-  box-shadow:
-    0 0 0 var(--px) var(--p-ink-4),
-    inset var(--px) var(--px) 0 0 var(--p-mustard-2),
-    inset 0 calc(-1 * var(--px)) 0 0 var(--p-mustard-4);
+.pixel.pixel .auth-cursor {
+  display: inline-flex;
+  color: var(--p-mustard-2);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pixel.pixel .auth-cursor {
+    animation: auth-cursor 1s steps(1, end) infinite;
+  }
+}
+@keyframes auth-cursor {
+  50% {
+    translate: 2px 0;
+  }
 }
 
-/* ---------- fields, error, footer ---------- */
+/* ---------- form ---------- */
+.pixel.pixel .auth-form {
+  padding: 1rem 1.25rem 1.5rem;
+}
+.pixel.pixel .auth-title {
+  font-size: 1.875rem;
+  line-height: 1.1;
+  color: var(--p-cream-1);
+}
+.pixel.pixel .auth-body {
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  color: var(--p-cream-3);
+  max-width: 34ch;
+}
+.pixel.pixel .auth-label {
+  font-size: 1rem;
+  color: var(--p-cream-2);
+}
+/* dark inset well: shadow top-left, a 1 art px rim, mustard rim on focus */
 .pixel.pixel .auth-field {
-  height: 3.25rem;
+  height: 3rem;
+  padding: 0 0.875rem;
+  font-size: 1.125rem;
+  color: var(--p-cream-1);
+  background: var(--p-ink-5);
+  border: 0;
+  outline: none;
+  text-shadow: none;
+  box-shadow:
+    inset var(--px) var(--px) 0 0 #0a0810,
+    0 0 0 var(--px) var(--p-ink-2);
+}
+.pixel.pixel .auth-field::placeholder {
+  color: var(--p-steel-3);
+}
+.pixel.pixel .auth-field:focus-visible {
+  box-shadow:
+    inset var(--px) var(--px) 0 0 #0a0810,
+    0 0 0 var(--px) var(--p-mustard-3);
+}
+.pixel.pixel .auth-field[aria-invalid="true"] {
+  box-shadow:
+    inset var(--px) var(--px) 0 0 #0a0810,
+    0 0 0 var(--px) var(--p-tomato-2);
+}
+.pixel.pixel .auth-hint {
+  font-size: 0.9375rem;
+  color: var(--p-cream-4);
+}
+.pixel.pixel .auth-submit {
+  width: 100%;
+  min-height: 3.25rem;
+  margin-top: 0.25rem;
   font-size: 1.25rem;
 }
 .pixel.pixel .auth-error {
   display: flex;
   align-items: flex-start;
-  gap: calc(var(--px) * 3);
-  margin-block: -0.25rem;
-  padding: 0.5rem 0.75rem 0.5rem calc(var(--px) * 2 + 0.75rem);
-  color: var(--p-tomato-5);
-  background: var(--p-cream-1);
-  box-shadow:
-    0 0 0 var(--px) var(--p-tomato-4),
-    inset calc(var(--px) * 2) 0 0 0 var(--p-tomato-3);
+  gap: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  font-size: 1rem;
+  line-height: 1.4;
+  color: var(--p-tomato-1);
+  background: var(--p-ink-5);
+  box-shadow: inset calc(var(--px) * 2) 0 0 0 var(--p-tomato-3);
 }
 .pixel.pixel .auth-error-icon {
   flex: none;
   margin-top: 0.2rem;
-  color: var(--p-tomato-4);
+  color: var(--p-tomato-2);
 }
+
+/* ---------- footer line ---------- */
 .pixel.pixel .auth-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  column-gap: 0.75rem;
-  margin-top: clamp(0.5rem, 2vh, 1.5rem);
-  color: var(--p-cream-3);
+  margin-top: 1.5rem;
+  padding: 0.375rem 0.875rem;
+  font-size: 1.0625rem;
+  text-align: center;
+  color: var(--p-cream-2);
+  background: var(--p-ink-5);
+  text-shadow: none;
 }
-.pixel.pixel .auth-foot .site-text-link {
+.pixel.pixel .auth-foot a {
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
-  white-space: nowrap;
-  color: var(--p-cream-1) !important;
+  color: var(--p-mustard-2);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
 }
-.pixel.pixel .auth-foot .site-text-link:hover {
-  color: var(--p-mustard-2) !important;
+.pixel.pixel .auth-foot a:hover {
+  color: var(--p-mustard-1);
 }
 
-@media (max-width: 639px) {
-  .pixel.pixel .auth-tab {
+@media (max-width: 479px) {
+  .pixel.pixel .auth-option {
     font-size: 1rem;
+    padding-right: 0.25rem;
+  }
+  .pixel.pixel .auth-title {
+    font-size: 1.625rem;
   }
 }
