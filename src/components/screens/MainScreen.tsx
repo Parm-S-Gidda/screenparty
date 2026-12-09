@@ -31,6 +31,7 @@ import { RoughButton } from "@/components/cartoon/RoughButton";
 import { Mascot, type MascotExpression } from "@/components/cartoon/Mascot";
 import { PlayerStand } from "@/components/cartoon/PlayerStand";
 import { PhaseTimerBar } from "@/components/cartoon/TimerBar";
+import { timerMsLeft } from "@/lib/game/phaseTimer";
 import { Burst, ScribbleUnderline } from "@/components/cartoon/Doodles";
 import { PixelBackdrop, type BackdropScene } from "@/components/pixel/backdrops/PixelBackdrop";
 import { PixelSprite } from "@/components/pixel/PixelSprite";
@@ -724,15 +725,18 @@ function BuzzOpenView({
   const payload = session.payload;
   const { autoSkip, autoSkipSeconds } = session.settings;
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
+  const [held, setHeld] = useState(false);
   const skipFired = useRef(false);
 
   useEffect(() => {
     if (!autoSkip || !payload.buzzOpenedAt) return;
     skipFired.current = false;
-    const deadline = new Date(payload.buzzOpenedAt).getTime() + autoSkipSeconds * 1000;
+    const timer = { openedAt: payload.buzzOpenedAt, seconds: autoSkipSeconds, usedMs: payload.buzzElapsedMs };
     const tick = () => {
-      const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      const left = Math.ceil(timerMsLeft(timer, Date.now()) / 1000);
       setSecondsLeft(left);
+      // held behind the "Wrong!" pop-up: no tick sound until the clock resumes
+      setHeld(Date.now() < new Date(timer.openedAt).getTime());
       // the owner's screen is the timekeeper; server validates state anyway
       if (left === 0 && isOwner && !skipFired.current) {
         skipFired.current = true;
@@ -742,11 +746,11 @@ function BuzzOpenView({
     tick();
     const interval = setInterval(tick, 250);
     return () => clearInterval(interval);
-  }, [autoSkip, autoSkipSeconds, payload.buzzOpenedAt, isOwner, act]);
+  }, [autoSkip, autoSkipSeconds, payload.buzzOpenedAt, payload.buzzElapsedMs, isOwner, act]);
 
   // clock ticks once a second for the whole buzz window and stop the instant
   // the timer ends (or someone buzzes and this view unmounts)
-  const ticking = secondsLeft !== null && secondsLeft > 0;
+  const ticking = secondsLeft !== null && secondsLeft > 0 && !held;
   useEffect(() => {
     if (!ticking) {
       stopTicking();

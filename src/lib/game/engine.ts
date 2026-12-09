@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ATTEMPT_POINTS, LIMITS, MAX_LLM_JUDGMENTS_PER_GAME } from "@/lib/constants";
+import { ATTEMPT_POINTS, BUZZ_RESUME_DELAY_MS, LIMITS, MAX_LLM_JUDGMENTS_PER_GAME } from "@/lib/constants";
 import { containsBlockedWord } from "@/lib/moderation";
 import { judgeAnswer } from "./judge";
 import { trackUsage } from "@/lib/ai/usage";
@@ -396,6 +396,7 @@ async function handleBuzzIn(ctx: Ctx) {
       current_player_id: ctx.actor.playerId,
       public_payload: {
         ...ctx.session.public_payload,
+        buzzPausedAt: new Date().toISOString(), // the buzz clock stops while they answer
         buzz: {
           playerId: ctx.actor.playerId,
           buzzOrder: buzz.buzz_order,
@@ -524,7 +525,11 @@ async function resolveAnswer(
       },
     });
   } else {
-    // nobody else has buzzed yet, reopen buzzing for remaining players
+    // nobody else has buzzed yet, reopen buzzing for remaining players. The
+    // clock keeps the time already used and resumes after the "Wrong!" pop-up.
+    const p = ctx.session.public_payload;
+    const now = Date.now();
+    const ranMs = p.buzzOpenedAt ? Math.max(0, new Date(p.buzzPausedAt ?? now).getTime() - new Date(p.buzzOpenedAt).getTime()) : 0;
     await updateSession(ctx, {
       current_state: "BUZZ_OPEN",
       current_player_id: null,
@@ -532,7 +537,9 @@ async function resolveAnswer(
         ...ctx.session.public_payload,
         buzz: undefined,
         lastResult,
-        buzzOpenedAt: new Date().toISOString(),
+        buzzOpenedAt: new Date(now + BUZZ_RESUME_DELAY_MS).toISOString(),
+        buzzElapsedMs: (p.buzzElapsedMs ?? 0) + ranMs,
+        buzzPausedAt: undefined,
       },
     });
   }

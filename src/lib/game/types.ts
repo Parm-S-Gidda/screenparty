@@ -109,7 +109,9 @@ export type PublicPayload = {
     team: TeamId | null;
     score: number;
   }[];
-  buzzOpenedAt?: string;
+  buzzOpenedAt?: string; // when the buzz clock (re)starts; future while a "Wrong!" holds it
+  buzzPausedAt?: string; // when the first buzz stopped the clock
+  buzzElapsedMs?: number; // buzz time already used before the latest reopen
   skipped?: boolean;
   // ── two truths and a lie ───────────────────────────────────────────────────
   collectingOpenedAt?: string;

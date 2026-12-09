@@ -5,6 +5,8 @@ type Session = NonNullable<RoomStateResponse["session"]>;
 export type PhaseTimer = {
   openedAt: string;
   seconds: number;
+  // time already used before openedAt (the trivia buzz clock pauses for answers)
+  usedMs?: number;
   // what the AI host sends when the clock runs out (null = something else enforces it)
   onExpire: GameAction | null;
 };
@@ -13,6 +15,12 @@ export type PhaseTimer = {
 // host's "time's up" both read this, so what players see is what happens.
 // Self-hosted games only show the timers they already had; the AI host times
 // every phase that waits on players, using the room's answer time.
+/** Milliseconds left on a timer at `now`; frozen while openedAt is still ahead. */
+export function timerMsLeft(timer: Pick<PhaseTimer, "openedAt" | "seconds" | "usedMs">, now: number): number {
+  const running = Math.max(0, now - new Date(timer.openedAt).getTime());
+  return Math.max(0, timer.seconds * 1000 - (timer.usedMs ?? 0) - running);
+}
+
 export function phaseTimer(session: Session): PhaseTimer | null {
   const p = session.payload;
   const s = session.settings;
@@ -25,7 +33,8 @@ export function phaseTimer(session: Session): PhaseTimer | null {
   switch (session.state) {
     // the buzz window's skip is fired by the owner's screen in both modes
     case "BUZZ_OPEN":
-      return s.autoSkip ? t(p.buzzOpenedAt, answer, null) : null;
+      if (!s.autoSkip) return null;
+      return p.buzzElapsedMs ? { ...t(p.buzzOpenedAt, answer, null)!, usedMs: p.buzzElapsedMs } : t(p.buzzOpenedAt, answer, null);
     case "COLLECTING":
       return t(p.collectingOpenedAt, s.collectingSeconds, { type: "FORCE_COLLECT_DONE" });
     case "VOTING":

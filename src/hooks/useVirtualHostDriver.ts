@@ -593,8 +593,8 @@ export function useVirtualHostDriver(code: string, state: RoomStateResponse | nu
     } else {
       const timer = phaseTimer(session);
       if (timer?.onExpire) {
-        const elapsed = Date.now() - new Date(timer.openedAt).getTime();
-        fire(timer.onExpire, timer.seconds * 1000 - elapsed);
+        const deadline = new Date(timer.openedAt).getTime() + timer.seconds * 1000 - (timer.usedMs ?? 0);
+        fire(timer.onExpire, deadline - Date.now());
       }
     }
     return () => {

@@ -10,26 +10,28 @@
 const DENSE = 40;
 
 import { useEffect, useState } from "react";
-import { phaseTimer } from "@/lib/game/phaseTimer";
+import { phaseTimer, timerMsLeft } from "@/lib/game/phaseTimer";
 import type { RoomStateResponse } from "@/lib/game/types";
 import { cn } from "@/lib/utils";
 
 export function TimerBar({
   openedAt,
   seconds,
+  usedMs,
   className,
 }: {
   openedAt: string;
   seconds: number;
+  usedMs?: number;
   className?: string;
 }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(id);
-  }, [openedAt, seconds]);
+  }, [openedAt, seconds, usedMs]);
 
-  const msLeft = Math.max(0, seconds * 1000 - (now - new Date(openedAt).getTime()));
+  const msLeft = timerMsLeft({ openedAt, seconds, usedMs }, now);
   const left = Math.ceil(msLeft / 1000);
   const frac = Math.min(1, msLeft / (seconds * 1000));
   const segments = Math.max(1, Math.round(seconds));
@@ -69,5 +71,5 @@ export function TimerBar({
 export function PhaseTimerBar({ state, className }: { state: RoomStateResponse; className?: string }) {
   const timer = state.session ? phaseTimer(state.session) : null;
   if (!timer) return null;
-  return <TimerBar key={timer.openedAt} openedAt={timer.openedAt} seconds={timer.seconds} className={className} />;
+  return <TimerBar key={timer.openedAt} openedAt={timer.openedAt} seconds={timer.seconds} usedMs={timer.usedMs} className={className} />;
 }

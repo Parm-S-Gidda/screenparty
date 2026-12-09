@@ -35,3 +35,14 @@ test("phase-specific clocks and actions", () => {
   assert.equal(phaseTimer(session("REVEAL", "virtual", {})), null);
   assert.equal(phaseTimer(session("HOL_VOTING", "virtual", {})), null); // no openedAt yet
 });
+
+test("the trivia buzz clock carries used time over a miss and holds until it resumes", async () => {
+  const { timerMsLeft } = await import("./phaseTimer.ts");
+  const t0 = Date.parse(at);
+  const reopened = phaseTimer(session("BUZZ_OPEN", "self", { buzzOpenedAt: new Date(t0 + 1600).toISOString(), buzzElapsedMs: 12_000 }, { autoSkip: true }))!;
+  assert.equal(reopened.usedMs, 12_000);
+  assert.equal(timerMsLeft(reopened, t0), 18_000); // held behind the pop-up
+  assert.equal(timerMsLeft(reopened, t0 + 1600), 18_000); // resumes where it stopped
+  assert.equal(timerMsLeft(reopened, t0 + 1600 + 5_000), 13_000);
+  assert.equal(timerMsLeft(reopened, t0 + 60_000), 0);
+});

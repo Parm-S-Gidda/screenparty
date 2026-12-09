@@ -150,6 +150,10 @@ export const NUM_POINTS = {
 } as const;
 
 // PRD §16: points by which buzz attempt got it right (1-indexed)
+// After a wrong answer reopens buzzing, the buzz clock holds this long (the
+// full-screen "Wrong!" pop-up) and then resumes where it stopped.
+export const BUZZ_RESUME_DELAY_MS = 1600;
+
 export const ATTEMPT_POINTS = [100, 75, 50, 25, 10] as const;
 
 export const QUESTION_COUNT_OPTIONS = [5, 10, 15, 25] as const;
