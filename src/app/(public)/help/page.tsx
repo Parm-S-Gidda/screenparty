@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { BRAND_NAME, LIMITS } from "@/lib/constants";
 import { AVAILABLE_GAMES } from "@/lib/games";
 import { PublicFAQ } from "@/components/public/PublicFAQ";
-import { PageHeader, TextLink } from "@/components/public/PageParts";
+import Link from "next/link";
+import { PageHeader } from "@/components/public/PageParts";
 
 export const metadata: Metadata = {
   title: `Help & FAQ | ${BRAND_NAME}`,
@@ -126,7 +127,7 @@ const SECTIONS = [
 
 export default function HelpPage() {
   return (
-    <div className="relative">
+    <div className="pixel site-page site-night relative">
       <PageHeader
         crumbs={[
           { label: BRAND_NAME, href: "/" },
@@ -136,16 +137,13 @@ export default function HelpPage() {
         sub="Answers about joining, hosting, the games and the Virtual Host."
       />
 
-      <div className="mx-auto grid w-full max-w-5xl gap-10 px-6 pb-24 md:grid-cols-[12rem_minmax(0,1fr)] md:gap-14">
+      <div className="mx-auto grid w-full max-w-5xl gap-10 px-6 pb-24 pt-12 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-14">
         <nav aria-label="Help sections" className="md:sticky md:top-6 md:h-fit">
-          <ul className="flex flex-wrap gap-2 md:flex-col md:gap-0">
+          <ul className="site-help-nav flex flex-wrap gap-x-5 gap-y-3 md:flex-col md:gap-0">
             {SECTIONS.map(({ id, title }) => (
               <li key={id}>
-                <a
-                  href={`#${id}`}
-                  className="font-score flex min-h-11 items-center rounded-lg border-2 px-3 text-sm uppercase tracking-[0.12em] transition-colors hover:text-[var(--mustard)] md:border-0 md:px-0"
-                  style={{ color: "var(--cream)", borderColor: "rgba(245,236,212,0.3)" }}
-                >
+                <a href={`#${id}`} className="font-hand site-help-link">
+                  <span aria-hidden className="site-help-cursor">▶</span>
                   {title}
                 </a>
               </li>
@@ -153,27 +151,29 @@ export default function HelpPage() {
           </ul>
         </nav>
 
-        <div className="flex flex-col gap-16">
+        <div className="flex min-w-0 flex-col gap-16">
           {SECTIONS.map(({ id, title, items, more }) => (
             <section key={id} id={id} aria-labelledby={`${id}-heading`} className="scroll-mt-6">
-              <h2 id={`${id}-heading`} className="font-display mb-6 text-3xl uppercase" style={{ color: "var(--cream)" }}>
+              <h2 id={`${id}-heading`} className="font-display site-mark-h mb-6 text-3xl">
                 {title}
               </h2>
               <PublicFAQ items={items} />
               {more && (
-                <div className="mt-3">
-                  <TextLink href={more.href}>{more.label} →</TextLink>
-                </div>
+                <p className="font-hand mt-5 text-lg">
+                  <Link href={more.href} className="site-inline-link">
+                    {more.label}
+                  </Link>
+                </p>
               )}
             </section>
           ))}
 
-          <section aria-labelledby="contact-heading" className="panel-paper panel-grain p-6">
-            <h2 id="contact-heading" className="font-display text-xl" style={{ color: "var(--ink)" }}>
+          <section aria-labelledby="contact-heading" className="panel p-6">
+            <h2 id="contact-heading" className="font-display text-2xl" style={{ color: "var(--p-ink-4)" }}>
               Still stuck?
             </h2>
             {/* Owner decision needed: replace with actual support channel (email, Discord, etc.) */}
-            <p className="font-hand mt-2 text-lg leading-snug" style={{ color: "var(--ink-body)" }}>
+            <p className="font-hand mt-2 text-lg leading-snug" style={{ color: "var(--p-ink-2)" }}>
               Contact us through your account dashboard.
             </p>
           </section>

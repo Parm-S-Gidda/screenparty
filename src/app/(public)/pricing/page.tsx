@@ -97,7 +97,7 @@ export default function PricingPage() {
   };
 
   return (
-    <div className="relative">
+    <div className="pixel site-page site-night relative">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 
       <PageHeader
@@ -107,32 +107,33 @@ export default function PricingPage() {
         ]}
         title={
           <>
-            Free game nights, <span style={{ color: "var(--mustard)" }}>bigger ones</span> when you want
+            Free game nights, <span style={{ color: "var(--p-mustard-2)" }}>bigger ones</span> when you want
           </>
         }
+        scene="podium"
         sub={`Every plan has all ${AVAILABLE_GAMES.length} games. Free covers ${LIMITS.free.maxPlayers} players. Pay only when the room gets bigger, for one night or every night.`}
       />
 
-      <section aria-label="Plans" className="mx-auto -mt-6 w-full max-w-6xl px-6 pb-16 md:pb-24">
+      <section aria-label="Plans" className="mx-auto w-full max-w-6xl px-6 pb-16 pt-12 md:pb-24">
         <PricingSection />
       </section>
 
       {/* curtain band: the full numbers, one table */}
-      <section aria-labelledby="comparison-heading" className="band-curtain px-6 py-16 md:py-24">
+      <section aria-labelledby="comparison-heading" className="site-band site-band--bricks px-6 py-16 md:py-24">
         <div className="mx-auto w-full max-w-5xl">
           <SectionHeading id="comparison-heading" sub="Party Pass and Party+ have the same limits. The pass lasts 24 hours and never renews.">
             Every plan, side by side
           </SectionHeading>
-          <div className="panel panel-grain overflow-x-auto p-2 md:p-4">
+          <div className="panel site-compare overflow-x-auto p-2 md:p-4" tabIndex={0} role="region" aria-labelledby="comparison-heading">
             <table className="paper-table min-w-[36rem]">
               <caption className="sr-only">Plan limits compared</caption>
               <thead>
                 <tr>
-                  <th scope="col" className="font-score text-left text-xs uppercase tracking-[0.2em]" style={{ color: "var(--ink-label)" }}>
+                  <th scope="col" className="font-score site-compare-corner text-left">
                     Limit
                   </th>
                   {PLAN_NAMES.map((plan) => (
-                    <th key={plan} scope="col" className="font-display text-center text-lg font-normal">
+                    <th key={plan} scope="col" className="font-display text-center text-xl font-normal">
                       {plan}
                     </th>
                   ))}
@@ -141,11 +142,11 @@ export default function PricingPage() {
               <tbody>
                 {FEATURE_ROWS.map((row) => (
                   <tr key={row.feature}>
-                    <th scope="row" className="font-hand text-left text-lg font-normal" style={{ color: "var(--ink-body)" }}>
+                    <th scope="row" className="font-hand text-left text-lg font-normal" style={{ color: "var(--p-ink-2)" }}>
                       {row.feature}
                     </th>
                     {row.values.map((val, i) => (
-                      <td key={i} className="text-center text-base">
+                      <td key={i} className="font-score site-compare-val text-center">
                         {val}
                       </td>
                     ))}

@@ -1,1 +1,605 @@
-/* pixel-art website layer: site-store, see docs/PIXEL_ART.md */
+/* pixel-art website layer: site-store (pricing, store, pack, checkout,
+   library, help, privacy, terms), see docs/PIXEL_ART.md. Same rules as
+   site.css: scoped under .pixel (doubled = 0,2,0), palette tokens only,
+   offsets in --px, stepped motion. Pack cards stay cartoon (.cartoon-island,
+   defined in site.css). */
+
+/* ---------- shared headings ---------- */
+.pixel.pixel .site-store-h1 {
+  font-size: clamp(2.75rem, 7vw, 4.5rem);
+  line-height: 0.98;
+  color: var(--p-cream-1);
+}
+.pixel.pixel .site-store-lede {
+  font-size: 1.25rem;
+  line-height: 1.4;
+  color: var(--p-cream-3);
+  text-shadow: var(--tsh-sm);
+}
+.pixel.pixel .site-store-h2 {
+  font-size: 1.875rem;
+  line-height: 1.1;
+  color: var(--p-cream-1);
+}
+/* short caps labels in Press Start: 8px phones, 16px from tablets */
+.pixel.pixel .site-store-label,
+.pixel.pixel .site-field-label,
+.pixel.pixel .site-compare-corner {
+  font-size: 8px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--p-cream-3);
+}
+.pixel.pixel :is(.panel, .px-light) .site-field-label,
+.pixel.pixel .site-compare-corner {
+  color: var(--p-cream-5);
+  text-shadow: none;
+}
+.pixel.pixel .site-store-note {
+  padding: calc(var(--px) * 2) calc(var(--px) * 2);
+  font-size: 8px;
+  line-height: 1.2;
+  text-transform: uppercase;
+  background: var(--p-tomato-3);
+  color: var(--p-cream-1);
+  --frame: var(--p-ink-4);
+}
+.pixel.pixel .site-store-note--new {
+  background: var(--p-mustard-3);
+  color: var(--p-ink-4);
+}
+@media (min-width: 768px) {
+  .pixel.pixel .site-store-label,
+  .pixel.pixel .site-field-label,
+  .pixel.pixel .site-compare-corner,
+  .pixel.pixel .site-store-note {
+    font-size: 16px;
+  }
+  .pixel.pixel .site-store-h2 {
+    font-size: 2.25rem;
+  }
+}
+
+/* section heading with a stepped mustard marker (help, legal) */
+.pixel.pixel .site-mark-h {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6em;
+  color: var(--p-cream-1);
+}
+.pixel.pixel .site-mark-h::before {
+  content: "";
+  flex-shrink: 0;
+  width: calc(var(--px) * 3);
+  height: calc(var(--px) * 3);
+  background: var(--p-mustard-3);
+  box-shadow:
+    inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 0 var(--p-mustard-4),
+    var(--px) var(--px) 0 0 var(--p-ink-5);
+}
+
+/* ---------- store front awning (the store's one signature prop) ----------
+   16 art px stripes (tomato / cream) over a stepped scallop row, full bleed
+   under the nav. Pure CSS on the --px grid. */
+.pixel.pixel .site-awning {
+  position: relative;
+  height: calc(var(--px) * 10);
+  background:
+    linear-gradient(var(--p-ink-5), var(--p-ink-5)) top / 100% var(--px) no-repeat,
+    linear-gradient(color-mix(in srgb, var(--p-ink-5) 30%, transparent), color-mix(in srgb, var(--p-ink-5) 30%, transparent)) 0 calc(var(--px) * 7) / 100% var(--px) no-repeat,
+    repeating-linear-gradient(
+      90deg,
+      var(--p-tomato-3) 0 calc(var(--px) * 14),
+      var(--p-tomato-4) 0 calc(var(--px) * 16),
+      var(--p-cream-2) 0 calc(var(--px) * 30),
+      var(--p-cream-3) 0 calc(var(--px) * 32)
+    );
+}
+/* scallops: each stripe ends in a 3-step tongue (16 / 12 / 6 art px wide) */
+.pixel.pixel .site-awning::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: calc(var(--px) * 4);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 calc(var(--px) * 5),
+      var(--p-ink-5) 0 calc(var(--px) * 11),
+      transparent 0 calc(var(--px) * 21),
+      var(--p-ink-5) 0 calc(var(--px) * 27),
+      transparent 0 calc(var(--px) * 32)
+    ) 0 calc(var(--px) * 3) / 100% var(--px) no-repeat,
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 calc(var(--px) * 5),
+      var(--p-tomato-4) 0 calc(var(--px) * 11),
+      transparent 0 calc(var(--px) * 21),
+      var(--p-cream-3) 0 calc(var(--px) * 27),
+      transparent 0 calc(var(--px) * 32)
+    ) 0 calc(var(--px) * 2) / 100% var(--px) no-repeat,
+    repeating-linear-gradient(
+      90deg,
+      var(--p-ink-5) 0 var(--px),
+      var(--p-tomato-3) 0 calc(var(--px) * 2),
+      var(--p-tomato-3) 0 calc(var(--px) * 14),
+      var(--p-ink-5) 0 calc(var(--px) * 15),
+      var(--p-ink-5) 0 calc(var(--px) * 17),
+      var(--p-cream-2) 0 calc(var(--px) * 18),
+      var(--p-cream-2) 0 calc(var(--px) * 30),
+      var(--p-ink-5) 0 calc(var(--px) * 31),
+      var(--p-ink-5) 0 calc(var(--px) * 32)
+    ) 0 0 / 100% calc(var(--px) * 2) no-repeat;
+  pointer-events: none;
+}
+.pixel.pixel .site-awning + * {
+  /* room for the scallops */
+  margin-top: calc(var(--px) * 4);
+}
+
+/* ---------- buttons, back links, text buttons ---------- */
+.pixel.pixel .site-back {
+  min-height: 2.75rem;
+  color: var(--p-cream-2);
+  opacity: 1;
+}
+.pixel.pixel .site-back:hover {
+  color: var(--p-mustard-2);
+  border-color: transparent;
+}
+.pixel.pixel a.site-back.font-score {
+  font-size: 8px;
+}
+@media (min-width: 768px) {
+  .pixel.pixel a.site-back.font-score {
+    font-size: 16px;
+  }
+}
+.pixel.pixel .site-text-btn {
+  min-height: 2.75rem;
+  padding: 0 0.25rem;
+  color: var(--p-ink-4);
+  text-decoration: underline;
+  text-decoration-thickness: var(--px-half);
+  text-underline-offset: calc(var(--px) * 1.5);
+}
+.pixel.pixel .site-text-btn:hover {
+  color: var(--p-tomato-4);
+}
+
+/* ---------- inputs: search, sort, checkout fields ---------- */
+.pixel.pixel .site-search {
+  height: 3.25rem;
+  padding: 0 1rem 0 calc(var(--px) * 4 + 1.75rem);
+  font-size: 1.25rem;
+}
+.pixel.pixel .site-search::-webkit-search-cancel-button {
+  filter: grayscale(1);
+}
+.pixel.pixel .site-search-glyph {
+  position: absolute;
+  z-index: 1;
+  left: calc(var(--px) * 4);
+  top: 50%;
+  translate: 0 -50%;
+  width: 24px;
+  height: 24px;
+  fill: var(--p-ink-3);
+  pointer-events: none;
+}
+.pixel.pixel .site-select {
+  height: 3.25rem;
+  min-width: 13rem;
+  padding: 0 calc(var(--px) * 4 + 16px) 0 1rem;
+  font-size: 1.125rem;
+  appearance: none;
+  cursor: pointer;
+  /* stepped chevron, 7 x 4 art px */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 4' shape-rendering='crispEdges'%3E%3Cg fill='%231a1626'%3E%3Crect width='7' height='1'/%3E%3Crect x='1' y='1' width='5' height='1'/%3E%3Crect x='2' y='2' width='3' height='1'/%3E%3Crect x='3' y='3' width='1' height='1'/%3E%3C/g%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right calc(var(--px) * 3) center;
+  background-size: 14px 8px;
+}
+.pixel.pixel .site-field {
+  height: 3rem;
+  padding: 0 0.9rem;
+  font-size: 1.125rem;
+}
+@media (max-width: 639px) {
+  .pixel.pixel .site-search {
+    font-size: 1.0625rem;
+  }
+  .pixel.pixel .site-select {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+/* filter chips: small cream keys, the picked one sits pressed in mustard */
+.pixel.pixel .site-chips {
+  /* lip + focus ring room inside the scroller */
+  padding-bottom: calc(var(--px) * 4);
+  scrollbar-width: thin;
+  scrollbar-color: var(--p-ink-1) transparent;
+}
+.pixel.pixel .site-chip {
+  --lip: var(--px);
+  min-height: 2.75rem;
+  padding: 0.35rem 1rem 0.45rem;
+  font-size: 1.125rem;
+  font-weight: 500;
+  line-height: 1;
+  background: var(--p-cream-2);
+  color: var(--p-ink-4);
+}
+.pixel.pixel .site-chip:hover:not(:disabled) {
+  --lip: calc(var(--px) * 2);
+}
+.pixel.pixel .site-chip[aria-checked="true"] {
+  --lip: 0px;
+  transform: translateY(var(--px));
+  background: var(--p-mustard-3);
+  filter: none;
+}
+
+/* lowercase pack tags read as sentence case ("Pop culture") */
+.pixel.pixel :is(.site-chip, .site-tag)::first-letter {
+  text-transform: uppercase;
+}
+
+/* tags (game names, pack tags) */
+.pixel.pixel .site-tag {
+  display: inline-block;
+  padding: calc(var(--px) * 1) calc(var(--px) * 2);
+  font-size: 1rem;
+  line-height: 1.25;
+  background: var(--p-cream-1);
+  color: var(--p-ink-4);
+  box-shadow:
+    0 calc(-1 * var(--px-half)) 0 0 var(--p-ink-4),
+    0 var(--px-half) 0 0 var(--p-ink-4),
+    calc(-1 * var(--px-half)) 0 0 0 var(--p-ink-4),
+    var(--px-half) 0 0 0 var(--p-ink-4);
+}
+.pixel.pixel .site-tag--dark {
+  text-transform: none;
+  background: var(--p-ink-3);
+  color: var(--p-cream-1);
+}
+
+/* ---------- featured carousel / pack hero ---------- */
+.pixel.pixel .site-feature {
+  --dd: calc(var(--px) * 2);
+  padding: 0;
+}
+/* the sunburst art keeps its cartoon look; a hard ink seam frames it */
+.pixel.pixel .site-feature-art {
+  display: block;
+  border-bottom: var(--px) solid var(--p-ink-4);
+}
+@media (min-width: 768px) {
+  .pixel.pixel .site-feature-art {
+    border-bottom: 0;
+    border-right: var(--px) solid var(--p-ink-4);
+  }
+}
+.pixel.pixel .site-feature-title {
+  font-size: clamp(2rem, 4.5vw, 3rem);
+  line-height: 1;
+  color: var(--p-ink-4);
+  overflow-wrap: anywhere;
+}
+.pixel.pixel .site-feature-title--lg {
+  font-size: clamp(2.25rem, 5.5vw, 3.75rem);
+}
+.pixel.pixel .site-arrow {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  background: var(--p-cream-2);
+  color: var(--p-ink-4);
+}
+/* page pips: a 44px hit area around a 3 x 3 art px square */
+.pixel.pixel .site-pip {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+}
+.pixel.pixel .site-pip > i {
+  width: calc(var(--px) * 3);
+  height: calc(var(--px) * 3);
+  background: var(--p-ink-2);
+  box-shadow: 0 0 0 var(--px) var(--p-ink-5);
+}
+.pixel.pixel .site-pip:hover > i {
+  background: var(--p-cream-4);
+}
+.pixel.pixel .site-pip[aria-current="true"] > i {
+  width: calc(var(--px) * 7);
+  background: var(--p-mustard-3);
+}
+
+/* ---------- shelf: the contained sideways scroller ---------- */
+.pixel.pixel .site-shelf {
+  position: relative;
+  min-width: 0;
+}
+.pixel.pixel .site-shelf-track {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  /* room for the cards' hover lift and drop shadow, all inside the track */
+  padding: 8px 12px 20px 4px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--p-mustard-3) var(--p-ink-3);
+}
+.pixel.pixel .site-shelf-track::-webkit-scrollbar {
+  height: calc(var(--px) * 3);
+}
+.pixel.pixel .site-shelf-track::-webkit-scrollbar-track {
+  background: var(--p-ink-3);
+}
+.pixel.pixel .site-shelf-track::-webkit-scrollbar-thumb {
+  background: var(--p-mustard-3);
+}
+/* the wooden plank the packs stand on */
+.pixel.pixel .site-shelf::after {
+  content: "";
+  display: block;
+  height: calc(var(--px) * 4);
+  margin-top: calc(var(--px) * -2);
+  background: var(--p-rust-4);
+  box-shadow:
+    inset 0 var(--px) 0 0 var(--p-rust-3),
+    inset 0 calc(-1 * var(--px)) 0 0 var(--p-rust-5),
+    0 var(--px) 0 0 var(--p-ink-5);
+}
+
+/* ---------- pack page bits ---------- */
+.pixel.pixel .site-buy,
+.pixel.pixel .site-plan-list {
+  background: repeating-linear-gradient(90deg, var(--p-cream-4) 0 calc(var(--px) * 2), transparent 0 calc(var(--px) * 4)) top / 100% var(--px) no-repeat;
+}
+.pixel.pixel .site-sample {
+  padding: calc(var(--px) * 2) calc(var(--px) * 3);
+  font-size: 1rem;
+  line-height: 1.35;
+  background: var(--p-cream-1);
+  color: var(--p-ink-2);
+  box-shadow:
+    inset var(--px) var(--px) 0 0 var(--p-cream-3),
+    0 0 0 var(--px-half) var(--p-cream-4);
+}
+
+/* ---------- checkout ---------- */
+.pixel.pixel .site-co-step {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  font-size: 16px;
+  background: var(--p-ink-3);
+  color: var(--p-cream-2);
+  --frame: var(--p-ink-5);
+}
+.pixel.pixel .site-co-step[data-state="now"] {
+  background: var(--p-mustard-3);
+  color: var(--p-ink-4);
+}
+.pixel.pixel .site-co-step[data-state="done"] {
+  background: var(--p-teal-2);
+  color: var(--p-ink-4);
+}
+.pixel.pixel .site-co-step-label {
+  font-size: 1.125rem;
+  color: var(--p-cream-4);
+  text-shadow: var(--tsh-sm);
+}
+.pixel.pixel .site-co-step-label[data-on] {
+  color: var(--p-cream-1);
+}
+.pixel.pixel .site-co-step-rail {
+  flex: 1;
+  min-width: calc(var(--px) * 4);
+  height: calc(var(--px) * 2);
+  background: repeating-linear-gradient(90deg, var(--p-ink-1) 0 calc(var(--px) * 2), transparent 0 calc(var(--px) * 3));
+}
+.pixel.pixel .site-co-step-rail[data-on] {
+  background: var(--p-teal-2);
+}
+.pixel.pixel .site-line {
+  background: repeating-linear-gradient(90deg, var(--p-cream-3) 0 calc(var(--px) * 2), transparent 0 calc(var(--px) * 4)) bottom / 100% var(--px-half) no-repeat;
+}
+.pixel.pixel .site-note {
+  padding: 0.6rem 0.9rem;
+  color: var(--p-ink-4);
+  background: var(--p-mustard-1);
+  box-shadow:
+    0 0 0 var(--px) var(--p-mustard-4),
+    inset calc(var(--px) * 2) 0 0 0 var(--p-mustard-3);
+  padding-left: calc(var(--px) * 2 + 0.9rem);
+}
+.pixel.pixel .site-total {
+  border-top: var(--px) solid var(--p-ink-4);
+}
+.pixel.pixel .site-total-val {
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--p-ink-4);
+  text-shadow: none;
+}
+.pixel.pixel .site-art-frame {
+  line-height: 0;
+  box-shadow:
+    0 0 0 var(--px) var(--p-ink-4),
+    calc(var(--px) * 2) calc(var(--px) * 2) 0 var(--px) var(--p-ink-5);
+}
+
+/* ---------- pricing ---------- */
+.pixel.pixel .site-compare {
+  --dd: calc(var(--px) * 2);
+}
+.pixel.pixel .site-compare .paper-table :is(th, td) {
+  padding: 0.85rem 1rem;
+}
+.pixel.pixel .site-compare .paper-table tbody :is(th, td) {
+  border-bottom: 0;
+  background: repeating-linear-gradient(90deg, var(--p-cream-3) 0 calc(var(--px) * 2), transparent 0 calc(var(--px) * 4)) bottom / 100% var(--px-half) no-repeat;
+}
+.pixel.pixel .site-compare .paper-table tbody tr:last-child :is(th, td) {
+  background: none;
+}
+.pixel.pixel .site-compare-val {
+  font-size: 0.75rem;
+  line-height: 1.5;
+  white-space: nowrap;
+  color: var(--p-ink-4);
+  text-shadow: none;
+}
+@media (min-width: 1024px) {
+  .pixel.pixel .site-compare-val {
+    font-size: 1rem;
+  }
+}
+
+/* ---------- help ---------- */
+.pixel.pixel .site-help-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  font-size: 1.25rem;
+  color: var(--p-cream-2);
+  text-shadow: var(--tsh-sm);
+}
+.pixel.pixel .site-help-link:hover {
+  color: var(--p-mustard-2);
+}
+.pixel.pixel .site-help-cursor {
+  font-size: 0.75em;
+  color: var(--p-mustard-2);
+  visibility: hidden;
+}
+.pixel.pixel .site-help-link:is(:hover, :focus-visible) .site-help-cursor {
+  visibility: visible;
+}
+@media (min-width: 768px) {
+  .pixel.pixel .site-help-nav {
+    padding: calc(var(--px) * 3) calc(var(--px) * 4);
+    background: var(--p-ink-4);
+    box-shadow:
+      inset var(--px) var(--px) 0 0 var(--p-ink-2),
+      0 0 0 var(--px) var(--p-ink-5),
+      calc(var(--px) * 2) calc(var(--px) * 2) 0 var(--px) var(--p-ink-5);
+  }
+}
+
+/* ---------- legal: one long, readable document ---------- */
+.pixel.pixel.site-legal .site-pagehead + section {
+  padding-top: 3rem;
+}
+.pixel.pixel.site-legal article.panel {
+  --dd: calc(var(--px) * 2);
+}
+.pixel.pixel.site-legal article > p.font-score {
+  font-size: 8px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  color: var(--p-cream-5);
+}
+@media (min-width: 768px) {
+  .pixel.pixel.site-legal article > p.font-score {
+    font-size: 16px;
+  }
+}
+/* sections split by a dotted run of 2 x 2 art px squares, not dashed rules */
+.pixel.pixel.site-legal article > section {
+  border-top: 0 !important;
+  padding-block: 1.75rem;
+}
+.pixel.pixel.site-legal article > section:not(:nth-child(2)) {
+  background: repeating-linear-gradient(90deg, var(--p-cream-4) 0 calc(var(--px) * 2), transparent 0 calc(var(--px) * 4)) top / 100% var(--px) no-repeat;
+}
+.pixel.pixel.site-legal article > section > h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6em;
+  font-size: 1.625rem;
+  line-height: 1.15;
+  color: var(--p-ink-4);
+}
+.pixel.pixel.site-legal article > section > h2::before {
+  content: "";
+  flex-shrink: 0;
+  width: calc(var(--px) * 3);
+  height: calc(var(--px) * 3);
+  background: var(--p-mustard-3);
+  box-shadow: 0 0 0 var(--px-half) var(--p-ink-4);
+}
+.pixel.pixel.site-legal article > section > div {
+  max-width: 68ch;
+  gap: 0.85rem;
+  font-size: 1.1875rem;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--p-ink-2);
+}
+.pixel.pixel.site-legal article > section > div h3 {
+  margin-top: 0.75rem;
+  font-size: 1.25rem;
+  color: var(--p-ink-4) !important;
+}
+.pixel.pixel.site-legal article > section > div :is(ul, ol) {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+/* square bullets on the art-pixel grid */
+.pixel.pixel.site-legal article > section > div li {
+  list-style: none;
+  position: relative;
+  margin-left: 0;
+  padding-left: 1.5rem;
+}
+.pixel.pixel.site-legal article > section > div li::before {
+  content: "";
+  position: absolute;
+  left: 0.25rem;
+  top: 0.7em;
+  width: calc(var(--px) * 2);
+  height: calc(var(--px) * 2);
+  background: var(--p-teal-3);
+}
+.pixel.pixel.site-legal article a {
+  color: var(--p-sky-5);
+  text-decoration: underline;
+  text-decoration-thickness: var(--px-half);
+  text-underline-offset: calc(var(--px) * 1.5);
+}
+@media (min-width: 768px) {
+  .pixel.pixel.site-legal article > section > h2 {
+    font-size: 1.875rem;
+  }
+}
+
+/* phones: three steps share 350px, so the rail goes and the keys shrink
+   (they are labels, not tap targets) */
+@media (max-width: 479px) {
+  .pixel.pixel .site-co-step {
+    width: 2.25rem;
+    height: 2.25rem;
+    font-size: 8px;
+  }
+  .pixel.pixel .site-co-step-label {
+    font-size: 1rem;
+  }
+  .pixel.pixel .site-co-step-rail {
+    display: none;
+  }
+}

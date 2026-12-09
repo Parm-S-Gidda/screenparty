@@ -2,6 +2,7 @@ import Link from "next/link";
 import { LIMITS, AI_HOST_FREE_BETA } from "@/lib/constants";
 import { AVAILABLE_GAMES } from "@/lib/games";
 import { RevealItem, RevealList } from "@/components/public/Reveal";
+import { IconCheck } from "@/components/pixel/icons";
 
 const GAME_COUNT = AVAILABLE_GAMES.length;
 
@@ -68,47 +69,36 @@ const PLANS = [
 
 export function PricingSection() {
   return (
-    <RevealList className="grid gap-6 pt-4 sm:grid-cols-2 lg:grid-cols-4">
+    <RevealList className="grid gap-x-6 gap-y-10 pt-4 sm:grid-cols-2 lg:grid-cols-4">
       {PLANS.map((plan) => {
         const featured = "featured" in plan;
         return (
           <RevealItem
             key={plan.name}
-            className={`panel-paper panel-grain relative flex flex-col gap-4 p-6 ${featured ? "lg:-translate-y-3" : ""}`}
+            className="panel site-plan relative flex flex-col gap-4 p-6 pt-7"
+            style={featured ? { ["--frame" as string]: "var(--p-mustard-3)" } : undefined}
           >
-            {featured && (
-              <span className="chip absolute -top-3.5 left-5" style={{ background: "var(--mustard)", color: "var(--ink)", border: "2px solid var(--ink)" }}>
-                {plan.featured}
-              </span>
-            )}
+            {featured && <span className="px-badge font-score site-plan-badge">{plan.featured}</span>}
             <div>
-              <h3 className="font-display text-xl" style={{ color: "var(--ink)" }}>
+              <h3 className="font-display text-2xl" style={{ color: "var(--p-ink-4)" }}>
                 {plan.name}
               </h3>
-              <p className="mt-1 flex items-baseline gap-2">
-                <span className="font-score text-4xl tabular-nums" style={{ color: "var(--ink)" }}>
-                  {plan.price}
-                </span>
-                <span className="font-hand text-lg" style={{ color: "var(--ink-label)" }}>
+              <p className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span className="font-score site-price">{plan.price}</span>
+                <span className="font-hand text-lg" style={{ color: "var(--p-cream-5)" }}>
                   {plan.cadence}
                 </span>
               </p>
             </div>
-            <ul className="flex flex-1 flex-col gap-2 border-t-2 border-dashed pt-4" style={{ borderColor: "rgba(34,31,48,0.25)" }}>
+            <ul className="site-plan-list flex flex-1 flex-col gap-2 pt-4">
               {plan.features.map((f) => (
-                <li key={f} className="font-hand flex items-start gap-2.5 text-lg leading-snug" style={{ color: "var(--ink-body)" }}>
-                  <svg aria-hidden viewBox="0 0 16 16" className="mt-1.5 h-3.5 w-3.5 shrink-0" fill="none" stroke="var(--ink)" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M2.5 8.5l3.5 3.5 7.5-8" />
-                  </svg>
+                <li key={f} className="font-hand flex items-start gap-2.5 text-lg leading-snug" style={{ color: "var(--p-ink-2)" }}>
+                  <IconCheck size={16} className="mt-1 shrink-0" style={{ color: "var(--p-leaf-4)" }} />
                   {f}
                 </li>
               ))}
             </ul>
-            <Link
-              href={plan.cta.href}
-              className="btn-rough mt-1 px-4 py-2.5 text-center text-lg"
-              style={featured ? undefined : { background: "var(--ink)", color: "var(--cream)" }}
-            >
+            <Link href={plan.cta.href} className={`px-btn site-btn mt-1 w-full ${featured ? "" : "site-btn--ink"}`}>
               {plan.cta.label}
             </Link>
           </RevealItem>

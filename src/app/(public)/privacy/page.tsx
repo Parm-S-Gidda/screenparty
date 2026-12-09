@@ -9,14 +9,14 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <div className="relative">
+    <div className="pixel site-page site-night site-legal relative">
       <PageHeader
         crumbs={[
           { label: BRAND_NAME, href: "/" },
           { label: "Privacy Policy", href: "/privacy" },
         ]}
         title="Privacy Policy"
-        actions={<TextLink href="/terms">Terms of Service →</TextLink>}
+        actions={<TextLink href="/terms" arrow>Terms of Service</TextLink>}
       />
       <LegalDoc updated="July 2026">
         <LegalSection title="Overview">
