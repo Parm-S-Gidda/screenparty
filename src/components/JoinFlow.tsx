@@ -9,9 +9,9 @@ import { savePlayerSession } from "@/lib/playerSession";
 import { checkRoomCode } from "@/lib/checkRoom";
 import { Mascot } from "@/components/cartoon/Mascot";
 import { PixelBackdrop } from "@/components/pixel/backdrops/PixelBackdrop";
-import { cn } from "@/lib/utils";
+import { PixelSprite } from "@/components/pixel/PixelSprite";
+import { IconX } from "@/components/pixel/icons";
 
-const SPRING = { type: "spring", stiffness: 420, damping: 26 } as const;
 const label = (id: string) => id.charAt(0).toUpperCase() + id.slice(1);
 
 // Two steps: (1) enter + validate a room code, (2) pick a name and character.
@@ -115,25 +115,32 @@ export function JoinFlow() {
       };
 
   const errorLine = error && (
-    <p id="join-error" role="alert" className="font-hand text-center text-lg leading-snug" style={{ color: "var(--error-red)" }}>
+    <p id="join-error" role="alert" className="auth-error font-hand">
+      <IconX size={16} className="auth-error-icon" />
       {error}
     </p>
   );
 
   return (
-    <main className="pixel mx-auto flex w-full max-w-md flex-1 flex-col px-5 pb-8 pt-6">
-      <PixelBackdrop scene="lobby" className="opacity-60" />
-      <header className="flex items-center justify-between gap-3">
-        <Link href="/" className="font-display text-2xl uppercase leading-none md:text-3xl" aria-label={`${BRAND_NAME} home`}>
-          <span style={{ color: "var(--mustard)" }}>{BRAND_NAME.slice(0, 6)}</span>
-          <span style={{ color: "var(--coral)" }}>{BRAND_NAME.slice(6)}</span>
+    <main className="pixel join-page relative flex w-full flex-1 flex-col px-4 sm:px-5">
+      {/* the rooftop world, full strength: this is the game's title screen */}
+      <PixelBackdrop scene="lobby" />
+
+      <header className="join-head relative z-10 mx-auto flex w-full items-center justify-between gap-3">
+        <Link href="/" className="auth-home font-display flex items-center gap-2 leading-none" aria-label={`${BRAND_NAME} home`}>
+          <PixelSprite avatarId="party" size={32} paused className="px-fixed-size" />
+          <span>
+            <span style={{ color: "var(--p-mustard-2)" }}>{BRAND_NAME.slice(0, 6)}</span>
+            <span style={{ color: "var(--p-coral-2)" }}>{BRAND_NAME.slice(6)}</span>
+          </span>
         </Link>
-        <span className="font-score shrink-0 whitespace-nowrap text-xs uppercase md:text-sm" style={{ color: "var(--cream-muted)" }}>
-          Step {step === "code" ? 1 : 2} of 2
+        <span className="join-pips" aria-label={`Step ${step === "code" ? 1 : 2} of 2`}>
+          <i data-on="" />
+          <i data-on={step === "profile" ? "" : undefined} />
         </span>
       </header>
 
-      <div className="relative flex flex-1 flex-col">
+      <div className="relative z-10 flex flex-1 flex-col">
         <AnimatePresence mode="wait" initial={false}>
           {step === "code" ? (
             <motion.form
@@ -141,159 +148,140 @@ export function JoinFlow() {
               {...stepMotion}
               onSubmit={submitCode}
               noValidate
-              className="my-auto flex flex-col gap-6 py-10"
+              className="join-code-step mx-auto my-auto flex w-full flex-col items-center py-8"
             >
-              <div className="text-center">
-                <h1 className="font-display text-[clamp(2.5rem,12vw,3.5rem)] uppercase leading-[0.95]" style={{ color: "var(--cream)" }}>
-                  Join the <span style={{ color: "var(--mustard)" }}>show</span>
-                </h1>
-                <p className="font-hand mt-3 text-xl leading-snug" style={{ color: "var(--cream-muted)" }}>
-                  Type the room code from the big screen.
-                </p>
+              <div className="auth-card w-full">
+                <div className="auth-form flex flex-col gap-5">
+                  <div className="flex flex-col gap-1.5">
+                    <h1 className="auth-title font-display">Join the show</h1>
+                    <p className="auth-body font-hand">Type the room code from the big screen.</p>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="room-code" className="auth-label font-hand">
+                      Room code
+                    </label>
+                    <input
+                      id="room-code"
+                      value={codeInput}
+                      onChange={(e) => {
+                        // room codes are letters and digits only
+                        setCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""));
+                        setError(null);
+                      }}
+                      placeholder="ABCD"
+                      autoComplete="off"
+                      autoCapitalize="characters"
+                      spellCheck={false}
+                      maxLength={6}
+                      autoFocus
+                      disabled={checking && Boolean(initialCode)}
+                      aria-invalid={error ? true : undefined}
+                      aria-describedby={error ? "join-error" : undefined}
+                      className="auth-field join-code font-score"
+                    />
+                  </div>
+                  {errorLine}
+                  <button type="submit" className="px-btn site-btn auth-submit" disabled={checking}>
+                    {checking ? "Checking…" : "Next"}
+                  </button>
+                </div>
               </div>
-              <div className="panel flex flex-col gap-4 p-5">
-                <label htmlFor="room-code" className="font-score text-center text-xs uppercase tracking-[0.3em]" style={{ color: "var(--ink-label)" }}>
-                  Room code
-                </label>
-                <input
-                  id="room-code"
-                  value={codeInput}
-                  onChange={(e) => {
-                    // room codes are letters and digits only
-                    setCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""));
-                    setError(null);
-                  }}
-                  placeholder="CODE"
-                  autoComplete="off"
-                  autoCapitalize="characters"
-                  spellCheck={false}
-                  maxLength={6}
-                  autoFocus
-                  disabled={checking && Boolean(initialCode)}
-                  aria-invalid={error ? true : undefined}
-                  aria-describedby={error ? "join-error" : undefined}
-                  className="px-input font-display h-20 w-full text-center text-5xl uppercase tracking-[0.3em] outline-none"
-                />
-                {errorLine}
-                <button type="submit" className="btn-rough px-6 py-4 text-2xl" disabled={checking}>
-                  {checking ? "Checking…" : "Next"}
-                </button>
-              </div>
-              <p className="font-hand text-center text-lg" style={{ color: "var(--cream-muted)" }}>
-                Hosting tonight?{" "}
-                <Link href="/login" className="font-score inline-flex min-h-11 items-center px-1 text-xs uppercase tracking-[0.12em] underline decoration-2 underline-offset-4" style={{ color: "var(--cream)" }}>
-                  Sign in
-                </Link>
+              <p className="auth-foot font-hand">
+                Hosting tonight? <Link href="/login">Sign in</Link>
               </p>
             </motion.form>
           ) : (
-            <motion.form key="profile" {...stepMotion} onSubmit={join} noValidate className="flex flex-1 flex-col gap-5 pt-6">
-              {/* you, on stage: the room ticket and a live preview of your character */}
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex flex-col">
-                  <span className="font-score text-xs uppercase tracking-[0.2em]" style={{ color: "var(--cream-muted)" }}>
-                    Joining room
-                  </span>
-                  <span className="font-display text-3xl tracking-[0.2em]" style={{ color: "var(--mustard)" }}>
-                    {roomCode}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStep("code");
-                    setRoomCode(null);
-                    setError(null);
-                  }}
-                  className="font-score min-h-11 px-2 text-xs uppercase tracking-[0.12em] underline decoration-2 underline-offset-4 focus-visible:outline-[3px] focus-visible:outline-[var(--mustard)]"
-                  style={{ color: "var(--cream)" }}
-                >
-                  Wrong room?
-                </button>
-              </div>
+            <motion.form key="profile" {...stepMotion} onSubmit={join} noValidate className="join-select mx-auto my-auto w-full py-6">
+              <div className="auth-card join-card">
+                {/* left: you, on stage */}
+                <div className="join-you">
+                  <div className="join-room font-hand">
+                    <span>
+                      Room <b className="font-score">{roomCode}</b>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStep("code");
+                        setRoomCode(null);
+                        setError(null);
+                      }}
+                      className="join-change"
+                    >
+                      Change room
+                    </button>
+                  </div>
 
-              <div className="panel flex items-center gap-4 p-4">
-                <div className="px-frame flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden" style={{ background: avatarId ? "var(--mustard)" : "var(--paper)" }}>
-                  <AnimatePresence mode="popLayout" initial={false}>
-                    {avatarId ? (
-                      <motion.div
-                        key={avatarId}
-                        className="px-pop"
-                      >
-                        <Mascot avatarId={avatarId} size={64} expression="correct" />
-                      </motion.div>
-                    ) : (
-                      <span className="font-display text-3xl" style={{ color: "var(--ink-label)" }} aria-hidden>
-                        ?
-                      </span>
-                    )}
-                  </AnimatePresence>
-                </div>
-                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                  <label htmlFor="player-name" className="font-score text-xs uppercase tracking-[0.2em]" style={{ color: "var(--ink-label)" }}>
-                    Your name
-                  </label>
-                  <input
-                    id="player-name"
-                    value={username}
-                    onChange={(e) => {
-                      setUsername(e.target.value);
-                      setError(null);
-                    }}
-                    placeholder="Sam"
-                    autoComplete="off"
-                    maxLength={LIMITS.usernameMaxLength}
-                    required
-                    autoFocus
-                    aria-describedby={error ? "join-error" : undefined}
-                    className="px-input font-hand h-12 w-full px-3 text-2xl outline-none placeholder:text-[var(--ink)]/30"
-                  />
-                </div>
-              </div>
+                  <div className="join-stage" aria-hidden>
+                    <AnimatePresence mode="popLayout" initial={false}>
+                      {avatarId ? (
+                        <motion.div key={avatarId} className="px-pop">
+                          <Mascot avatarId={avatarId} size={128} expression="correct" />
+                        </motion.div>
+                      ) : (
+                        <span key="none" className="join-stage-empty font-hand">
+                          Pick a character
+                        </span>
+                      )}
+                    </AnimatePresence>
+                  </div>
 
-              <fieldset>
-                <legend className="font-score mb-3 text-xs uppercase tracking-[0.2em]" style={{ color: "var(--cream-muted)" }}>
-                  Pick your character
-                </legend>
-                <div className="grid grid-cols-4 gap-3 sm:grid-cols-5">
-                  {AVATARS.map((avatar, i) => {
-                    const selected = avatarId === avatar.id;
-                    return (
-                      <motion.button
-                        key={avatar.id}
-                        type="button"
-                        data-sfx-hover
-                        initial={reduce ? false : { opacity: 0, y: 16 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ ...SPRING, delay: reduce ? 0 : Math.min(i, 6) * 0.03 }}
-                        onClick={() => {
-                          setAvatarId(avatar.id);
-                          setError(null);
-                        }}
-                        className={cn("px-btn relative flex aspect-square items-center justify-center", selected && "z-10")}
-                        data-selected={selected ? "" : undefined}
-                        style={{ background: selected ? "var(--mustard)" : "var(--cream)" }}
-                        aria-label={label(avatar.id)}
-                        aria-pressed={selected}
-                      >
-                        <Mascot avatarId={avatar.id} size={64} animate={selected} expression={selected ? "buzzed" : "idle"} />
-                      </motion.button>
-                    );
-                  })}
-                </div>
-              </fieldset>
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="player-name" className="auth-label font-hand">
+                      Your name
+                    </label>
+                    <input
+                      id="player-name"
+                      value={username}
+                      onChange={(e) => {
+                        setUsername(e.target.value);
+                        setError(null);
+                      }}
+                      placeholder="Sam"
+                      autoComplete="off"
+                      maxLength={LIMITS.usernameMaxLength}
+                      required
+                      autoFocus
+                      aria-describedby={error ? "join-error" : undefined}
+                      className="auth-field font-hand"
+                    />
+                  </div>
 
-              {/* primary action stays in thumb reach while the grid scrolls */}
-              <div className="sticky bottom-0 z-20 -mx-5 mt-auto flex flex-col gap-3 px-5 pb-3 pt-3" style={{ background: "var(--stage-bg)" }}>
-                <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-6 h-6" style={{ background: "linear-gradient(to top, var(--stage-bg), transparent)" }} />
-                {error && (
-                  <p id="join-error" role="alert" className="px-frame font-hand px-3 py-2 text-center text-lg leading-snug" style={{ background: "var(--cream)", color: "var(--error-red)" }}>
-                    {error}
-                  </p>
-                )}
-                <button type="submit" className="btn-rough px-6 py-4 text-2xl" disabled={busy}>
-                  {busy ? "Joining…" : "Let's go!"}
-                </button>
+                  {/* primary action: in the left column on wide screens, pinned to the thumb on phones */}
+                  <div className="join-go flex flex-col gap-3">
+                    {errorLine}
+                    <button type="submit" className="px-btn site-btn auth-submit" disabled={busy}>
+                      {busy ? "Joining…" : "Let's go!"}
+                    </button>
+                  </div>
+                </div>
+
+                {/* right: the roster */}
+                <fieldset className="join-roster">
+                  <legend className="auth-label font-hand">Choose your character</legend>
+                  <div className="join-grid">
+                    {AVATARS.map((avatar) => {
+                      const selected = avatarId === avatar.id;
+                      return (
+                        <button
+                          key={avatar.id}
+                          type="button"
+                          data-sfx-hover
+                          onClick={() => {
+                            setAvatarId(avatar.id);
+                            setError(null);
+                          }}
+                          className="join-tile"
+                          data-selected={selected ? "" : undefined}
+                          aria-label={label(avatar.id)}
+                          aria-pressed={selected}
+                        >
+                          <Mascot avatarId={avatar.id} size={64} animate={selected} expression={selected ? "buzzed" : "idle"} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
               </div>
             </motion.form>
           )}
