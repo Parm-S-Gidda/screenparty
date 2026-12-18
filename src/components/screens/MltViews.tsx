@@ -7,7 +7,7 @@ import { Stamp, StampPop } from "@/components/cartoon/Stamp";
 import { RoughButton } from "@/components/cartoon/RoughButton";
 import { Mascot } from "@/components/cartoon/Mascot";
 import { PhaseTimerBar } from "@/components/cartoon/TimerBar";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { fx, hitStop, shake, aboveHead } from "@/components/pixel/fx";
 import { IconCheck } from "@/components/pixel/icons";
 import { LockedStamp, useLockInSparkle } from "@/components/screens/NumViews";
@@ -191,14 +191,21 @@ export function MltVotePanel({
   const { players, me } = state;
   const myId = me?.playerId;
   const myVote = me?.myMltVoteTarget;
+  const [voteError, setVoteError] = useState("");
   async function vote(targetId: string, el: HTMLElement) {
     if (myVote) return;
     fx.at(el, "sparkle", { color: "mustard", count: 8 });
-    await sendAction(code, { type: "VOTE_MLT", targetPlayerId: targetId }, token);
+    setVoteError("");
+    try {
+      await sendAction(code, { type: "VOTE_MLT", targetPlayerId: targetId }, token, state.session?.phaseId);
+    } catch (err) {
+      setVoteError((err as Error).message);
+    }
   }
 
   return (
     <div className="flex flex-col gap-4">
+      {voteError && <p role="alert" className="font-hand text-center">{voteError}</p>}
       <TapedLabel color="var(--mustard)" className="px-pop mb-2 text-center">
         <p className="font-display text-xl">
           {state.session!.payload.mltRound?.promptText}

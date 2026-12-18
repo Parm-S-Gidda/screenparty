@@ -19,21 +19,19 @@ export default async function PacksPage() {
   if (!user) redirect("/login?next=/dashboard/packs");
 
   const admin = createAdminClient();
-  const [{ data: profile }, { data: packs }, { data: counts }] = await Promise.all([
+  const [{ data: profile }, { data: packs }] = await Promise.all([
     admin.from("profiles").select("plan_tier, day_pass_expires_at").eq("id", user.id).single(),
     admin.from("custom_packs")
-      .select("id, title, description, created_at")
+      .select("id, title, description, created_at, custom_pack_questions(count)")
       .eq("host_user_id", user.id)
       .order("created_at", { ascending: false }),
-    admin.from("custom_pack_counts").select("pack_id, question_count"),
   ]);
 
   const tier = resolveTier(profile);
   const tierLimits = LIMITS[tier];
-  const countOf = new Map((counts ?? []).map((c) => [c.pack_id, c.question_count]));
-  const packsWithCounts = (packs ?? []).map((p) => ({
-    ...p,
-    questionCount: countOf.get(p.id) ?? 0,
+  const packsWithCounts = (packs ?? []).map(({ custom_pack_questions, ...pack }) => ({
+    ...pack,
+    questionCount: custom_pack_questions[0]?.count ?? 0,
   }));
 
   const used = packsWithCounts.length;

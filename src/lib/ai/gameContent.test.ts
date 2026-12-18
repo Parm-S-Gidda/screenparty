@@ -26,3 +26,16 @@ test("gtp mode follows the blank, count caps the pool, bad replies give nothing"
   assert.deepEqual(parseGameContent("mlt", "sorry, I can't", 5), []);
   assert.deepEqual(parseGameContent("ttal", '[{"text":"hi"}]', 5), []);
 });
+
+test("Would You Rather drops identical sides and repeated dilemmas in reverse order", () => {
+  const raw = JSON.stringify([
+    { a: "Fly", b: " fly " },
+    { a: "Fly", b: "Read minds" },
+    { a: "READ MINDS", b: "fly" },
+    { a: "Swim", b: "Float" },
+  ]);
+  assert.deepEqual(parseGameContent("wyr", raw, 2), [
+    { option_a: "Fly", option_b: "Read minds" },
+    { option_a: "Swim", option_b: "Float" },
+  ]);
+});

@@ -5,16 +5,21 @@
 // The whole flow wears the pixel-art skin (.pixel); looks live in
 // src/styles/pixel/site-setup.css, store pack cards stay cartoon (.cartoon-island).
 
+import { useEffect, useRef, useState } from "react";
+import { HOST_STYLES, type HostStyle } from "@/lib/ai/hostRules";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useReducedMotion } from "framer-motion";
+import { CartridgeBoot, type BootPhase } from "@/components/setup/CartridgeBoot";
+import { playSfx, preloadSfx } from "@/lib/sfx";
 import { BackLink } from "@/components/cartoon/BackLink";
-import { PixelBackdrop, type BackdropScene } from "@/components/pixel/backdrops/PixelBackdrop";
 import { PixelSprite } from "@/components/pixel/PixelSprite";
-import { IconArrowRight, IconCheck, IconLock, IconPlay, IconStar, IconUsers } from "@/components/pixel/icons";
+import { IconArrowLeft, IconArrowRight, IconCheck, IconPlay, IconStar } from "@/components/pixel/icons";
 import { gameHostSprite } from "@/components/public/pages/gameSprites";
 import { GAMES } from "@/lib/games";
 import { LIMITS, PLAN_LABELS, type PlanTier } from "@/lib/constants";
 import { cn } from "@/lib/utils";
-import { playerRange } from "@/lib/playerRange";
+import { gamePlayerCap, playerRange } from "@/lib/playerRange";
 import { TUTORIALS } from "@/lib/tutorials";
 import { PackArt } from "@/components/store/PackArt";
 import type { OwnedPackOption } from "@/lib/store";
@@ -25,10 +30,9 @@ export function SetupShell({
   desc,
   error,
   busy,
-  busyLabel = "Opening room…",
+  busyLabel,
   disabled,
   onLaunch,
-  maxPlayers,
   children,
 }: {
   gameType: string;
@@ -38,38 +42,65 @@ export function SetupShell({
   busy: boolean;
   busyLabel?: string;
   disabled?: boolean;
-  onLaunch: () => void;
-  maxPlayers: number;
+  /** Creates the room; resolves to its code, or undefined after showing an error. */
+  onLaunch: () => Promise<string | undefined>;
   children: React.ReactNode;
 }) {
   const game = GAMES.find((g) => g.gameType === gameType);
+  const router = useRouter();
+  const reduce = useReducedMotion();
+  const [boot, setBoot] = useState<BootPhase | null>(null);
+
+  // Cartridge goes in while the room is created, then we zoom into the TV and
+  // land in the lobby. The insert plays for at least its own length.
+  async function launch() {
+    const animate = !!game && !reduce;
+    if (animate) {
+      (["cartInsert", "powerOn", "static", "bootChime"] as const).forEach(preloadSfx);
+      setBoot("insert");
+      // the clack sits 450ms into the file; the cart lands at 660ms
+      setTimeout(() => playSfx("cartInsert"), 210);
+      setTimeout(() => playSfx("powerOn"), 800);
+    }
+    const [code] = await Promise.all([onLaunch(), animate ? wait(1500) : null]);
+    if (!code) return setBoot(null);
+    if (animate) {
+      router.prefetch(`/screen/${code}`);
+      setBoot("zoom");
+      playSfx("whoosh");
+      await wait(900);
+      // the screen fills the window: static, cut to black, start-up chime into the lobby
+      setBoot("static");
+      playSfx("static");
+      await wait(650);
+      playSfx("bootChime");
+    }
+    router.push(`/screen/${code}`);
+  }
   return (
     <main className="pixel site-page site-night setup-page flex w-full flex-1 flex-col">
-      {/* title card over a strip of the game's own pixel world */}
-      <header className="site-pagehead setup-head relative overflow-hidden px-5 pt-5" data-scene={game ? gameType : undefined}>
+      {/* a custom busy label means AI is writing the pack: the TV shows its progress */}
+      {boot && game && <CartridgeBoot game={game} phase={boot} writing={Boolean(busyLabel)} />}
+      {/* a compact title card, so the settings start near the top */}
+      <header className="site-pagehead setup-head relative px-5 pb-6 pt-5">
         <div className="relative z-10 mx-auto w-full max-w-3xl">
-          <BackLink href="/dashboard" label="dashboard" className="setup-back mb-4" />
+          <BackLink href="/dashboard" label="dashboard" className="setup-back mb-3" />
           <div className="flex items-end justify-between gap-6">
-            <div className="flex min-w-0 flex-col gap-3">
+            <div className="flex min-w-0 flex-col gap-2">
               <p className="setup-kicker font-score text-xs uppercase">Match setup</p>
               <h1 className="site-page-h1 font-display text-balance">{title}</h1>
               <p className="site-page-sub font-hand max-w-[52ch] text-pretty">{desc}</p>
             </div>
             {game && (
               <span aria-hidden className="site-host-spot setup-host hidden shrink-0 sm:flex">
-                <PixelSprite avatarId={gameHostSprite(gameType)} size={96} />
+                <PixelSprite avatarId={gameHostSprite(gameType)} size={64} />
               </span>
             )}
           </div>
         </div>
-        {game && (
-          <div aria-hidden className="site-world-strip">
-            <PixelBackdrop scene={gameType as BackdropScene} contained />
-          </div>
-        )}
       </header>
 
-      <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-5 pt-8">
+      <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-5 pt-6">
         <div className="setup-sections flex flex-col gap-8">{children}</div>
 
         {/* launch stays in reach on a phone while the settings scroll */}
@@ -79,14 +110,10 @@ export function SetupShell({
               {error}
             </p>
           )}
-          <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="setup-capacity font-score order-2 flex items-center justify-center gap-2 text-xs uppercase sm:order-1 sm:justify-start">
-              <IconUsers size={16} />
-              Room for {maxPlayers} {maxPlayers === 1 ? "player" : "players"}
-            </p>
-            <button type="button" onClick={onLaunch} disabled={busy || disabled} className="px-btn site-btn site-btn--big setup-launch order-1 sm:order-2">
+          <div className="flex flex-col items-stretch sm:items-end">
+            <button type="button" onClick={launch} disabled={busy || disabled || !!boot} className="px-btn site-btn site-btn--big setup-launch">
               {!busy && <IconPlay size={24} />}
-              {busy ? busyLabel : "Open the room"}
+              {busy ? (busyLabel ?? "Starting…") : "Start game"}
             </button>
           </div>
         </div>
@@ -95,10 +122,12 @@ export function SetupShell({
   );
 }
 
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 /** One paper panel per group of settings, numbered like a menu (CSS counter). */
 export function SetupSection({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
-    <section className="panel-paper setup-section p-5 md:p-6" aria-label={title}>
+    <section className="panel-paper setup-section p-5 md:p-8" aria-label={title}>
       <div className="setup-section-head mb-4">
         <h2 className="font-display text-2xl leading-tight">{title}</h2>
         {hint && <p className="setup-hint font-hand text-base leading-snug">{hint}</p>}
@@ -118,157 +147,265 @@ export function SetupLink({ href, children, className }: { href: string; childre
   );
 }
 
+/** Fine print under anything the language model writes. */
+const AI_FINE_PRINT =
+  "Generated by an AI language model. It can get facts wrong or say something odd, and we can't vouch for what it writes, so give it a look before you play.";
+
+/** One pack in the carousel, drawn like a store pack (box art + title). */
+export type PackItem = { id: string; title: string; art: string; color: string; accent: string; locked?: boolean };
+
+/** A DLC-style pack box: box art on top, title strip under it. */
+function PackBox({ item, on, onClick }: { item: PackItem; on: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={on}
+      disabled={item.locked}
+      onClick={onClick}
+      className="setup-packbox flex w-36 shrink-0 snap-start flex-col overflow-hidden rounded-xl border-[3px] text-left"
+    >
+      <span className="relative block">
+        <PackArt art={item.art} color={item.color} accent={item.accent} className="h-24 border-b-[3px] border-[var(--ink)]" motifClassName="game-card-art" />
+        {on && (
+          <span className="setup-packbox-check absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full border-[3px]">
+            <IconCheck size={16} />
+          </span>
+        )}
+        {item.locked && <span className="chip absolute left-1.5 top-1.5">Paid</span>}
+      </span>
+      <span className="font-display line-clamp-2 min-h-[3.25rem] px-2.5 py-2 text-base leading-tight">{item.title}</span>
+    </button>
+  );
+}
+
 /**
- * "AI theme" panel: type a topic and AI writes the game's content around it.
- * Paid only: on the free plan it stays visible but greyed, with a way to the
- * plans. `children` holds game-specific extras (trivia's count + write button).
+ * The host's packs (base packs, their own, store packs) in a carousel that
+ * pages with arrow buttons, with the way to the store under it.
  */
-export function AiThemeSection({
+export function PackCarousel({ items, value, onChange }: { items: PackItem[]; value: string; onChange: (id: string) => void }) {
+  const track = useRef<HTMLDivElement>(null);
+  const [edge, setEdge] = useState({ start: true, end: true });
+  const measure = () => {
+    const el = track.current;
+    if (el) setEdge({ start: el.scrollLeft < 4, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 4 });
+  };
+  useEffect(() => {
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [items.length]);
+  const page = (dir: 1 | -1) => track.current?.scrollBy({ left: dir * track.current.clientWidth * 0.8, behavior: "smooth" });
+  return (
+    <div className="flex flex-col gap-3">
+      {/* dark rules above and below set the strip apart from the rest of the section */}
+      {/* arrows get their own columns so they never cover a box */}
+      <div className="setup-strip grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
+        <button type="button" aria-label="Previous packs" disabled={edge.start} onClick={() => page(-1)} className="px-btn setup-carousel-arrow">
+          <IconArrowLeft size={16} />
+        </button>
+        <button type="button" aria-label="More packs" disabled={edge.end} onClick={() => page(1)} className="px-btn setup-carousel-arrow col-start-3 row-start-1">
+          <IconArrowRight size={16} />
+        </button>
+
+        {/* pack boxes keep the store's cartoon look */}
+        <div
+          ref={track}
+          onScroll={measure}
+          role="radiogroup"
+          aria-label="My packs"
+          className="cartoon-island setup-carousel col-start-2 row-start-1 flex snap-x snap-mandatory gap-4 overflow-x-auto"
+        >
+          {items.map((p) => (
+            <PackBox key={p.id} item={p} on={value === p.id} onClick={() => onChange(p.id)} />
+          ))}
+        </div>
+      </div>
+      <Link href="/store" className="px-btn site-btn self-center">
+        Pack Store
+        <IconArrowRight size={16} />
+      </Link>
+    </div>
+  );
+}
+
+/** Stepped progress bar while AI writes: lights a segment every ~0.9s, never quite full. */
+export function GenProgress({ label }: { label: string }) {
+  const [lit, setLit] = useState(1);
+  useEffect(() => {
+    const t = setInterval(() => setLit((n) => Math.min(n + 1, 11)), 900);
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <div role="status" className="flex flex-col gap-2">
+      <span className="setup-hint font-hand text-base">{label}</span>
+      <div aria-hidden className="px-bar">
+        {Array.from({ length: 12 }, (_, i) => (
+          <span key={i} className="px-bar-seg" data-on={i < lit || undefined} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * "Generate" under the carousel: a theme box and one button. Greyed out (with
+ * an upgrade link) on plans without AI. `progress` shows while it writes.
+ */
+export function GenerateRow({
   locked,
   topic,
   onTopic,
   placeholder,
-  hint,
-  status,
-  children,
+  onGenerate,
+  busy,
+  progress,
+  generated,
+  selected,
+  onSelect,
 }: {
   locked: boolean;
   topic: string;
   onTopic: (v: string) => void;
   placeholder: string;
-  hint: string;
-  status?: string;
-  children?: React.ReactNode;
+  onGenerate: () => void;
+  busy?: boolean;
+  progress?: React.ReactNode;
+  /** the one generated pack; generating again replaces it */
+  generated?: PackItem;
+  selected?: boolean;
+  onSelect?: () => void;
 }) {
   return (
-    <section className="panel-paper setup-section p-5 md:p-6" aria-label="AI theme">
-      <div className="setup-section-head mb-4 flex items-start justify-between gap-3">
-        <div>
-          <h2 className="font-display text-2xl leading-tight">AI theme</h2>
-          <p className="setup-hint font-hand text-base leading-snug">{hint}</p>
-        </div>
-        <span className="px-badge setup-badge shrink-0" data-tone={locked ? "locked" : "ai"}>
-          {locked ? <IconLock size={16} /> : <IconStar size={16} />}
-          {locked ? "Paid plans" : "AI"}
-        </span>
-      </div>
-      <div className={cn("flex flex-col gap-3", locked && "setup-locked")} inert={locked}>
-        <input
-          aria-label="Theme"
-          className="px-input font-hand h-12 w-full px-3 text-lg"
-          placeholder={placeholder}
-          value={topic}
-          onChange={(e) => onTopic(e.target.value)}
-          maxLength={100}
-          disabled={locked}
-        />
-        {children}
-      </div>
-      {locked ? (
-        <a href="/account#plans-heading" className="link-label site-text-link setup-link mt-3 inline-flex items-center">
-          Upgrade to unlock AI themes
-          <IconArrowRight size={16} className="site-text-link-arrow" />
-        </a>
-      ) : (
-        status && (
-          <p role="status" className="setup-hint font-hand mt-2 text-base">
-            {status}
-          </p>
-        )
-      )}
-    </section>
-  );
-}
-
-/** Empty-state box inside a section: a waiting ghost and a line or two. */
-export function SetupEmpty({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="setup-empty flex flex-col items-center gap-2 px-4 py-6 text-center">
-      <PixelSprite avatarId="ghost" size={64} />
-      <p className="font-display text-lg">{title}</p>
-      {children}
-    </div>
-  );
-}
-
-/** Owned packs from the store as radio cards; "" means the standard mix. */
-export function OwnedPackPicker({
-  packs,
-  value,
-  onChange,
-  unit,
-}: {
-  packs: OwnedPackOption[];
-  value: string;
-  onChange: (id: string) => void;
-  unit: string;
-}) {
-  if (packs.length === 0) {
-    return (
-      <SetupEmpty title="No store packs yet">
-        <p className="setup-hint font-hand max-w-sm text-base">Themed packs like Halloween or 90s Throwback work in every game.</p>
-        <SetupLink href="/store">Browse the pack store</SetupLink>
-      </SetupEmpty>
-    );
-  }
-  const options = [{ id: "", title: "Standard mix", count: 0 } as const, ...packs];
-  return (
-    <div className="flex flex-col gap-3">
-      {/* store pack cards keep their cartoon look */}
-      <div role="radiogroup" aria-label="Pack" className="cartoon-island grid gap-3 sm:grid-cols-2">
-        {options.map((p) => {
-          const on = value === p.id;
-          return (
-            <button
-              key={p.id || "standard"}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              onClick={() => onChange(p.id)}
-              className="flex min-h-16 items-center gap-3 overflow-hidden rounded-xl border-[3px] p-2 pr-4 text-left transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[var(--mustard)] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
-              style={{
-                borderColor: "var(--ink)",
-                background: on ? "var(--ink)" : "var(--card-white)",
-                boxShadow: on ? "none" : "3px 3px 0 rgba(0,0,0,0.35)",
-                transform: on ? "translate(2px, 2px)" : undefined,
-              }}
-            >
-              {"art" in p ? (
-                <PackArt art={p.art} color={p.color} accent={p.accent} className="h-12 w-12 shrink-0 rounded-lg border-2 border-[var(--ink)]" />
-              ) : (
-                <span className="font-display flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border-2 border-dashed text-xl" style={{ borderColor: on ? "var(--cream)" : "var(--ink)", color: on ? "var(--cream)" : "var(--ink)" }}>
-                  ★
-                </span>
-              )}
-              <span className="flex min-w-0 flex-col">
-                <span className="font-display truncate text-lg leading-tight" style={{ color: on ? "var(--cream)" : "var(--ink)" }}>{p.title}</span>
-                <span className="font-score text-xs uppercase tracking-[0.12em]" style={{ color: on ? "var(--cream-muted)" : "var(--ink-label)" }}>
-                  {p.id ? `${p.count} ${unit}` : "Our built-in content"}
-                </span>
+    <SetupSection title="Generate a pack" hint="Type any theme and get a fresh pack written for it.">
+      <div className="flex flex-col gap-4">
+        {locked && (
+          <SetupLink href="/account#plans-heading" className="self-start">
+            Paid plans only
+          </SetupLink>
+        )}
+        <div className="flex flex-wrap items-center gap-5">
+          <div className="cartoon-island" role="radiogroup" aria-label="Generated pack">
+            {generated ? (
+              <PackBox item={generated} on={Boolean(selected)} onClick={() => onSelect?.()} />
+            ) : (
+              <span className={cn("setup-packslot flex h-[calc(6rem+3.25rem+6px)] w-36 flex-col items-center justify-center gap-2 rounded-xl border-[3px] border-dashed p-3 text-center", locked && "setup-locked")}>
+                <IconStar size={24} />
+                <span className="font-hand text-base leading-tight">Your pack lands here</span>
               </span>
-            </button>
-          );
-        })}
+            )}
+          </div>
+          <form
+            className={cn("flex min-w-[16rem] flex-1 flex-col gap-3", locked && "setup-locked")}
+            inert={locked}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (topic.trim() && !busy) onGenerate();
+            }}
+          >
+            {/* theme and button share a line */}
+            <div className="flex gap-3">
+              <input
+                aria-label="Pack theme"
+                className="px-input font-hand h-12 w-full min-w-0 flex-1 px-3 text-lg"
+                placeholder={placeholder}
+                value={topic}
+                onChange={(e) => onTopic(e.target.value)}
+                maxLength={100}
+                disabled={locked || busy}
+              />
+              <button type="submit" disabled={locked || busy || !topic.trim()} className="px-btn site-btn site-btn--teal shrink-0">
+                <IconStar size={16} />
+                {generated ? "New one" : "Generate"}
+              </button>
+            </div>
+            {progress}
+          </form>
+        </div>
+        <p className="setup-fineprint font-hand">{AI_FINE_PRINT}</p>
       </div>
-      <SetupLink href="/store" className="self-start">Get more packs in the store</SetupLink>
-    </div>
+    </SetupSection>
+  );
+}
+
+export type PackSource = "standard" | "store" | "ai";
+
+/** Box art for a generated pack. */
+export const GENERATED_ART = { art: "bulb", color: "#2fa8a0", accent: "#a7f3d0" };
+
+/** The base pack every party game has, as a carousel box. */
+const CLASSIC: PackItem = { id: "", title: "Classic mix", art: "star", color: "#f0b429", accent: "#fff2a8" };
+
+/**
+ * Party-game content picker: the classic mix, owned store packs, and a
+ * generated theme. A theme is written when the room opens (the boot screen
+ * shows its progress), so Generate adds it to the carousel and selects it.
+ */
+export function PackSourceSection({
+  source,
+  onSource,
+  ownedPacks,
+  storePackId,
+  onStorePack,
+  ai,
+}: {
+  source: PackSource;
+  onSource: (s: PackSource) => void;
+  ownedPacks: OwnedPackOption[];
+  storePackId: string;
+  onStorePack: (id: string) => void;
+  ai: { locked: boolean; topic: string; onTopic: (v: string) => void; placeholder: string };
+}) {
+  const [draft, setDraft] = useState("");
+  const items: PackItem[] = [
+    CLASSIC,
+    ...ownedPacks.map((p) => ({ id: p.id, title: p.title, art: p.art, color: p.color, accent: p.accent })),
+  ];
+  const value = source === "ai" ? "ai" : source === "store" ? storePackId : "";
+  return (
+    <>
+      <SetupSection title="Pack">
+        <PackCarousel
+          items={items}
+          value={value}
+          onChange={(id) => {
+            onStorePack(id);
+            onSource(id ? "store" : "standard");
+          }}
+        />
+      </SetupSection>
+      <GenerateRow
+        locked={ai.locked}
+        topic={draft}
+        onTopic={setDraft}
+        placeholder={ai.placeholder}
+        onGenerate={() => {
+          ai.onTopic(draft.trim());
+          onSource("ai");
+          setDraft("");
+        }}
+        generated={ai.topic ? { ...GENERATED_ART, id: "ai", title: ai.topic } : undefined}
+        selected={source === "ai"}
+        onSelect={() => onSource("ai")}
+      />
+    </>
   );
 }
 
 /** A labelled setting inside a section; rows are split by stepped dotted rules. */
 export function SettingRow({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
-    <div className="setup-row flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
-      <div className="min-w-0">
+    // the control sits beside the label when both fit, and drops under it when it would squeeze the hint
+    <div className="setup-row flex flex-wrap items-center justify-between gap-x-8 gap-y-4 py-5 first:pt-0 last:pb-0">
+      <div className="min-w-0 flex-[1_1_12rem]">
         <p className="font-display text-lg leading-tight">{label}</p>
-        {hint && <p className="setup-hint font-hand text-base leading-snug">{hint}</p>}
+        {hint && <p className="setup-hint font-hand mt-1 text-base leading-snug">{hint}</p>}
       </div>
-      <div className="min-w-0 shrink-0">{children}</div>
+      <div className="min-w-0">{children}</div>
     </div>
   );
 }
 
-/** Radio card body shared by ChoiceCards and trivia's pack cards. */
 export function CardFace({ title, meta, desc, on }: { title: string; meta?: string; desc?: string; on: boolean }) {
   return (
     <>
@@ -301,7 +438,7 @@ export function ChoiceCards<T extends string>({
   columns?: 2 | 4;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className={cn("grid gap-4", columns === 4 ? "grid-cols-2 md:grid-cols-4" : "sm:grid-cols-2")}>
+    <div role="radiogroup" aria-label={label} className={cn("grid gap-5", columns === 4 ? "grid-cols-2 md:grid-cols-4" : "sm:grid-cols-2")}>
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -335,7 +472,7 @@ export function OptionChips<T extends string | number>({
   options: { value: T; label: string; disabled?: boolean; title?: string }[];
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-3">
+    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-x-5 gap-y-4">
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -347,7 +484,7 @@ export function OptionChips<T extends string | number>({
             disabled={o.disabled}
             title={o.title}
             onClick={() => onChange(o.value)}
-            className="px-frame setup-key font-score min-h-11 min-w-12 px-3 text-xs tabular-nums"
+            className="px-frame setup-key font-display min-h-11 min-w-11 px-3 text-base tabular-nums"
           >
             {o.label}
           </button>
@@ -382,7 +519,7 @@ export function Toggle({
       <span aria-hidden className="setup-switch-track">
         <span className="setup-switch-thumb" />
       </span>
-      <span aria-hidden className="setup-switch-state font-score text-xs">{checked ? "ON" : "OFF"}</span>
+      <span aria-hidden className="setup-switch-state font-display text-base">{checked ? "ON" : "OFF"}</span>
     </button>
   );
 }
@@ -396,6 +533,15 @@ export function TutorialRow({ gameType, value, onChange }: { gameType: string; v
       hint={has ? "A one-minute voiced demo on the big screen before round 1. Skippable." : "Tutorial coming soon for this game."}
     >
       <Toggle label="How to play" checked={has && value} disabled={!has} onChange={onChange} />
+    </SettingRow>
+  );
+}
+
+/** Virtual Host commentary level; the owner can change it on the TV mid-game. */
+export function HostStyleRow({ value, onChange }: { value: HostStyle; onChange: (v: HostStyle) => void }) {
+  return (
+    <SettingRow label="Host personality" hint={`${HOST_STYLES.find((s) => s.value === value)?.desc} Players can opt out of teasing on their phones.`}>
+      <OptionChips label="Host personality" value={value} onChange={onChange} options={HOST_STYLES} />
     </SettingRow>
   );
 }
@@ -419,18 +565,20 @@ export async function createRoom(body: Record<string, unknown>): Promise<string>
 
 /** "Max players" row for a Game rules panel: a compact slider capped by the plan. */
 export function PlayerCapRow({
+  minimum,
   gameType,
   planTier,
   value,
   onChange,
 }: {
+  minimum?: number;
   gameType: string;
   planTier: PlanTier;
   value: number;
   onChange: (n: number) => void;
 }) {
-  const planMax = LIMITS[planTier].maxPlayers;
-  const { min, max } = playerRange(GAMES.find((g) => g.gameType === gameType)?.minPlayers ?? 1, planMax);
+  const planMax = gamePlayerCap(gameType, LIMITS[planTier].maxPlayers);
+  const { min, max } = playerRange(minimum ?? GAMES.find((g) => g.gameType === gameType)?.minPlayers ?? 1, planMax);
   const locked = min === max;
   const frac = locked ? 1 : (value - min) / (max - min);
   // knob centre travels from one radius in to one radius short of the end, so the fill always meets it
@@ -438,7 +586,7 @@ export function PlayerCapRow({
   return (
     <SettingRow
       label="Max players"
-      hint={`Your ${PLAN_LABELS[planTier]} plan allows up to ${planMax}. The room closes once it's full.`}
+      hint={`This game allows up to ${planMax} on ${PLAN_LABELS[planTier]}. The room closes once it's full.`}
     >
       <div className="flex w-full items-center gap-3 sm:w-72">
         <span className="setup-hint font-score w-8 text-right text-xs tabular-nums" aria-hidden>

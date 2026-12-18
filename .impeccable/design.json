@@ -1,0 +1,212 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-17T06:39:27Z",
+  "title": "Design System: ScreenParty",
+  "extensions": {
+    "colorMeta": {
+      "stage-night": {
+        "role": "neutral",
+        "displayName": "Stage Night"
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink"
+      },
+      "cream": {
+        "role": "neutral",
+        "displayName": "Cream"
+      },
+      "mustard": {
+        "role": "primary",
+        "displayName": "Marquee Mustard"
+      },
+      "teal": {
+        "role": "secondary",
+        "displayName": "Studio Teal"
+      },
+      "tomato": {
+        "role": "secondary",
+        "displayName": "Buzzer Tomato"
+      },
+      "curtain": {
+        "role": "secondary",
+        "displayName": "Stage Curtain"
+      }
+    },
+    "shadows": [
+      {
+        "name": "panel",
+        "value": "8px 8px 0 rgba(0,0,0,0.55)",
+        "purpose": "Hero prop on a screen."
+      },
+      {
+        "name": "card",
+        "value": "5px 5px 0 rgba(0,0,0,0.5)",
+        "purpose": "Cards, list items, FAQ rows."
+      },
+      {
+        "name": "button",
+        "value": "0 6px 0 var(--ink), 0 10px 0 rgba(0,0,0,0.35)",
+        "purpose": "Raised buttons; collapses on press."
+      },
+      {
+        "name": "chip",
+        "value": "2px 2px 0 rgba(0,0,0,0.4)",
+        "purpose": "Small badges."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-pop",
+        "value": "cubic-bezier(0.34, 1.56, 0.64, 1)",
+        "purpose": "Arrivals and growth, with overshoot."
+      },
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Movement and fades."
+      },
+      {
+        "name": "dur-press",
+        "value": "120ms",
+        "purpose": "Button press."
+      },
+      {
+        "name": "dur-hover",
+        "value": "180ms",
+        "purpose": "Hover lift."
+      },
+      {
+        "name": "dur-enter",
+        "value": "420ms",
+        "purpose": "Scroll-in entrances."
+      },
+      {
+        "name": "dur-celebrate",
+        "value": "550ms",
+        "purpose": "Cheers, stamps, wins."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one go action per view.",
+      "html": "<button class=\"ds-btn\">Host a game</button>",
+      "css": ".ds-btn{font-family:'Luckiest Guy',cursive;letter-spacing:.04em;font-size:20px;background:#f0b429;color:#221f30;border:4px solid #221f30;border-radius:.9rem 1.2rem .8rem 1.3rem/1.2rem .8rem 1.3rem .9rem;padding:12px 28px;box-shadow:0 6px 0 #221f30,0 10px 0 rgba(0,0,0,.35);transition:transform 180ms cubic-bezier(.34,1.56,.64,1),box-shadow 180ms}.ds-btn:hover{transform:translateY(-2px);box-shadow:0 8px 0 #221f30,0 12px 0 rgba(0,0,0,.35)}.ds-btn:active{transform:translateY(6px);box-shadow:0 0 0 #221f30;transition-duration:120ms}.ds-btn:focus-visible{outline:3px solid #f0b429;outline-offset:3px}"
+    },
+    {
+      "name": "Accent Button",
+      "kind": "button",
+      "refersTo": "button-accent",
+      "description": "Second-tier action; ink text on teal.",
+      "html": "<button class=\"ds-btn-teal\">Join with a code</button>",
+      "css": ".ds-btn-teal{font-family:'Luckiest Guy',cursive;letter-spacing:.04em;font-size:20px;background:#2fa8a0;color:#221f30;border:4px solid #221f30;border-radius:.9rem 1.2rem .8rem 1.3rem/1.2rem .8rem 1.3rem .9rem;padding:12px 28px;box-shadow:0 6px 0 #221f30}.ds-btn-teal:focus-visible{outline:3px solid #f0b429;outline-offset:3px}"
+    },
+    {
+      "name": "Paper Card",
+      "kind": "card",
+      "refersTo": "card-paper",
+      "description": "Cream prop on the stage with a hard shadow.",
+      "html": "<div class=\"ds-card\"><h3>Fact Frenzy</h3><p>Fastest thumb takes the points.</p></div>",
+      "css": ".ds-card{background:#f5ecd4;color:#221f30;border:4px solid #221f30;border-radius:.8rem 1.1rem .7rem 1.2rem/1.1rem .7rem 1.2rem .8rem;padding:20px;box-shadow:5px 5px 0 rgba(0,0,0,.5)}.ds-card h3{font-family:'Luckiest Guy',cursive;margin:0 0 6px}.ds-card p{font-family:'Gochi Hand',cursive;color:#4a4460;margin:0;font-size:18px}"
+    },
+    {
+      "name": "Room Code Input",
+      "kind": "input",
+      "refersTo": "input-code",
+      "description": "Big display-font code well.",
+      "html": "<input class=\"ds-code\" placeholder=\"CODE\" maxlength=\"6\">",
+      "css": ".ds-code{font-family:'Luckiest Guy',cursive;font-size:36px;letter-spacing:.35em;text-align:center;height:64px;background:#fffdf3;color:#221f30;border:4px solid #221f30;border-radius:.75rem}.ds-code:focus-visible{outline:3px solid #f0b429;outline-offset:3px}"
+    },
+    {
+      "name": "Label Chip",
+      "kind": "chip",
+      "refersTo": "chip-label",
+      "description": "Tags and categories.",
+      "html": "<span class=\"ds-chip\">Trivia</span>",
+      "css": ".ds-chip{font-family:Oswald,sans-serif;font-weight:700;font-size:12px;letter-spacing:.2em;text-transform:uppercase;background:#221f30;color:#f5ecd4;border-radius:.4rem;padding:2px 8px}"
+    },
+    {
+      "name": "Curtain Band",
+      "kind": "custom",
+      "description": "Full-width section band that hard-separates sections.",
+      "html": "<section class=\"ds-band\"><h2>On the air in minutes</h2></section>",
+      "css": ".ds-band{background:#174a4c linear-gradient(90deg,rgba(0,0,0,.14) 0,transparent 4%,rgba(255,255,255,.05) 8%,transparent 12%);background-size:96px 100%;border-top:4px solid #221f30;border-bottom:4px solid #221f30;padding:48px 24px;text-align:center}.ds-band h2{font-family:'Luckiest Guy',cursive;color:#f5ecd4;margin:0}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Late-Night Game Show Set",
+    "overview": "ScreenParty looks like a hand-built TV game show shot under stage lights: a dark studio with cream paper props, thick ink outlines, hard shadows and loud show colors. The refresh keeps that world with fewer props per screen, more space, one lead per view and quick, playful motion.",
+    "keyCharacteristics": [
+      "Dark stage, cream paper props, ink outlines, hard unblurred shadows.",
+      "Hand-cut uneven corners.",
+      "Display caps, handwriting body, condensed labels.",
+      "Mustard is go; other colors are show lights.",
+      "Springy, quick, reduced-motion-safe motion."
+    ],
+    "rules": [
+      {
+        "name": "The Surface Decides the Ink Rule",
+        "body": "Text color follows the surface: cream on stage night, ink on paper.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Go Button Rule",
+        "body": "Exactly one mustard primary action per view.",
+        "section": "colors"
+      },
+      {
+        "name": "The Twelve Pixel Floor Rule",
+        "body": "No text below 12px.",
+        "section": "typography"
+      },
+      {
+        "name": "The Hard Shadow Rule",
+        "body": "Shadows are offset, unblurred, and move with the prop.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Earn Your Loop Rule",
+        "body": "One ambient loop per view; everything else animates in response to something.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Mascots Are People Rule",
+        "body": "Mascots stand for a player or the Virtual Host, never decoration. At most one per marketing section; explain games and steps by drawing the real UI.",
+        "section": "components"
+      },
+      {
+        "name": "Bands",
+        "body": "Full-width Stage Curtain bands with 4px ink edges hard-separate sections: one right after the hero, one spotlight feature. Never two in a row, max two per page; decoration never crosses a section boundary.",
+        "section": "layout"
+      }
+    ],
+    "dos": [
+      "Do use one mustard primary button per view.",
+      "Do show real gameplay to explain a game.",
+      "Do read plan numbers from LIMITS.",
+      "Do give every interactive element a visible focus ring."
+    ],
+    "donts": [
+      "Don't put cream text on teal or mustard.",
+      "Don't use soft blurred shadows or glows.",
+      "Don't put two equal-weight buttons on one card.",
+      "Don't repeat the same claim in multiple sections.",
+      "Don't use mascots as decoration or card art.",
+      "Don't stack two bands back to back, or let a glow or beam cross a section boundary."
+    ]
+  }
+}

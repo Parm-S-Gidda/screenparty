@@ -6,7 +6,7 @@ import { Stamp, StampPop } from "@/components/cartoon/Stamp";
 import { RoughButton } from "@/components/cartoon/RoughButton";
 import { Mascot } from "@/components/cartoon/Mascot";
 import { PhaseTimerBar } from "@/components/cartoon/TimerBar";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { fx, hitStop, shake, flash, aboveHead, atFeet } from "@/components/pixel/fx";
 import { IconCheck, IconX } from "@/components/pixel/icons";
 import { LockedStamp, RollIn } from "@/components/screens/NumViews";
@@ -261,10 +261,16 @@ export function TankInvestPhone({
   const amPitcher = me?.playerId === tankRound?.pitcherId;
   const myVote = me?.myTankInvestment;
 
+  const [voteError, setVoteError] = useState("");
   async function invest(val: boolean, el: HTMLElement) {
     if (myVote !== null) return;
     fx.at(el, val ? "sparkle" : "dust", { color: "mustard", count: 8 });
-    await sendAction(code, { type: "SUBMIT_TANK_INVESTMENT", invest: val }, token);
+    setVoteError("");
+    try {
+      await sendAction(code, { type: "SUBMIT_TANK_INVESTMENT", invest: val }, token, state.session?.phaseId);
+    } catch (err) {
+      setVoteError((err as Error).message);
+    }
   }
 
   if (amPitcher) {
@@ -279,6 +285,7 @@ export function TankInvestPhone({
 
   return (
     <div className="flex flex-col items-center gap-5">
+      {voteError && <p role="alert" className="font-hand text-center">{voteError}</p>}
       <TapedLabel color="var(--cream)" className="px-pop text-center">
         <p className="font-display text-2xl">{tankRound?.productName}</p>
         <p className="font-hand mt-1 text-lg" style={{ color: "var(--ink-body)" }}>{tankRound?.tagline}</p>

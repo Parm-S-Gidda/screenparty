@@ -4,7 +4,24 @@
 const OPENAI_URL = "https://api.openai.com/v1/chat/completions";
 
 export function openAiConfigured(): boolean {
-  return Boolean(process.env.OPENAI_API_KEY);
+  return Boolean(process.env.OPENAI_API_KEY) || providerMock();
+}
+
+/**
+ * AI_PROVIDER_MOCK=1 swaps OpenAI and ElevenLabs for local fakes at the
+ * provider boundary (tests, offline dev). Never honoured in production.
+ */
+export function providerMock(): boolean {
+  return process.env.AI_PROVIDER_MOCK === "1" && process.env.VERCEL_ENV !== "production";
+}
+
+// Echo the beat's notable fact or callback so tests can check what the host
+// was told, without any network call.
+function mockLine(user: string): string {
+  if (process.env.AI_PROVIDER_MOCK_LINE) return process.env.AI_PROVIDER_MOCK_LINE; // tests: malformed output
+  const pick = (label: string) => user.split("\n").find((l) => l.startsWith(label))?.slice(label.length).trim();
+  const fact = pick("Callback you may use once if it fits naturally (true, from earlier this game):") ?? pick("Notable this beat:");
+  return (fact ? `Mock host: ${fact}` : "Mock host line.").replace(/"/g, "").slice(0, 150);
 }
 
 export async function chatComplete(opts: {
@@ -14,6 +31,7 @@ export async function chatComplete(opts: {
   temperature?: number;
   timeoutMs?: number;
 }): Promise<string | null> {
+  if (providerMock()) return mockLine(opts.user);
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) return null;
 

@@ -23,6 +23,7 @@ export async function GET(
     const room = await getRoomByCode(admin, code);
     const session = await getSessionForRoom(admin, room.id);
 
+    if (session.host_mode !== "self") throw new GameError(403, "Manual hosts only");
     const playerToken = request.headers.get("x-player-token") ?? undefined;
     let userId: string | undefined;
     if (!playerToken) {

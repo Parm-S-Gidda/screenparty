@@ -3,6 +3,7 @@
 // majority predictions score; ties score nothing. Choices and predictions
 // live in wyr_answers (service-role only) until the engine reveals them.
 
+import { timerMsLeft } from "./phaseTimer";
 import { WYR_POINTS } from "@/lib/constants";
 import { trackUsage } from "@/lib/ai/usage";
 import {
@@ -14,9 +15,9 @@ import {
   isHostActor,
   updateSession,
   type Ctx,
-  themedPool,
+  shuffle,
 } from "./engine";
-import type { GameAction, PublicPayload, TeamId } from "./types";
+import type { GameAction, PublicPayload } from "./types";
 
 const MIN_PLAYERS = 3; // a "majority" needs at least three opinions
 
@@ -25,17 +26,17 @@ export async function applyWyrAction(ctx: Ctx, action: GameAction): Promise<void
     case "START_GAME":
       return handleStart(ctx);
     case "SUBMIT_WYR":
-      return handleSubmit(ctx, action.choice, action.prediction);
+      if (ctx.actor.kind !== "player") throw new GameError(403, "Only players can answer");
+      if (!["a", "b"].includes(action.choice) || !["a", "b"].includes(action.prediction))
+        throw new GameError(400, "Pick an option and a prediction");
+      return roundAction(ctx, { voter: ctx.actor.playerId, pick: action.choice, guess: action.prediction });
     case "REVEAL_ROUND":
-      return handleForceReveal(ctx);
+      assertHost(ctx);
+      return roundAction(ctx, { close_now: true });
     case "SHOW_SCOREBOARD":
       return handleShowScoreboard(ctx);
     case "NEXT_ROUND":
       return handleNextRound(ctx);
-    case "END_GAME":
-      if (ctx.actor.kind !== "account_host")
-        throw new GameError(403, "Only the room owner can do that");
-      return endGame(ctx);
     default:
       throw new GameError(400, `${action.type} isn't part of this game`);
   }
@@ -48,28 +49,32 @@ function assertHost(ctx: Ctx) {
 // ---------------------------------------------------------------------------
 
 async function handleStart(ctx: Ctx) {
-  if (ctx.actor.kind !== "account_host")
-    throw new GameError(403, "Only the room owner can do that");
+  if (ctx.actor.kind !== "account_host") throw new GameError(403, "Only the room owner can do that");
   assertState(ctx.session, ["LOBBY"]);
   const players = await activePlayers(ctx);
   if (players.length < MIN_PLAYERS)
     throw new GameError(400, `Need at least ${MIN_PLAYERS} players for this game`);
   assertTeamsReady(players, ctx.session.settings.teamsEnabled);
 
-  const { data: pool, error } = await ctx.admin
-    .from("wyr_questions")
-    .select("option_a, option_b");
-  if (error || !pool || pool.length === 0)
-    throw new GameError(500, "No questions available");
+  const { settings } = ctx.session;
+  let pool = settings.aiPool;
+  if (!settings.storePackId && !settings.aiTopic) {
+    const { data, error } = await ctx.admin.from("wyr_questions").select("option_a, option_b");
+    if (error) throw new GameError(500, "Could not load dilemmas");
+    pool = data ?? [];
+  }
+  const questions = shuffle(pool ?? [])
+    .slice(0, settings.questionCount)
+    .map((q) => ({
+      a: String(q.option_a ?? "").trim(),
+      b: String(q.option_b ?? "").trim(),
+    }));
+  if (questions.length !== settings.questionCount || questions.some((q) => !q.a || !q.b || q.a === q.b))
+    throw new GameError(409, "This pack needs more playable dilemmas. Choose a shorter game.");
 
-  const count = Math.min(ctx.session.settings.questionCount || 10, pool.length + (ctx.session.settings.aiPool?.length ?? 0));
-  const questions = themedPool(ctx.session.settings.aiPool, pool)
-    .slice(0, count)
-    .map((q) => ({ a: q.option_a, b: q.option_b }));
-
-  const { error: sErr } = await ctx.admin.from("scores").insert(
-    players.map((p) => ({ session_id: ctx.session.id, player_id: p.id, score: 0 }))
-  );
+  const { error: sErr } = await ctx.admin
+    .from("scores")
+    .insert(players.map((p) => ({ session_id: ctx.session.id, player_id: p.id, score: 0 })));
   if (sErr) throw new GameError(500, sErr.message);
 
   await updateSession(ctx, {
@@ -89,137 +94,39 @@ async function handleStart(ctx: Ctx) {
 function roundPayload(questions: { a: string; b: string }[], index: number): PublicPayload {
   const q = questions[index];
   return {
-    wyrRound: { optionA: q.a, optionB: q.b, openedAt: new Date().toISOString() },
-  };
-}
-
-async function handleSubmit(ctx: Ctx, choice: "a" | "b", prediction: "a" | "b") {
-  if (ctx.actor.kind !== "player") throw new GameError(403, "Only players can answer");
-  assertState(ctx.session, ["WYR_CHOOSING"]);
-  if (!["a", "b"].includes(choice) || !["a", "b"].includes(prediction))
-    throw new GameError(400, "Pick an option and a prediction");
-
-  const { error } = await ctx.admin.from("wyr_answers").insert({
-    session_id: ctx.session.id,
-    question_index: ctx.session.current_question_index,
-    player_id: ctx.actor.playerId,
-    choice,
-    prediction,
-  });
-  if (error) {
-    if (error.code === "23505") throw new GameError(409, "You already answered this round");
-    throw new GameError(500, error.message);
-  }
-
-  const players = await activePlayers(ctx);
-  const { count: answersIn } = await ctx.admin
-    .from("wyr_answers")
-    .select("id", { count: "exact", head: true })
-    .eq("session_id", ctx.session.id)
-    .eq("question_index", ctx.session.current_question_index);
-
-  if ((answersIn ?? 0) >= players.length) {
-    await revealRound(ctx);
-  } else {
-    await updateSession(ctx, {}); // bump so screens update the answered counter
-  }
-}
-
-async function handleForceReveal(ctx: Ctx) {
-  assertHost(ctx);
-  assertState(ctx.session, ["WYR_CHOOSING"]);
-  await revealRound(ctx, true);
-}
-
-async function revealRound(ctx: Ctx, force = false) {
-  const round = ctx.session.public_payload.wyrRound;
-  if (!round) throw new GameError(500, "No active round");
-
-  // claim the transition so racing last-submissions can't double-score
-  const { data: claimed, error: claimError } = await ctx.admin
-    .from("game_sessions")
-    .update({ current_state: "REVEAL", updated_at: new Date().toISOString() })
-    .eq("id", ctx.session.id)
-    .eq("current_state", "WYR_CHOOSING")
-    .select("id");
-  if (claimError) throw new GameError(500, claimError.message);
-  if (!claimed || claimed.length === 0) return;
-
-  const { data: answers } = await ctx.admin
-    .from("wyr_answers")
-    .select("player_id, choice, prediction")
-    .eq("session_id", ctx.session.id)
-    .eq("question_index", ctx.session.current_question_index);
-
-  const rows = answers ?? [];
-  const countA = rows.filter((r) => r.choice === "a").length;
-  const countB = rows.filter((r) => r.choice === "b").length;
-  const majority: "a" | "b" | "tie" = countA > countB ? "a" : countB > countA ? "b" : "tie";
-
-  let correctPredictorIds: string[];
-  let teamMajorities: Record<TeamId, "a" | "b" | "tie"> | undefined;
-
-  if (ctx.session.settings.teamsEnabled) {
-    // PRD §29 team rule: you predict what the OTHER team's majority picks
-    const players = await activePlayers(ctx);
-    const teamOf = new Map(players.map((p) => [p.id, p.team as TeamId | null]));
-    const majorityOfTeam = (team: TeamId): "a" | "b" | "tie" => {
-      const picks = rows.filter((r) => teamOf.get(r.player_id) === team);
-      const a = picks.filter((r) => r.choice === "a").length;
-      const b = picks.filter((r) => r.choice === "b").length;
-      return a > b ? "a" : b > a ? "b" : "tie";
-    };
-    teamMajorities = { red: majorityOfTeam("red"), blue: majorityOfTeam("blue") };
-    correctPredictorIds = rows
-      .filter((r) => {
-        const myTeam = teamOf.get(r.player_id);
-        if (myTeam !== "red" && myTeam !== "blue") return false;
-        const target = teamMajorities![myTeam === "red" ? "blue" : "red"];
-        return target !== "tie" && r.prediction === target;
-      })
-      .map((r) => r.player_id);
-  } else {
-    correctPredictorIds =
-      majority === "tie" ? [] : rows.filter((r) => r.prediction === majority).map((r) => r.player_id);
-  }
-
-  for (const playerId of correctPredictorIds) {
-    await addPoints(ctx, playerId, WYR_POINTS.correctPrediction);
-  }
-
-  const payload: PublicPayload = {
-    wyrRound: round,
-    wyrReveal: {
-      countA,
-      countB,
-      majority,
-      choices: rows.map((r) => ({ playerId: r.player_id, choice: r.choice as "a" | "b" })),
-      correctPredictorIds,
-      predictorPoints: WYR_POINTS.correctPrediction,
-      teamMajorities,
-      timedOut: force && rows.length === 0,
+    wyrRound: {
+      optionA: q.a,
+      optionB: q.b,
+      points: WYR_POINTS.correctPrediction,
+      openedAt: new Date().toISOString(),
     },
   };
-  const { error } = await ctx.admin
-    .from("game_sessions")
-    .update({ public_payload: payload, updated_at: new Date().toISOString() })
-    .eq("id", ctx.session.id);
-  if (error) throw new GameError(500, error.message);
 }
 
-async function addPoints(ctx: Ctx, playerId: string, points: number) {
-  const { data: row } = await ctx.admin
-    .from("scores")
-    .select("id, score")
-    .eq("session_id", ctx.session.id)
-    .eq("player_id", playerId)
-    .maybeSingle();
-  if (row) {
-    await ctx.admin
-      .from("scores")
-      .update({ score: row.score + points, updated_at: new Date().toISOString() })
-      .eq("id", row.id);
-  }
+// The database checks the phase under lock and commits the last ballot,
+// scores and public reveal together, even if the host closes voting at once.
+async function roundAction(
+  ctx: Ctx,
+  args: { voter: string; pick: string; guess: string } | { close_now: true },
+) {
+  assertState(ctx.session, ["WYR_CHOOSING"]);
+  const openedAt = ctx.session.public_payload.wyrRound?.openedAt;
+  if (
+    "voter" in args &&
+    ctx.session.host_mode === "virtual" &&
+    openedAt &&
+    !timerMsLeft({ openedAt, seconds: ctx.session.settings.autoSkipSeconds }, Date.now())
+  )
+    throw new GameError(409, "Voting has closed");
+  const { data, error } = await ctx.admin.rpc("wyr_round_action", {
+    sid: ctx.session.id,
+    expected_phase: ctx.session.phase_id,
+    ...args,
+  });
+  if (error) throw new GameError(500, "Could not save this round. Try again.");
+  if (data === "inactive") throw new GameError(403, "You have left this room");
+  if (data === "duplicate") throw new GameError(409, "You already answered this round");
+  if (data === "stale") throw new GameError(409, "Voting has closed");
 }
 
 async function handleShowScoreboard(ctx: Ctx) {

@@ -20,7 +20,7 @@ export async function POST(
 
     const { error } = await admin
       .from("room_players")
-      .delete()
+      .update({ is_kicked: true, is_host: false })
       .eq("id", actor.playerId)
       .eq("room_id", room.id);
     if (error) throw new GameError(500, error.message);

@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { GameError } from "./engine";
 import type { Actor } from "./types";
@@ -9,7 +10,7 @@ const CODE_LENGTH = 4;
 export function generateRoomCode(): string {
   let code = "";
   for (let i = 0; i < CODE_LENGTH; i++) {
-    code += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
+    code += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
   }
   return code;
 }
@@ -56,6 +57,8 @@ export async function resolveActor(
   opts: { playerToken?: string; userId?: string }
 ): Promise<Actor> {
   if (opts.playerToken) {
+    if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(opts.playerToken))
+      throw new GameError(401, "Invalid player session");
     const { data, error } = await admin
       .from("player_secrets")
       .select("player_id, room_players!inner(id, room_id, is_kicked, is_host)")
@@ -77,7 +80,7 @@ export async function resolveActor(
 
 export function errorResponse(err: unknown): Response {
   if (err instanceof GameError) {
-    return Response.json({ error: err.message }, { status: err.status });
+    if (err.status < 500) return Response.json({ error: err.message }, { status: err.status });
   }
   console.error(err);
   return Response.json({ error: "Something went wrong" }, { status: 500 });

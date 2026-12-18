@@ -10,7 +10,16 @@ import { AnimatePresence, motion } from "framer-motion";
 import { CaptionBar } from "@/components/game/CaptionBar";
 import { duckMusic } from "@/lib/sfx";
 import { captionText, tutorialClipUrl, type TutorialHostMode, type TutorialSettings, type TutorialStep } from "@/lib/tutorials";
+import manifest from "@/lib/tutorialManifest.json";
 import type { SceneProps } from "./demo";
+
+// Regenerated clips get a new ?v= (their checksum) so browsers and CDNs never
+// replay the old recording. See scripts/voice-audit.ts.
+const clipVersions = manifest.clips as Record<string, { sha256: string } | undefined>;
+function clipSrc(gameType: string, hostMode: TutorialHostMode, stepId: string): string {
+  const v = clipVersions[`${gameType}/${hostMode}/${stepId}`]?.sha256.slice(0, 12);
+  return tutorialClipUrl(gameType, hostMode, stepId) + (v ? `?v=${v}` : "");
+}
 import { NumTutorialScene } from "./NumTutorialScenes";
 import { TriviaTutorialScene } from "./TriviaTutorialScenes";
 import { TtalTutorialScene } from "./TtalTutorialScenes";
@@ -71,7 +80,7 @@ export function TutorialPlayer({
     }
     let settled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const audio = new Audio(tutorialClipUrl(gameType, hostMode, step.id));
+    const audio = new Audio(clipSrc(gameType, hostMode, step.id));
     const next = () => {
       if (settled) return;
       settled = true;
@@ -140,7 +149,7 @@ export function TutorialPlayer({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.16, ease: stepEase(4) }}
-          className="flex min-h-[22rem] w-full flex-col items-center justify-center"
+          className={`flex min-h-[22rem] w-full flex-col items-center justify-center ${(gameType === "buzz_trivia" || gameType === "wyr") ? "[@media(max-height:850px)]:[zoom:0.75]" : ""}`}
         >
           {Scene && <Scene scene={step.scene} hostMode={hostMode} settings={settings} />}
         </motion.div>

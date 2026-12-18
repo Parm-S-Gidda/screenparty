@@ -1,0 +1,630 @@
+<title>ScreenParty Punch List</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Gochi+Hand&family=Oswald:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+  /* Single-theme dark page — matches ScreenParty's game-show aesthetic */
+  :root {
+    --bg: #0d0b14;
+    --surface: #18152a;
+    --surface2: #2a2545;
+    --border: rgba(255,255,255,.12);
+    --cream: #f5f0e6;
+    --mustard: #f0b429;
+    --teal: #3dbdb4;
+    --coral: #f05a4e;
+    --lavender: #c8bcf4;
+    --muted: #b4a9cc;
+    --text: #eae4f8;
+    color-scheme: dark;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Oswald', system-ui, sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+    padding-inline: 20px;
+    padding-block: 24px;
+    max-width: 860px;
+    margin-inline: auto;
+  }
+
+  /* ── header ── */
+  .page-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding-block: 20px 28px;
+    border-bottom: 2px solid var(--mustard);
+    margin-bottom: 32px;
+  }
+  .page-header h1 {
+    font-family: 'Luckiest Guy', cursive;
+    font-size: clamp(2rem, 6vw, 3rem);
+    color: var(--mustard);
+    letter-spacing: .03em;
+    line-height: 1;
+    text-shadow: 3px 3px 0 rgba(0,0,0,.4);
+  }
+  .page-header .subtitle {
+    font-family: 'Gochi Hand', cursive;
+    font-size: 1.1rem;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+  .meta-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .meta-pill .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--teal);
+    display: inline-block;
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:.4; } }
+
+  /* ── game grid ── */
+  .section-label {
+    font-family: 'Luckiest Guy', cursive;
+    font-size: 1.1rem;
+    letter-spacing: .08em;
+    color: var(--lavender);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  .game-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 10px;
+    margin-bottom: 36px;
+  }
+  .game-card {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .game-card .status-dot {
+    width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+  }
+  .status-dot.green { background: var(--teal); }
+  .status-dot.yellow { background: var(--mustard); }
+  .status-dot.red { background: var(--coral); }
+  .game-card .name {
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--text);
+  }
+  .game-card .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 2px;
+  }
+  .tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .tag.ok { border-color: var(--teal); color: var(--teal); }
+  .tag.warn { border-color: var(--mustard); color: var(--mustard); }
+  .tag.bug { border-color: var(--coral); color: var(--coral); }
+
+  /* ── findings ── */
+  .findings-section { margin-bottom: 36px; }
+  .findings-section + .findings-section { border-top: 1px solid var(--border); padding-top: 28px; }
+
+  .severity-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .severity-badge {
+    font-family: 'Luckiest Guy', cursive;
+    font-size: .85rem;
+    letter-spacing: .1em;
+    padding: 3px 12px;
+    border-radius: 20px;
+  }
+  .severity-badge.bug { background: rgba(226,73,59,.15); color: var(--coral); border: 1px solid var(--coral); }
+  .severity-badge.gap { background: rgba(240,180,41,.12); color: var(--mustard); border: 1px solid var(--mustard); }
+  .severity-badge.minor { background: rgba(47,168,160,.1); color: var(--teal); border: 1px solid var(--teal); }
+
+  .finding {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-left: 4px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 18px;
+    margin-bottom: 10px;
+    position: relative;
+  }
+  .finding.is-bug { border-left-color: var(--coral); }
+  .finding.is-gap { border-left-color: var(--mustard); }
+  .finding.is-minor { border-left-color: var(--teal); }
+
+  .finding-title {
+    font-weight: 600;
+    font-size: 15px;
+    color: var(--text);
+    margin-bottom: 6px;
+    text-wrap: balance;
+  }
+  .finding-desc {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.65;
+    font-family: 'Oswald', sans-serif;
+    font-weight: 400;
+  }
+  .finding-desc p + p { margin-top: 6px; }
+  .finding-meta {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+  .file-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 2px 8px;
+    color: var(--lavender);
+  }
+  .fix-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    background: rgba(47,168,160,.1);
+    border: 1px solid rgba(47,168,160,.3);
+    border-radius: 4px;
+    padding: 2px 8px;
+    color: var(--teal);
+  }
+
+  code {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: .88em;
+    background: var(--surface2);
+    border-radius: 3px;
+    padding: 1px 5px;
+    color: var(--lavender);
+  }
+
+  /* ── summary counts ── */
+  .summary-row {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 32px;
+  }
+  .count-card {
+    flex: 1;
+    min-width: 100px;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    text-align: center;
+  }
+  .count-card .num {
+    font-family: 'Luckiest Guy', cursive;
+    font-size: 2.2rem;
+    line-height: 1;
+  }
+  .count-card.bugs .num { color: var(--coral); }
+  .count-card.gaps .num { color: var(--mustard); }
+  .count-card.minor .num { color: var(--teal); }
+  .count-card.total .num { color: var(--lavender); }
+  .count-card .label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .1em;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  /* ── seed status table ── */
+  .seed-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    margin-bottom: 10px;
+    background: var(--surface);
+  }
+  .seed-table th {
+    text-align: left;
+    font-weight: 600;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .1em;
+    color: var(--muted);
+    background: var(--surface);
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .seed-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid rgba(255,255,255,.04);
+    color: var(--text);
+    background: var(--surface);
+    vertical-align: top;
+  }
+  .seed-table tr:last-child td { border-bottom: none; }
+  .seed-table td:first-child { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--lavender); }
+  .ok-mark { color: var(--teal); }
+  .warn-mark { color: var(--mustard); }
+
+  /* ── footer ── */
+  footer {
+    margin-top: 40px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+    font-family: 'Gochi Hand', cursive;
+    font-size: .95rem;
+    color: var(--muted);
+    text-align: center;
+  }
+</style>
+
+<div class="page-header">
+  <div>
+    <h1>ScreenParty Punch List</h1>
+    <div class="subtitle">Full codebase + live app audit — all 9 games</div>
+  </div>
+  <div class="meta-pill">
+    <span class="dot"></span>
+    Live at localhost:3000 · Nov 2026
+  </div>
+</div>
+
+<!-- summary -->
+<div class="summary-row">
+  <div class="count-card bugs"><div class="num">1</div><div class="label">Bug</div></div>
+  <div class="count-card gaps"><div class="num">3</div><div class="label">Gaps</div></div>
+  <div class="count-card minor"><div class="num">2</div><div class="label">Minor</div></div>
+  <div class="count-card total"><div class="num">9/9</div><div class="label">Engines done</div></div>
+</div>
+
+<!-- game status grid -->
+<div class="section-label">Game Status</div>
+<div class="game-grid">
+  <div class="game-card">
+    <span class="status-dot green"></span>
+    <div>
+      <div class="name">Fact Frenzy</div>
+      <div class="tags">
+        <span class="tag ok">engine ✓</span>
+        <span class="tag ok">views ✓</span>
+        <span class="tag ok">seed ✓</span>
+        <span class="tag ok">AI host ✓</span>
+      </div>
+    </div>
+  </div>
+  <div class="game-card">
+    <span class="status-dot green"></span>
+    <div>
+      <div class="name">Two Truths & a Lie</div>
+      <div class="tags">
+        <span class="tag ok">engine ✓</span>
+        <span class="tag ok">views ✓</span>
+        <span class="tag ok">AI host ✓</span>
+      </div>
+    </div>
+  </div>
+  <div class="game-card">
+    <span class="status-dot green"></span>
+    <div>
+      <div class="name">Would You Rather</div>
+      <div class="tags">
+        <span class="tag ok">engine ✓</span>
+        <span class="tag ok">views ✓</span>
+        <span class="tag ok">seed ✓</span>
+        <span class="tag warn">phone host ⚠</span>
+      </div>
+    </div>
+  </div>
+  <div class="game-card">
+    <span class="status-dot green"></span>
+    <div>
+      <div class="name">Most Likely To</div>
+      <div class="tags">
+        <span class="tag ok">engine ✓</span>
+        <span class="tag ok">views ✓</span>
+        <span class="tag ok">seed ✓</span>
+        <span class="tag warn">phone host ⚠</span>
+      </div>
+    </div>
+  </div>
+  <div class="game-card">
+    <span class="status-dot green"></span>
+    <div>
+      <div class="name">Higher or Lower</div>
+      <div class="tags">
+        <span class="tag ok">engine ✓</span>
+        <span class="tag ok">views ✓</span>
+        <span class="tag ok">seed ✓</span>
+        <span class="tag warn">phone host ⚠</span>
+      </div>
+    </div>
+  </div>
+  <div class="game-card">
+    <span class="status-dot green"></span>
+    <div>
+      <div class="name">Guess the Player</div>
+      <div class="tags">
+        <span class="tag ok">engine ✓</span>
+        <span class="tag ok">views ✓</span>
+        <span class="tag ok">seed ✓</span>
+        <span class="tag warn">phone host ⚠</span>
+      </div>
+    </div>
+  </div>
+  <div class="game-card">
+    <span class="status-dot green"></span>
+    <div>
+      <div class="name">Shark Tank</div>
+      <div class="tags">
+        <span class="tag ok">engine ✓</span>
+        <span class="tag ok">views ✓</span>
+        <span class="tag ok">seed ✓</span>
+        <span class="tag warn">phone host ⚠</span>
+      </div>
+    </div>
+  </div>
+  <div class="game-card">
+    <span class="status-dot green"></span>
+    <div>
+      <div class="name">Charades</div>
+      <div class="tags">
+        <span class="tag ok">engine ✓</span>
+        <span class="tag ok">views ✓</span>
+        <span class="tag ok">seed ✓</span>
+        <span class="tag warn">phone host ⚠</span>
+      </div>
+    </div>
+  </div>
+  <div class="game-card">
+    <span class="status-dot green"></span>
+    <div>
+      <div class="name">Number Rating</div>
+      <div class="tags">
+        <span class="tag ok">engine ✓</span>
+        <span class="tag ok">views ✓</span>
+        <span class="tag ok">seed ✓</span>
+        <span class="tag warn">phone host ⚠</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- bugs -->
+<div class="findings-section">
+  <div class="severity-header">
+    <span class="severity-badge bug">Bug</span>
+    <span style="color:var(--muted);font-size:13px;">TypeScript type error — no runtime impact, but suppresses type-check for 6 of 9 game types</span>
+  </div>
+
+  <div class="finding is-bug">
+    <div class="finding-title">SessionRow.game_type missing 6 game types</div>
+    <div class="finding-desc">
+      <p><code>SessionRow</code> in engine.ts declares <code>game_type: "buzz_trivia" | "ttal" | "wyr"</code>, but the system has 9 game types. TypeScript won't flag comparisons like <code>session.game_type === "mlt"</code> as potentially impossible, and any new code that tries to narrow on the missing six types gets silent treatment from the type-checker.</p>
+      <p>Runtime is fine — <code>action/route.ts</code> dispatches all 9 correctly and <code>types.ts</code> exports the correct <code>GameType</code> union. This is a one-line fix.</p>
+    </div>
+    <div class="finding-meta">
+      <span class="file-tag">src/lib/game/engine.ts:23</span>
+      <span class="fix-tag">Fix: change to game_type: GameType (import from ./types)</span>
+    </div>
+  </div>
+</div>
+
+<!-- gaps -->
+<div class="findings-section">
+  <div class="severity-header">
+    <span class="severity-badge gap">Gap</span>
+    <span style="color:var(--muted);font-size:13px;">Missing UI and UX features that need real work</span>
+  </div>
+
+  <div class="finding is-gap">
+    <div class="finding-title">Game card artwork — all 9 games show a placeholder star</div>
+    <div class="finding-desc">
+      <p>Every game card on <code>/games</code> and game-specific pages renders a placeholder star icon in the art frame. This is the most visible gap on the public marketing pages — the first thing a visitor sees.</p>
+      <p>The comment in <code>GameCardDeck.tsx:111</code> explicitly marks it: <em>"art frame, placeholder until real artwork drops in"</em>. The layout and hover behavior are ready; just the actual illustrations are missing.</p>
+    </div>
+    <div class="finding-meta">
+      <span class="file-tag">src/components/GameCardDeck.tsx:111</span>
+      <span class="file-tag">src/app/(public)/games/[slug]/page.tsx</span>
+    </div>
+  </div>
+
+  <div class="finding is-gap">
+    <div class="finding-title">No phone-side host controls for 7 of 9 games</div>
+    <div class="finding-desc">
+      <p>The account owner can pace <strong>Fact Frenzy</strong> (via <code>HostController</code>) and <strong>TTAL</strong> (via <code>TtalHostControls</code>) from their phone. For the other seven games — WYR, MLT, HOL, GTP, Shark Tank, Charades, Number Rating — the pacing controls (Reveal, Next Round) live only on the big screen. The host has to be standing at the TV or laptop to advance rounds.</p>
+      <p>In practice this means the room owner can't play casually on their phone while also running the show for those games. May be intentional for a "big screen first" design, but worth deciding explicitly — a simple <code>HostControls</code> wrapper on the phone for non-trivia games would fix it.</p>
+    </div>
+    <div class="finding-meta">
+      <span class="file-tag">src/components/screens/PlayerScreen.tsx:131–141</span>
+      <span class="file-tag">src/components/screens/MainScreen.tsx:893–912</span>
+    </div>
+  </div>
+
+  <div class="finding is-gap">
+    <div class="finding-title">Virtual-mode WYR has no auto-advance after Reveal</div>
+    <div class="finding-desc">
+      <p><code>WyrRevealView</code>'s "Show Scoreboard" button is guarded to <code>hostMode === "self"</code> only. In virtual (AI host) mode that button doesn't render, and the main-screen scoreboard's "Next round" button is likewise gated to self mode. The <code>useVirtualHostDriver</code> hook handles buzz_trivia progression, but WYR virtual mode doesn't have an auto-advance path after the round reveal.</p>
+      <p>Result: a virtual-hosted WYR game stalls after every round reveal with no way to continue from the big screen. All other virtual-mode games appear unaffected.</p>
+    </div>
+    <div class="finding-meta">
+      <span class="file-tag">src/components/screens/WyrViews.tsx:205</span>
+      <span class="file-tag">src/components/screens/MainScreen.tsx:895–896</span>
+      <span class="fix-tag">Fix: add virtual mode SHOW_SCOREBOARD / NEXT_ROUND buttons for WYR, or extend useVirtualHostDriver to send them</span>
+    </div>
+  </div>
+</div>
+
+<!-- minor -->
+<div class="findings-section">
+  <div class="severity-header">
+    <span class="severity-badge minor">Minor</span>
+    <span style="color:var(--muted);font-size:13px;">Cosmetic, misleading comments, and dev-only fallbacks</span>
+  </div>
+
+  <div class="finding is-minor">
+    <div class="finding-title">types.ts charades comment says "placeholder" but it's intentional design</div>
+    <div class="finding-desc">
+      <p><code>RoomStateResponse.charades</code> is typed as <code>null</code> with the comment <em>"placeholder; charades uses state transitions, not separate progress."</em> This is correct behavior — the word goes via <code>me.charadesWord</code> — but calling it a placeholder is misleading to the next developer. It's a deliberate architecture decision, not deferred work.</p>
+    </div>
+    <div class="finding-meta">
+      <span class="file-tag">src/lib/game/types.ts:324</span>
+      <span class="fix-tag">Fix: update comment to explain the design decision</span>
+    </div>
+  </div>
+
+  <div class="finding is-minor">
+    <div class="finding-title">stripe.ts falls back to "sk_test_placeholder" string</div>
+    <div class="finding-desc">
+      <p>When <code>STRIPE_SECRET_KEY</code> is unset, the client is initialized with <code>"sk_test_placeholder"</code>. This is intentional for local dev (the comment says so), but it means billing calls silently fail rather than throwing a clear configuration error. Any attempt to use Stripe without a key will get an opaque 401 from Stripe rather than a startup-time crash.</p>
+    </div>
+    <div class="finding-meta">
+      <span class="file-tag">src/lib/billing/stripe.ts:42</span>
+    </div>
+  </div>
+</div>
+
+<!-- seed data -->
+<div class="findings-section">
+  <div class="severity-header">
+    <span class="severity-badge minor">Seed Data</span>
+    <span style="color:var(--muted);font-size:13px;">All 9 games have content — counts below</span>
+  </div>
+
+  <div class="finding is-minor" style="padding:0; overflow:hidden;">
+    <div style="overflow-x:auto;">
+    <table class="seed-table">
+      <thead>
+        <tr>
+          <th>Table</th>
+          <th>Count</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>pack_questions</td>
+          <td><span class="ok-mark">✓</span> 60</td>
+          <td>4 packs × 15 questions, mixed difficulty</td>
+        </tr>
+        <tr>
+          <td>wyr_questions</td>
+          <td><span class="ok-mark">✓</span> ~40</td>
+          <td>Seeded in <code>20260709000005_wyr.sql</code></td>
+        </tr>
+        <tr>
+          <td>mlt_prompts</td>
+          <td><span class="ok-mark">✓</span> 50</td>
+          <td>Fun social prompts, good variety</td>
+        </tr>
+        <tr>
+          <td>hol_items</td>
+          <td><span class="ok-mark">✓</span> 70+</td>
+          <td>8 categories: count, height, speed, population, distance, age, price, weight</td>
+        </tr>
+        <tr>
+          <td>gtp_prompts</td>
+          <td><span class="ok-mark">✓</span> ~40</td>
+          <td>Mix of <code>prompt</code> and <code>fill_blank</code> modes</td>
+        </tr>
+        <tr>
+          <td>tank_products</td>
+          <td><span class="ok-mark">✓</span> 40</td>
+          <td>7 themes: tech, food, fashion, fitness, pets, travel, education, home, random</td>
+        </tr>
+        <tr>
+          <td>charades_words</td>
+          <td><span class="ok-mark">✓</span> ~80</td>
+          <td>Easy / medium / hard, 7 categories including abstract hard words</td>
+        </tr>
+        <tr>
+          <td>num_themes</td>
+          <td><span class="ok-mark">✓</span> 18+</td>
+          <td>Movies, songs, vacation destinations, pizza toppings…</td>
+        </tr>
+        <tr>
+          <td>ttal_statements</td>
+          <td>—</td>
+          <td>Player-generated per session, no seed needed</td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</div>
+
+<!-- infra checks -->
+<div class="findings-section">
+  <div class="section-label" style="margin-bottom:12px;">What's Confirmed ✓</div>
+  <div style="display:grid; grid-template-columns: repeat(auto-fill, minmax(240px,1fr)); gap:8px;">
+    <div class="finding is-minor" style="border-left-color:var(--teal);">
+      <div class="finding-title" style="font-size:13px;">All 9 engines complete</div>
+      <div class="finding-desc" style="font-size:12px;">State machines, scoring, claim-transition race safety, and endGame all present in each.</div>
+    </div>
+    <div class="finding is-minor" style="border-left-color:var(--teal);">
+      <div class="finding-title" style="font-size:13px;">Action routing covers all 9</div>
+      <div class="finding-desc" style="font-size:12px;"><code>action/route.ts</code> dispatches all game types. Rate limit at 30/10s across the board.</div>
+    </div>
+    <div class="finding is-minor" style="border-left-color:var(--teal);">
+      <div class="finding-title" style="font-size:13px;">State endpoint handles all 9</div>
+      <div class="finding-desc" style="font-size:12px;">Per-player secrets (charades word, num assignment, MLT vote target, etc.) delivered correctly per game type.</div>
+    </div>
+    <div class="finding is-minor" style="border-left-color:var(--teal);">
+      <div class="finding-title" style="font-size:13px;">AI host covers all 9</div>
+      <div class="finding-desc" style="font-size:12px;">Template fallbacks + LLM live moments for every game. Lines capped at 160 chars, emoji-stripped before TTS.</div>
+    </div>
+    <div class="finding is-minor" style="border-left-color:var(--teal);">
+      <div class="finding-title" style="font-size:13px;">MainScreen views complete</div>
+      <div class="finding-desc" style="font-size:12px;">All 20+ game states handled with correct isOwner gating on host control buttons.</div>
+    </div>
+    <div class="finding is-minor" style="border-left-color:var(--teal);">
+      <div class="finding-title" style="font-size:13px;">PlayerScreen views complete</div>
+      <div class="finding-desc" style="font-size:12px;">Phone-side views for all states across all games. REVEAL dispatches correctly by gameType.</div>
+    </div>
+    <div class="finding is-minor" style="border-left-color:var(--teal);">
+      <div class="finding-title" style="font-size:13px;">Billing + Stripe wired</div>
+      <div class="finding-desc" style="font-size:12px;">Checkout, portal, webhook, tier limits, usage dashboard, Party Pass all present. Testable offline via webhook signing script.</div>
+    </div>
+    <div class="finding is-minor" style="border-left-color:var(--teal);">
+      <div class="finding-title" style="font-size:13px;">Team mode implemented</div>
+      <div class="finding-desc" style="font-size:12px;">Red/blue teams, auto-balance on join, SET_TEAM owner action. Scoring variants in trivia (steal on wrong) and WYR (predict other team's majority).</div>
+    </div>
+    <div class="finding is-minor" style="border-left-color:var(--teal);">
+      <div class="finding-title" style="font-size:13px;">Marketing pages live</div>
+      <div class="finding-desc" style="font-size:12px;">All 9 game slug pages via <code>/games/[slug]</code>. How it works, occasions, virtual host, pricing, help, privacy, terms all render.</div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  ScreenParty audit — 9 engines read, all migrations checked, app screenshotted at localhost:3000
+</footer>

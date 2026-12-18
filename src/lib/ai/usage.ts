@@ -1,4 +1,6 @@
 // Per-account monthly usage counters (PRD §24: track AI/voice usage).
+// Writes go through the increment_usage SQL function: one atomic statement,
+// so concurrent rooms can't race past a cap with a read-then-write.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -24,6 +26,32 @@ export async function getUsage(
   return data?.used ?? 0;
 }
 
+/** Atomically add `amount` unless that would pass `cap`. False = over the cap. */
+export async function reserveUsage(
+  admin: SupabaseClient,
+  userId: string,
+  metric: UsageMetric,
+  amount: number,
+  cap?: number
+): Promise<boolean> {
+  const { data, error } = await admin.rpc("increment_usage", {
+    uid: userId,
+    metric_name: metric,
+    amount,
+    cap: cap ?? null,
+  });
+  if (error) {
+    console.error("usage reservation failed", error.message);
+    return false;
+  }
+  return data === true;
+}
+
+/** Give back a reservation whose work failed. */
+export async function releaseUsage(admin: SupabaseClient, userId: string, metric: UsageMetric, amount: number) {
+  if (amount > 0) await reserveUsage(admin, userId, metric, -amount);
+}
+
 export async function trackUsage(
   admin: SupabaseClient,
   userId: string,
@@ -31,19 +59,5 @@ export async function trackUsage(
   amount: number
 ): Promise<void> {
   if (amount <= 0) return;
-  const period = currentPeriodStart();
-  const { data: row } = await admin
-    .from("usage_limits")
-    .select("id, used")
-    .eq("user_id", userId)
-    .eq("metric", metric)
-    .eq("period_start", period)
-    .maybeSingle();
-  if (row) {
-    await admin.from("usage_limits").update({ used: row.used + amount }).eq("id", row.id);
-  } else {
-    await admin
-      .from("usage_limits")
-      .insert({ user_id: userId, metric, period_start: period, used: amount });
-  }
+  await reserveUsage(admin, userId, metric, amount);
 }

@@ -27,21 +27,17 @@ export async function GET() {
   if (!user) return err(401, "Sign in first");
 
   const admin = createAdminClient();
-  const { data: packs } = await admin
+  const { data: packs, error } = await admin
     .from("custom_packs")
-    .select("id, title, description, created_at")
+    .select("id, title, description, created_at, custom_pack_questions(count)")
     .eq("host_user_id", user.id)
     .order("created_at", { ascending: false });
 
-  const { data: counts } = await admin
-    .from("custom_pack_counts")
-    .select("pack_id, question_count");
-  const countOf = new Map((counts ?? []).map((c) => [c.pack_id, c.question_count]));
-
+  if (error) return err(500, "Could not load packs");
   return Response.json(
-    (packs ?? []).map((p) => ({
-      ...p,
-      questionCount: countOf.get(p.id) ?? 0,
+    (packs ?? []).map(({ custom_pack_questions, ...pack }) => ({
+      ...pack,
+      questionCount: custom_pack_questions[0]?.count ?? 0,
     }))
   );
 }

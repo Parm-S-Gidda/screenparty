@@ -9,7 +9,7 @@ export async function checkRoomCode(rawCode: string): Promise<RoomCheck> {
   if (code.length < 4) return { ok: false, error: "That code looks too short!" };
 
   try {
-    const res = await fetch(`/api/rooms/${encodeURIComponent(code)}/state`, { cache: "no-store" });
+    const res = await fetch(`/api/rooms/${encodeURIComponent(code)}/state?check=1`, { cache: "no-store" });
     if (res.status === 404) return { ok: false, error: "No room with that code, double-check it!" };
     if (res.status === 410) return { ok: false, error: "That room has expired." };
     if (!res.ok) return { ok: false, error: "Couldn't check that code, try again." };

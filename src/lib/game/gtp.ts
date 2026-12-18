@@ -33,10 +33,6 @@ export async function applyGtpAction(ctx: Ctx, action: GameAction): Promise<void
       return handleForceReveal(ctx);
     case "NEXT_ROUND":
       return handleNextRound(ctx);
-    case "END_GAME":
-      if (ctx.actor.kind !== "account_host")
-        throw new GameError(403, "Only the room owner can do that");
-      return endGame(ctx);
     default:
       throw new GameError(400, `${action.type} isn't part of this game`);
   }
@@ -142,10 +138,6 @@ async function startGuessingPhase(ctx: Ctx, answerIndex: number) {
     const existing = ctx.session.settings.gtpAnswerOrder ?? [];
     existing[promptIndex] = answerOrder;
     ctx.session.settings.gtpAnswerOrder = existing;
-    await ctx.admin
-      .from("game_sessions")
-      .update({ settings: ctx.session.settings, updated_at: new Date().toISOString() })
-      .eq("id", ctx.session.id);
   }
 
   const authorId = answerOrder[answerIndex];
@@ -165,6 +157,7 @@ async function startGuessingPhase(ctx: Ctx, answerIndex: number) {
   };
   await updateSession(ctx, {
     current_state: "GTP_GUESSING",
+    settings: ctx.session.settings,
     public_payload: payload,
     current_player_id: null,
   });
@@ -217,11 +210,12 @@ async function handleForceReveal(ctx: Ctx) {
   assertHost(ctx);
   // time's up on writing: guess what's in, or skip a prompt nobody answered
   if (ctx.session.current_state === "GTP_ANSWERING") {
-    const { count } = await ctx.admin
+    const { count, error } = await ctx.admin
       .from("gtp_answers")
       .select("id", { count: "exact", head: true })
       .eq("session_id", ctx.session.id)
       .eq("prompt_index", ctx.session.current_question_index);
+    if (error) throw new GameError(500, "Could not count answers");
     if ((count ?? 0) > 0) await startGuessingPhase(ctx, 0);
     else if (ctx.session.current_question_index + 1 >= ctx.session.question_count) await endGame(ctx);
     else await updateSession(ctx, { current_state: "SCOREBOARD", public_payload: {} });
@@ -242,12 +236,13 @@ async function revealAnswer(
   answerIndex: number,
   authorId: string
 ) {
-  const { data: claimed } = await ctx.admin
+  const { data: claimed, error: claimError } = await ctx.admin
     .from("game_sessions")
     .update({ current_state: "REVEAL", updated_at: new Date().toISOString() })
     .eq("id", ctx.session.id)
-    .eq("current_state", "GTP_GUESSING")
+    .eq("phase_id", ctx.session.phase_id)
     .select("id");
+  if (claimError) throw new GameError(500, claimError.message);
   if (!claimed || claimed.length === 0) return;
 
   const { data: guesses } = await ctx.admin

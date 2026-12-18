@@ -2,13 +2,18 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { TriviaReview } from "./TriviaReview";
+import { IconX } from "@/components/pixel/icons";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion, MotionConfig, useIsPresent } from "framer-motion";
 import { useRoomState } from "@/hooks/useRoomState";
 import { useVirtualHostDriver } from "@/hooks/useVirtualHostDriver";
 import { CaptionBar } from "@/components/game/CaptionBar";
 import { TutorialPlayer } from "@/components/tutorial/TutorialPlayer";
 import { getTutorial } from "@/lib/tutorials";
-import { sendAction } from "@/lib/gameClient";
+import { sendAction, setHostPrefs } from "@/lib/gameClient";
+import { HOST_STYLES, type HostStyle } from "@/lib/ai/hostRules";
 import { Scoreboard, finalPlayersAndScores, rankPlayers } from "@/components/game/Scoreboard";
 import { Podium } from "@/components/game/Podium";
 import { Confetti } from "@/components/game/Confetti";
@@ -30,6 +35,7 @@ import { StampPop } from "@/components/cartoon/Stamp";
 import { RoughButton } from "@/components/cartoon/RoughButton";
 import { Mascot, type MascotExpression } from "@/components/cartoon/Mascot";
 import { PlayerStand } from "@/components/cartoon/PlayerStand";
+import { ATTEMPT_POINTS } from "@/lib/constants";
 import { PhaseTimerBar } from "@/components/cartoon/TimerBar";
 import { timerMsLeft } from "@/lib/game/phaseTimer";
 import { Burst, ScribbleUnderline } from "@/components/cartoon/Doodles";
@@ -40,6 +46,7 @@ import { cn } from "@/lib/utils";
 import {
   duckMusic,
   getMusicVolume,
+  pauseMusic,
   playSfx,
   preloadSfx,
   setMusicVolume,
@@ -65,8 +72,30 @@ const GAME_TITLES: Record<string, string> = {
   num: "Number Crunch",
 };
 
+// Keep an escape hatch on the owner's screen when a phone goes offline.
+function recoveryAction(s: NonNullable<RoomStateResponse["session"]>, progress: RoomStateResponse["ttal"]): { label: string; action: GameAction } | null {
+  switch (s.state) {
+    case "COLLECTING": return { label: "Finish writing", action: { type: "FORCE_COLLECT_DONE" } };
+    case "GTP_ANSWERING": return { label: "Finish writing", action: { type: "REVEAL_ROUND" } };
+    case "REVEAL": return s.gameType === "ttal" && s.hostMode === "self"
+      ? { label: progress?.next === "final" ? "Final results" : "Show scores", action: { type: "SHOW_SCOREBOARD" } } : null;
+    case "WYR_CHOOSING": return s.hostMode === "virtual" ? { label: "Reveal now", action: { type: "REVEAL_ROUND" } } : null;
+    case "VOTING": return { label: "Close voting", action: { type: "REVEAL_ROUND" } };
+    case "QUESTION_PREVIEW": return s.hostMode === "self" ? { label: "Show question", action: { type: "DISPLAY_QUESTION" } } : null;
+    case "BUZZ_OPEN":
+    case "PLAYER_BUZZED": return { label: "Skip question", action: { type: "SKIP_QUESTION" } };
+    case "SHOW_ANSWER": return s.hostMode === "self" ? { label: "Show scores", action: { type: "SHOW_SCOREBOARD" } } : null;
+    case "SCOREBOARD": return s.gameType === "ttal" && s.hostMode === "self"
+      ? { label: progress?.next === "player" ? "Next player" : progress?.next === "final" ? "Final results" : "Next round", action: { type: "NEXT_ROUND" } }
+      : s.gameType === "buzz_trivia" && s.hostMode === "self"
+      ? { label: "Next question", action: { type: "NEXT_QUESTION" } } : null;
+    default: return null;
+  }
+}
+
 export function MainScreen({ code, isOwner }: { code: string; isOwner: boolean }) {
-  const { state, gone } = useRoomState(code);
+  const { state, gone, error } = useRoomState(code);
+  const phaseId = state?.session?.phaseId;
   const [actionError, setActionError] = useState<string | null>(null);
   // how-to-play demo runs on this screen between "Start the show!" and round 1
   const [inTutorial, setInTutorial] = useState(false);
@@ -74,19 +103,33 @@ export function MainScreen({ code, isOwner }: { code: string; isOwner: boolean }
   // (adjusting state during render, React's pattern for state derived from props)
   if (inTutorial && (state?.session?.state !== "LOBBY" || actionError)) setInTutorial(false);
   const isVirtual = state?.session?.hostMode === "virtual";
-  const { caption, skip } = useVirtualHostDriver(code, state, isOwner && isVirtual);
+  // Virtual Host controls on the TV: voice mute (per browser, separate from
+  // music and commentary) and the commentary level (saved to the room)
+  const [voiceMuted, setVoiceMuted] = useState(readVoiceMuted);
+  const [styleOverride, setStyleOverride] = useState<HostStyle | null>(null);
+  const hostStyle = styleOverride ?? state?.session?.hostStyle ?? "friendly";
+  const { caption, skip, retry } = useVirtualHostDriver(code, state, isOwner && isVirtual, { voiceMuted, style: hostStyle });
 
   const act = useCallback(
     async (action: GameAction) => {
       setActionError(null);
       try {
-        await sendAction(code, action);
+        await sendAction(code, action, undefined, phaseId);
       } catch (err) {
         setActionError((err as Error).message);
       }
     },
-    [code]
+    [code, phaseId]
   );
+
+  // Manual votes are untimed. Writing has a deadline in both modes.
+  const opened = state?.session?.payload.collectingOpenedAt;
+  const seconds = state?.session?.settings.collectingSeconds;
+  useEffect(() => {
+    if (!isOwner || isVirtual || !opened || !seconds) return;
+    const id = setTimeout(() => void act({ type: "FORCE_COLLECT_DONE" }), Date.parse(opened) + seconds * 1000 - Date.now());
+    return () => clearTimeout(id);
+  }, [isOwner, isVirtual, opened, seconds, act]);
 
   // Self-hosted trivia paces itself between questions: after the answer is
   // revealed, this screen automatically shows the scoreboard and then returns
@@ -116,7 +159,7 @@ export function MainScreen({ code, isOwner }: { code: string; isOwner: boolean }
 
   // background music per phase, lobby track, in-game loop, end-screen track -
   // ducked under the AI host's voice
-  const musicTrack: "lobby" | "game" | "end" | null = !sessState
+  const musicTrack: "lobby" | "game" | "end" | null = !sessState || state?.session?.payload.endedByHost
     ? null
     : sessState === "LOBBY"
       ? "lobby"
@@ -140,24 +183,22 @@ export function MainScreen({ code, isOwner }: { code: string; isOwner: boolean }
       <Centered>
         <Panel className="px-10 py-8 text-center">
           <h1 className="font-display text-4xl" style={{ color: "var(--ink)" }}>
-            This room has expired
+            {error ?? "This room has expired"}
           </h1>
           <p className="font-hand mt-2 text-xl" style={{ color: "var(--ink-body)" }}>
-            Create a new game from your dashboard.
+            Sign in as the host or join from your phone.
           </p>
         </Panel>
       </Centered>
     );
   }
-  if (!state || !state.session) {
-    return (
-      <Centered>
-        <p className="font-display animate-pulse text-3xl tracking-wide">Setting the stage…</p>
-      </Centered>
-    );
-  }
+  if (!state || !state.session) return <Loading />;
 
   const { session } = state;
+  const fallback = recoveryAction(session, state.ttal);
+  const rounds = session.settings.rounds ?? 1;
+  const seats = session.questionCount / rounds;
+  const ttalTitle = session.settings.variation === "two_lies" ? "Two Lies & a Truth" : GAME_TITLES.ttal;
   const tutorial = session.settings.tutorial !== false ? getTutorial(session.gameType, session.hostMode, session.settings) : null;
   const showTutorial = inTutorial && session.state === "LOBBY" && tutorial;
   const start = () => {
@@ -165,8 +206,9 @@ export function MainScreen({ code, isOwner }: { code: string; isOwner: boolean }
     if (tutorial) setInTutorial(true);
     else void act({ type: "START_GAME" });
   };
+  const endedByHost = session.state === "GAME_OVER" && session.payload.endedByHost;
   const scene: BackdropScene =
-    session.state === "LOBBY" && !showTutorial
+    (session.state === "LOBBY" && !showTutorial) || endedByHost
       ? "lobby"
       : session.state === "GAME_OVER"
         ? "podium"
@@ -189,44 +231,41 @@ export function MainScreen({ code, isOwner }: { code: string; isOwner: boolean }
         <header className="relative z-10 flex items-start justify-between gap-4">
           <RoundStart roundKey={`${session.questionIndex}-${session.state === "LOBBY" || session.state === "GAME_OVER" ? session.state : "game"}`}>
           <RoundBanner
-            title={GAME_TITLES[session.gameType]}
+            title={session.gameType === "ttal" ? ttalTitle : GAME_TITLES[session.gameType]}
             subtitle={
               session.state === "LOBBY"
                 ? showTutorial ? "how to play" : "the lobby"
                 : session.state === "GAME_OVER"
-                  ? "final results"
+                  ? endedByHost ? "game ended" : "final results"
                   : session.state === "COLLECTING"
                     ? "writing time"
+                    : session.gameType === "ttal"
+                      ? `Round ${Math.floor(session.questionIndex / seats) + 1} of ${rounds}`
                     : `${session.gameType === "buzz_trivia" ? "question" : "round"} ${session.questionIndex + 1} of ${session.questionCount}`
             }
           />
           </RoundStart>
           <div className="flex items-start gap-3">
-            <TapedLabel color="var(--cream)">
-              <span className="font-score block text-xs lg:text-base uppercase tracking-[0.3em]" style={{ color: "var(--ink-label)" }}>
-                room code
-              </span>
-              <span className="font-display text-3xl tracking-[0.25em]" style={{ color: "var(--ink)" }}>
-                {state.room.code}
-              </span>
-            </TapedLabel>
-            {isOwner && session.state !== "LOBBY" && session.state !== "GAME_OVER" && (
-              <button
-                onClick={() => act({ type: "END_GAME" })}
-                className="px-btn font-score mt-1 bg-[var(--p-ink-3)] px-2 py-1 text-xs lg:text-base uppercase tracking-widest text-[var(--cream)]"
-              >
-                End game
-              </button>
+            {/* the lobby already shows the code big in the middle */}
+            {session.state !== "LOBBY" && !endedByHost && (
+              <TapedLabel color="var(--cream)">
+                <span className="font-score block text-xs lg:text-base uppercase tracking-[0.3em]" style={{ color: "var(--ink-label)" }}>
+                  room code
+                </span>
+                <span className="font-display text-3xl tracking-[0.25em]" style={{ color: "var(--ink)" }}>
+                  {state.room.code}
+                </span>
+              </TapedLabel>
             )}
-            {isOwner && session.state === "LOBBY" && (
-              <Link
-                href="/dashboard"
-                className="px-btn font-score mt-1 bg-[var(--p-ink-3)] px-2 py-1 text-xs lg:text-base uppercase tracking-widest text-[var(--cream)]"
-              >
-                ← Dashboard
-              </Link>
+            {isOwner && fallback && (
+              <button className="px-btn font-score bg-[var(--p-ink-3)] px-3 py-2 text-[var(--cream)]"
+                onClick={() => void act(fallback.action)}>{fallback.label}</button>
             )}
-            {session.state === "GAME_OVER" && (
+            {isOwner && session.state !== "GAME_OVER" && <EndGameButton code={code} onError={setActionError} />}
+            {session.gameType === "buzz_trivia" && session.state === "GAME_OVER" && !endedByHost && isOwner && (
+              <TriviaReview state={state} />
+            )}
+            {session.state === "GAME_OVER" && !endedByHost && (
               <Link
                 href={isOwner ? "/dashboard" : "/"}
                 className="px-btn font-score mt-1 bg-[var(--p-ink-3)] px-2 py-1 text-xs lg:text-base uppercase tracking-widest text-[var(--cream)]"
@@ -237,6 +276,11 @@ export function MainScreen({ code, isOwner }: { code: string; isOwner: boolean }
           </div>
         </header>
 
+        {retry && (
+          <div role="alert" className="relative z-20 text-center">
+            Host paused. <RoughButton onClick={retry}>Retry advance</RoughButton>
+          </div>
+        )}
         {actionError && (
           <p className="font-hand relative z-10 mt-2 text-center text-lg" style={{ color: "var(--coral)" }}>
             {actionError}
@@ -249,10 +293,11 @@ export function MainScreen({ code, isOwner }: { code: string; isOwner: boolean }
             // AI host: keep the stage clear of the fixed caption bubble at the
             // bottom so it never covers content (reserved even between lines
             // to avoid layout jumps). Two caption lines + tail ≈ 10rem; three on TV ≈ 12rem.
-            (isVirtual || showTutorial) && "pb-40 lg:pb-48"
+            (showTutorial || (isVirtual && (!["ttal", "wyr"].includes(session.gameType) || session.state !== "LOBBY"))) && "pb-40 lg:pb-48"
           )}
         >
-          <AnimatePresence mode="wait">
+          {/* initial={false}: the first screen appears at once (no fade in after the boot) */}
+          <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={showTutorial ? "tutorial" : session.state}
               initial={{ opacity: 0 }}
@@ -279,9 +324,81 @@ export function MainScreen({ code, isOwner }: { code: string; isOwner: boolean }
         </div>
 
         <CaptionBar caption={caption} onSkip={skip} />
+        {isOwner && isVirtual && (
+          <HostControls
+            style={hostStyle}
+            onStyle={(v) => {
+              setStyleOverride(v);
+              setHostPrefs(code, { hostStyle: v }).catch(() => setStyleOverride(null));
+            }}
+            voiceMuted={voiceMuted}
+            onVoiceMuted={(v) => {
+              setVoiceMuted(v);
+              localStorage.setItem(VOICE_MUTED_KEY, v ? "1" : "0");
+              if (v) skip();
+            }}
+          />
+        )}
         <MusicVolumeSlider />
       </main>
     </MotionConfig>
+  );
+}
+
+const VOICE_MUTED_KEY = "sp-host-voice-muted";
+function readVoiceMuted(): boolean {
+  return typeof window !== "undefined" && localStorage.getItem(VOICE_MUTED_KEY) === "1";
+}
+
+const STYLE_SHORT: Record<HostStyle, string> = { friendly: "friendly", teasing: "teasing", off: "quiet" };
+
+// Corner controls for the Virtual Host, bottom right where the caption bubble
+// never reaches. Captions stay on whatever is chosen; "quiet" keeps
+// instructions and results only.
+function HostControls({
+  style,
+  onStyle,
+  voiceMuted,
+  onVoiceMuted,
+}: {
+  style: HostStyle;
+  onStyle: (v: HostStyle) => void;
+  voiceMuted: boolean;
+  onVoiceMuted: (v: boolean) => void;
+}) {
+  return (
+    <div className="absolute bottom-4 right-4 z-20 flex flex-col items-end opacity-40 transition hover:opacity-100 focus-within:opacity-100">
+      <span className="font-score text-xs lg:text-base uppercase tracking-[0.3em]" style={{ color: "var(--cream)" }}>
+        host
+      </span>
+      <div role="radiogroup" aria-label="Host commentary" className="flex flex-col items-end">
+        {HOST_STYLES.map((s) => (
+          <button
+            key={s.value}
+            type="button"
+            role="radio"
+            aria-checked={style === s.value}
+            title={`${s.label}: ${s.desc}`}
+            onClick={() => onStyle(s.value)}
+            className="font-score min-h-8 px-1.5 text-xs uppercase tracking-[0.15em] lg:text-sm"
+            style={{ color: style === s.value ? "var(--mustard)" : "var(--cream)", textDecoration: style === s.value ? "underline" : "none" }}
+          >
+            {STYLE_SHORT[s.value]}
+          </button>
+        ))}
+      </div>
+      <button
+        type="button"
+        aria-pressed={!voiceMuted}
+        aria-label="Host voice"
+        title="Mute or unmute the host's voice. Captions stay on."
+        onClick={() => onVoiceMuted(!voiceMuted)}
+        className="font-score min-h-8 px-1.5 text-xs uppercase tracking-[0.15em] lg:text-sm"
+        style={{ color: voiceMuted ? "var(--tomato, var(--cream))" : "var(--cream)" }}
+      >
+        {voiceMuted ? "voice off" : "voice on"}
+      </button>
+    </div>
   );
 }
 
@@ -312,6 +429,106 @@ function MusicVolumeSlider() {
         }}
       />
     </div>
+  );
+}
+
+// Owner's End game: a full-screen "are you sure?" (music held silent while it's
+// up), then ends it for everyone and takes the owner back to the dashboard;
+// phones show "the host ended the game".
+function EndGameButton({ code, onError }: { code: string; onError: (msg: string | null) => void }) {
+  const router = useRouter();
+  // the screen's root <main>: the header is its own stacking layer, so the
+  // pop-up is portalled out to sit above everything while keeping the stage theme
+  const [asking, setAsking] = useState<HTMLElement | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!asking) return;
+    pauseMusic(true);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAsking(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      pauseMusic(false);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [asking]);
+
+  const end = async () => {
+    setBusy(true);
+    onError(null);
+    try {
+      await sendAction(code, { type: "END_GAME" });
+      router.push("/dashboard");
+    } catch (err) {
+      onError((err as Error).message);
+      setBusy(false);
+      setAsking(null);
+    }
+  };
+
+  return (
+    <>
+      <button
+        onClick={(e) => setAsking(e.currentTarget.closest("main"))}
+        className="px-btn font-score mt-1 bg-[var(--p-ink-3)] px-2 py-1 text-xs lg:text-base uppercase tracking-widest text-[var(--cream)]"
+      >
+        End game
+      </button>
+      {asking &&
+        createPortal(
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="end-game-title"
+          className="fixed inset-0 z-[80] flex items-center justify-center p-6"
+          // 50% pixel checker over the game: a dither, not a translucent dim
+          style={{
+            background:
+              "repeating-conic-gradient(var(--p-ink-5) 0 25%, transparent 0 50%) 0 0 / calc(var(--px) * 2) calc(var(--px) * 2)",
+          }}
+          onClick={(e) => e.target === e.currentTarget && !busy && setAsking(null)}
+        >
+          <Panel tape className="px-pop flex max-w-xl flex-col items-center gap-5 px-10 py-10 text-center md:px-16">
+            <h2 id="end-game-title" className="font-display text-5xl uppercase md:text-6xl">
+              End the game?
+            </h2>
+            <p className="font-hand text-2xl">Everyone gets sent home and this room closes. This can&apos;t be undone.</p>
+            <div className="mt-2 flex flex-wrap justify-center gap-4">
+              <RoughButton autoFocus disabled={busy} onClick={() => setAsking(null)} className="px-8 py-3 text-xl">
+                Keep playing
+              </RoughButton>
+              <RoughButton
+                disabled={busy}
+                onClick={end}
+                color="var(--tomato)"
+                textColor="var(--cream)"
+                className="px-8 py-3 text-xl"
+              >
+                {busy ? "Ending…" : "Yes, end it"}
+              </RoughButton>
+            </div>
+          </Panel>
+        </div>,
+          asking
+        )}
+    </>
+  );
+}
+
+// Plain night until the room loads, so the start-game boot's black cuts straight
+// to the lobby; the label only appears if loading is actually slow.
+function Loading() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 800);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <main className="stage pixel flex min-h-screen flex-col items-center justify-center bg-[var(--p-ink-5)] p-6 text-center">
+      {slow && <p className="font-display animate-pulse text-3xl tracking-wide">Setting the stage…</p>}
+    </main>
   );
 }
 
@@ -375,7 +592,7 @@ export function StateView({
     case "COLLECTING":
       return <TtalCollectingView state={state} />;
     case "VOTING":
-      return <TtalVotingView state={state} isOwner={isOwner} act={act} />;
+      return <TtalVotingView state={state} />;
     case "WYR_CHOOSING":
       return <WyrChoosingView state={state} isOwner={isOwner} act={act} />;
     // Most Likely To
@@ -411,14 +628,25 @@ export function StateView({
       if (session.gameType === "tank") return <TankRevealView state={state} isOwner={isOwner} act={act} />;
       if (session.gameType === "charades") return <CharadesRevealView state={state} isOwner={isOwner} act={act} />;
       if (session.gameType === "num") return <NumRevealView state={state} isOwner={isOwner} act={act} />;
-      return <TtalRevealView state={state} isOwner={isOwner} act={act} />;
+      return <TtalRevealView state={state} />;
     case "SCOREBOARD":
       return <ScoreboardView state={state} isOwner={isOwner} act={act} />;
     case "GAME_OVER":
+      if (session.payload.endedByHost) return <EndedByHostView isOwner={isOwner} />;
       return <GameOverView state={state} isOwner={isOwner} />;
     default:
       return null;
   }
+}
+
+function EndedByHostView({ isOwner }: { isOwner: boolean }) {
+  return (
+    <Panel tape className="flex flex-col items-center gap-4 px-10 py-8 text-center md:px-16">
+      <h2 className="font-display text-5xl uppercase md:text-6xl">Game ended</h2>
+      <p className="font-hand text-2xl">{isOwner ? "You ended the game for everyone." : "The host ended the game."}</p>
+      <GameOverActions isOwner={isOwner} />
+    </Panel>
+  );
 }
 
 function GameOverActions({ isOwner }: { isOwner: boolean }) {
@@ -454,11 +682,13 @@ function LobbyView({
     ["buzz_trivia", "ttal"].includes(session.gameType) &&
     session.hostMode === "self" &&
     !state.players.some((p) => p.isHost);
-  const needMorePlayers = session.gameType !== "buzz_trivia" && state.players.length < 3;
+  const needMorePlayers = session.gameType === "buzz_trivia"
+    ? session.hostMode === "self" && state.players.length < 2
+    : state.players.length < 3;
   const joinUrl = typeof window !== "undefined" ? `${window.location.host}/join` : "/join";
 
   return (
-    <div className="flex w-full flex-col items-center gap-8">
+    <div className={cn("flex w-full flex-col items-center", session.gameType === "ttal" ? "gap-4" : "gap-8")}>
       <Panel tape className="px-10 py-6 text-center md:px-16">
         <p className="font-hand text-2xl" style={{ color: "var(--ink-body)" }}>
           Grab your phone → <span style={{ color: "var(--ink)" }}>{joinUrl}</span>
@@ -496,7 +726,9 @@ function LobbyView({
           ))}
         </div>
       ) : (
-        <div className="flex min-h-32 w-full flex-wrap items-end justify-center gap-5">
+        <div className={cn("flex min-h-32 w-full flex-wrap items-end justify-center gap-5",
+          session.gameType === "wyr" && "max-h-[36vh] overflow-y-auto p-4",
+          session.gameType === "ttal" && "max-h-[30vh] overflow-y-auto p-4")}>
           <AnimatePresence>
             {state.players.map((player) => (
               <LobbyPlayerCard key={player.id} player={player} state={state} isOwner={isOwner} act={act} />
@@ -519,17 +751,22 @@ function LobbyView({
           >
             Start the show!
           </RoughButton>
+          {["wyr", "ttal"].includes(session.gameType) && state.players.length > 0 && (
+            <p className="px-plate font-hand text-xl" role="status">
+              {state.players.length} joined{needMorePlayers ? ` · Waiting for ${3 - state.players.length} more` : ""}
+            </p>
+          )}
           {needsHost && state.players.length > 0 && (
             <p className="font-hand text-lg" style={{ color: "var(--muted-foreground)" }}>
-              Hover a player and tap “host” -{" "}
+              Tap a player to make them the host -{" "}
               {session.gameType === "ttal"
                 ? "they’ll play along and pace the rounds from their phone."
                 : "they’ll run the game from their phone."}
             </p>
           )}
-          {needMorePlayers && state.players.length > 0 && (
+          {needMorePlayers && state.players.length > 0 && !["wyr", "ttal"].includes(session.gameType) && (
             <p className="font-hand text-lg" style={{ color: "var(--muted-foreground)" }}>
-              This game needs at least 3 players!
+              {session.gameType === "buzz_trivia" ? "Invite one host and at least one contestant." : "This game needs at least 3 players!"}
             </p>
           )}
         </div>
@@ -556,6 +793,33 @@ function LobbyPlayerCard({
   useEffect(() => {
     fx.at(ref.current?.querySelector(".px-sprite"), present ? "spawnPoof" : "despawnPoof");
   }, [present]);
+  // self-hosted games: the owner taps a contestant to make them the host
+  const canPick =
+    isOwner && ["buzz_trivia", "ttal"].includes(session.gameType) && session.hostMode === "self" && !player.isHost;
+  const body = (
+    <>
+      {/* the wrapper bobs on hover; the sprite's own animation runs its frames */}
+      <span className="pick-bob inline-block">
+        <PixelSprite
+          avatarId={player.avatarId}
+          animation={present ? "spawn" : "despawn"}
+          then={present ? "idle" : undefined}
+          size={64}
+        />
+      </span>
+      {/* the host is marked by a lit-up mustard plate, no badge */}
+      <div
+        className="nameplate mt-1.5 flex min-w-20 flex-col items-center px-3 py-1"
+        data-team={player.team ?? undefined}
+        data-host={player.isHost || undefined}
+      >
+        <span className="font-display max-w-28 truncate text-sm uppercase leading-tight tracking-wide">
+          {player.username}
+        </span>
+        {player.isHost && <span className="sr-only">(host)</span>}
+      </div>
+    </>
+  );
   return (
     <motion.div
       ref={ref}
@@ -563,38 +827,21 @@ function LobbyPlayerCard({
       exit={{ opacity: 0, transition: { delay: 0.42, duration: 0 } }}
       className="px-tv3 group relative flex flex-col items-center"
     >
-      <PixelSprite
-        avatarId={player.avatarId}
-        animation={present ? "spawn" : "despawn"}
-        then={present ? "idle" : undefined}
-        size={64}
-      />
-      <div
-        className={cn(
-          "nameplate mt-1.5 flex min-w-20 flex-col items-center px-3 py-1",
-          player.isHost && "outline-4 outline-offset-2 outline-[var(--mustard)]"
-        )}
-        data-team={player.team ?? undefined}
-      >
-        <span className="font-display max-w-28 truncate text-sm uppercase leading-tight tracking-wide">
-          {player.username}
-        </span>
-      </div>
-      {player.isHost && (
-        <span className="px-badge font-score absolute -right-3 -top-2 px-1.5 py-0.5 text-xs lg:text-base uppercase tracking-widest" style={{ background: "var(--mustard)", color: "var(--ink)" }}>
-          Host
-        </span>
+      {canPick ? (
+        <button
+          type="button"
+          onClick={() => act({ type: "SELECT_HOST", playerId: player.id })}
+          aria-label={`Make ${player.username} the host`}
+          title="Make host"
+          className="pick-host flex cursor-pointer flex-col items-center"
+        >
+          {body}
+        </button>
+      ) : (
+        body
       )}
       {isOwner && (
-        <div className="absolute -top-6 left-1/2 flex -translate-x-1/2 gap-1 opacity-0 transition group-hover:opacity-100">
-          {["buzz_trivia", "ttal"].includes(session.gameType) && session.hostMode === "self" && !player.isHost && (
-            <button
-              onClick={() => act({ type: "SELECT_HOST", playerId: player.id })}
-              className="px-btn font-score bg-[var(--mustard)] px-1.5 py-0.5 text-xs lg:text-base uppercase text-[var(--ink)]"
-            >
-              host
-            </button>
-          )}
+        <div className="absolute -left-3 -top-2 flex gap-1 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
           {session.settings.teamsEnabled && player.team && (
             <button
               onClick={() =>
@@ -613,9 +860,11 @@ function LobbyPlayerCard({
                 body: JSON.stringify({ playerId: player.id }),
               });
             }}
-            className="px-btn font-score bg-[var(--tomato)] px-1.5 py-0.5 text-xs lg:text-base uppercase text-[var(--cream)]"
+            aria-label={`Kick ${player.username}`}
+            title={`Kick ${player.username}`}
+            className="px-btn flex items-center justify-center bg-[var(--tomato)] p-px text-[var(--cream)]"
           >
-            kick
+            <IconX size={16} />
           </button>
         </div>
       )}
@@ -632,6 +881,9 @@ function ContestantsRail({ state }: { state: RoomStateResponse }) {
   const payload = session.payload;
   const scoreOf = new Map(state.scores.map((s) => [s.playerId, s.score]));
 
+  const featured = [payload.buzz?.playerId, payload.lastResult?.playerId];
+  const visible = state.players.length <= 6 ? state.players :
+    [...state.players].sort((a,b) => Number(featured.includes(b.id)) - Number(featured.includes(a.id))).slice(0, 6);
   const expressionFor = (playerId: string): MascotExpression => {
     if (payload.lastResult && payload.lastResult.playerId === playerId && session.state === "SHOW_ANSWER") {
       return payload.lastResult.correct ? "correct" : "incorrect";
@@ -641,8 +893,8 @@ function ContestantsRail({ state }: { state: RoomStateResponse }) {
   };
 
   return (
-    <div className="mt-8 flex w-full flex-wrap items-end justify-center gap-4 md:gap-6">
-      {state.players.map((p) => (
+    <div className="mt-2 flex w-full flex-wrap items-end justify-center gap-4 md:gap-6">
+      {visible.map((p) => (
         <div key={p.id} data-stand={p.id} className="px-tv3">
           <PlayerStand
             avatarId={p.avatarId}
@@ -655,6 +907,7 @@ function ContestantsRail({ state }: { state: RoomStateResponse }) {
           />
         </div>
       ))}
+      {visible.length < state.players.length && <span className="font-score self-center">+{state.players.length - visible.length} more</span>}
     </div>
   );
 }
@@ -823,7 +1076,7 @@ function BuzzedView({ state }: { state: RoomStateResponse }) {
       !payload.lastResult.correct &&
       (!payload.buzzOpenedAt || payload.buzzOpenedAt < payload.lastResult.at)
   );
-  const bannerDelay = directSteal ? 2.6 : 1.7;
+  const bannerDelay = directSteal ? 1.45 : 1.65;
 
   // buzz lands (once per mount; StateView re-keys this view per buzz): freeze
   // frame, impact + speed lines on the buzzer's stand, a 1 art px shake. A direct
@@ -854,7 +1107,13 @@ function BuzzedView({ state }: { state: RoomStateResponse }) {
     };
   }, [missedId, buzzerId, bannerDelay]);
 
-  if (!buzzer) return null;
+  if (!buzzer) return (
+    <div className="flex flex-col items-center gap-6 text-center">
+      <QuestionBoard text={payload.question?.text ?? ""} label={`Question ${session.questionIndex + 1}`} />
+      <p className="font-hand text-2xl">The buzzer left. The host can skip this question.</p>
+      <PhaseTimerBar state={state} />
+    </div>
+  );
 
   return (
     <div ref={rootRef} className="relative flex w-full flex-col items-center gap-6">
@@ -862,6 +1121,7 @@ function BuzzedView({ state }: { state: RoomStateResponse }) {
         <QuestionBoard text={payload.question?.text ?? ""} label={`Question ${session.questionIndex + 1}`} />
       </div>
 
+      <PhaseTimerBar state={state} />
       <motion.div
         ref={bannerRef}
         initial={{ opacity: 0, y: 16 }}
@@ -887,7 +1147,7 @@ function BuzzedView({ state }: { state: RoomStateResponse }) {
             </p>
             <p className="font-score text-xs lg:text-base uppercase tracking-[0.25em]" style={{ color: "var(--ink-body)" }}>
               {ordinal(payload.buzz?.buzzOrder ?? 1)} to buzz
-              {payload.buzz && payload.buzz.attempt > 1 && ` · attempt ${payload.buzz.attempt}`}
+              {payload.buzz && ` · ${ATTEMPT_POINTS[payload.buzz.attempt - 1]} pts`}
             </p>
           </div>
         </Panel>
@@ -915,7 +1175,7 @@ function AnswerView({ state }: { state: RoomStateResponse }) {
   const resultPlayer = result ? state.players.find((p) => p.id === result.playerId) : null;
   // the answer reveal waits for the verdict pop (hold + exit) to clear first
   const hasVerdictPop = payload.skipped || Boolean(resultPlayer && result);
-  const revealDelay = hasVerdictPop ? 2.5 : 0.35;
+  const revealDelay = hasVerdictPop ? 1.45 : 0.35;
   useEffect(() => {
     const timer = setTimeout(() => playSfx("reveal"), revealDelay * 1000);
     return () => clearTimeout(timer);
@@ -975,7 +1235,7 @@ function AnswerView({ state }: { state: RoomStateResponse }) {
           className="font-hand text-2xl"
           style={{ color: result.correct ? "var(--p-leaf-2)" : "var(--coral)" }}
         >
-          {result.points > 0 ? `+${result.points} points` : `${result.points} points`}
+          {resultPlayer.username} · {result.points > 0 ? `+${result.points} points` : `${result.points} points`}
         </motion.p>
       )}
 
@@ -1012,11 +1272,8 @@ function ScoreboardView({
   act: (action: GameAction) => Promise<void>;
 }) {
   const session = state.session!;
-  // TTAL/WYR self mode is paced from the main screen, unless a TTAL
-  // player-host was selected, whose phone carries the controls instead
-  const ttalPlayerHost = session.gameType === "ttal" && state.players.some((p) => p.isHost);
-  const showNext =
-    session.gameType !== "buzz_trivia" && isOwner && session.hostMode === "self" && !ttalPlayerHost;
+  // Two Truths has dedicated phone controls and the owner’s header fallback.
+  const showNext = !["buzz_trivia", "ttal"].includes(session.gameType) && isOwner && session.hostMode === "self";
   useEffect(() => {
     playSfx("whoosh");
   }, []);
@@ -1027,7 +1284,11 @@ function ScoreboardView({
         <ScribbleUnderline className="w-full" color="var(--teal)" />
       </div>
       {session.settings.teamsEnabled && <TeamTotalsBar players={state.players} scores={state.scores} />}
-      <Scoreboard players={state.players} scores={state.scores} />
+      {["wyr", "ttal"].includes(session.gameType) && state.players.length > 5 ? (
+        <div className="max-h-[44vh] w-full overflow-y-auto p-2" role="region" aria-label="All scores" tabIndex={0}>
+          <Scoreboard players={state.players} scores={state.scores} compact />
+        </div>
+      ) : <Scoreboard players={state.players} scores={state.scores} />}
       {showNext && (
         <RoughButton className="mt-2 px-8 py-3 text-2xl" onClick={() => act({ type: "NEXT_ROUND" })}>
           Next round!
@@ -1044,7 +1305,9 @@ function GameOverView({ state, isOwner }: { state: RoomStateResponse; isOwner: b
   // results come from the frozen standings, not the live room, leavers stay
   const { players, scores } = finalPlayersAndScores(state);
   const winners = podium.find((e) => e.place === 1);
-  const winnerNames = winners
+  const winnerNames = ["wyr", "ttal"].includes(state.session!.gameType) && winners && winners.playerIds.length > 2
+    ? `${winners.playerIds.length} winners`
+    : winners
     ? winners.playerIds
         .map((id) => players.find((p) => p.id === id)?.username)
         .filter(Boolean)
@@ -1155,7 +1418,12 @@ function GameOverView({ state, isOwner }: { state: RoomStateResponse; isOwner: b
         <ScribbleUnderline className="mx-auto w-64" color="var(--mustard)" />
       </motion.div>
       <Podium podium={podium} players={players} />
-      {ranked.length > 3 && (
+      {ranked.length > 3 && ["wyr", "ttal"].includes(state.session!.gameType) ? (
+        <details className="w-full max-w-md text-center">
+          <summary className="px-plate font-hand cursor-pointer text-xl">All {ranked.length} scores</summary>
+          <div className="mt-4 max-h-[50vh] overflow-y-auto p-2"><Scoreboard players={players} scores={scores} compact /></div>
+        </details>
+      ) : ranked.length > 3 && (
         <div className="w-full max-w-md">
           <Scoreboard players={players} scores={scores} compact />
         </div>

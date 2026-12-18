@@ -59,18 +59,10 @@ function ScaledPanel({
   );
 }
 
-const PERSONALITIES = [
-  { value: "neutral", label: "Neutral" },
-  { value: "pro", label: "Pro" },
-  { value: "comedian", label: "Comedian" },
-  { value: "unhinged", label: "Unhinged" },
-] as const;
-
 export function TestMultiView({ defaultPackId }: { defaultPackId: string }) {
   const [gameType, setGameType] = useState("wyr");
   const [playerCount, setPlayerCount] = useState(2);
   const [hostMode, setHostMode] = useState<"self" | "virtual">("self");
-  const [personality, setPersonality] = useState<"neutral" | "pro" | "comedian" | "unhinged">("neutral");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [session, setSession] = useState<Session | null>(null);
@@ -87,7 +79,6 @@ export function TestMultiView({ defaultPackId }: { defaultPackId: string }) {
           questionCount: 10,
           packId: defaultPackId || undefined,
           hostMode,
-          hostPersonality: hostMode === "virtual" ? personality : undefined,
         }),
       });
       if (!roomRes.ok) {
@@ -207,26 +198,6 @@ export function TestMultiView({ defaultPackId }: { defaultPackId: string }) {
             </select>
           </label>
 
-          {hostMode === "virtual" && (
-            <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              <span style={{ fontSize: 12, opacity: 0.6, textTransform: "uppercase" }}>Personality</span>
-              <select
-                value={personality}
-                onChange={(e) => setPersonality(e.target.value as typeof personality)}
-                style={{
-                  background: "#1a1030",
-                  color: "#f5ecd4",
-                  border: "1px solid #3a2d60",
-                  padding: "6px 8px",
-                  borderRadius: 4,
-                }}
-              >
-                {PERSONALITIES.map((p) => (
-                  <option key={p.value} value={p.value}>{p.label}</option>
-                ))}
-              </select>
-            </label>
-          )}
 
           {error && (
             <p style={{ color: "#e2493b", fontSize: 13, margin: 0 }}>{error}</p>

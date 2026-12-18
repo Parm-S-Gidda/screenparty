@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import type { HostStyle } from "@/lib/ai/hostRules";
 import type { OwnedPackOption } from "@/lib/store";
 import { AUTO_SKIP_OPTIONS, LIMITS, QUESTION_COUNT_OPTIONS, type PlanTier } from "@/lib/constants";
-import { AiThemeSection, CardFace, ChoiceCards, SetupEmpty, SetupLink, OwnedPackPicker, HOST_MODES, OptionChips, SettingRow, SetupSection, SetupShell, PlayerCapRow, Toggle, TutorialRow, createRoom } from "@/components/setup/SetupParts";
+import { GENERATED_ART, GenerateRow, GenProgress, PackCarousel, type PackItem, ChoiceCards, HOST_MODES, HostStyleRow, OptionChips, SettingRow, SetupSection, SetupShell, PlayerCapRow, Toggle, TutorialRow, createRoom } from "@/components/setup/SetupParts";
 
 type Pack = {
   id: string;
@@ -15,9 +15,21 @@ type Pack = {
   questionCount: number;
 };
 
-type CustomPack = { id: string; title: string; questionCount: number };
+type CustomPack = { id: string; title: string; description: string | null; questionCount: number };
 
-type PackTab = "builtin" | "my-packs" | "store";
+
+// box art for the base trivia packs, keyed by their topic
+const BASE_ART: Record<string, { art: string; color: string; accent: string }> = {
+  General: { art: "bulb", color: "#f0b429", accent: "#fff2a8" },
+  Entertainment: { art: "film", color: "#ee7c8e", accent: "#fde2e7" },
+  Science: { art: "rocket", color: "#60a5fa", accent: "#dbeafe" },
+  Sports: { art: "ball", color: "#34d399", accent: "#d1fae5" },
+};
+const FALLBACK_ART = [
+  { art: "crown", color: "#fb923c", accent: "#ffedd5" },
+  { art: "music", color: "#2fa8a0", accent: "#ccfbf1" },
+];
+const baseArt = (topic: string, i: number) => BASE_ART[topic] ?? FALLBACK_ART[i % FALLBACK_ART.length];
 
 export function ConfigForm({
   packs,
@@ -30,37 +42,42 @@ export function ConfigForm({
   canAiGenerate?: boolean;
   ownedPacks: OwnedPackOption[];
 }) {
-  const router = useRouter();
-  const [packTab, setPackTab] = useState<PackTab>("builtin");
-  const [packId, setPackId] = useState(packs[0]?.id ?? "");
+  const [packId, setPackId] = useState(packs.find(p => p.questionCount && (!p.isPremium || planTier !== "free"))?.id ?? "");
   const [packSource, setPackSource] = useState<"builtin" | "custom" | "store">("builtin");
   const [customPacks, setCustomPacks] = useState<CustomPack[] | null>(null);
-  const [loadingCustom, setLoadingCustom] = useState(false);
+  const [loadingCustom, setLoadingCustom] = useState(true);
   const [genTopic, setGenTopic] = useState("");
   const [generating, setGenerating] = useState(false);
-  const [genCount, setGenCount] = useState(10);
-  const [genNote, setGenNote] = useState("");
-  const [difficulty, setDifficulty] = useState("mixed");
-  const [questionCount, setQuestionCount] = useState(10);
+  const [desiredCount, setQuestionCount] = useState(10);
   const [hostMode, setHostMode] = useState<"self" | "virtual">("self");
+  const [hostStyle, setHostStyle] = useState<HostStyle>("friendly");
   const [tutorial, setTutorial] = useState(true);
   const [maxPlayers, setMaxPlayers] = useState<number>(LIMITS[planTier].maxPlayers);
-  const [hostPersonality, setHostPersonality] = useState<"pro" | "neutral" | "comedian" | "unhinged">("neutral");
   const [autoSkip, setAutoSkip] = useState(false);
   const [autoSkipSeconds, setAutoSkipSeconds] = useState(30);
   const [retriesEnabled, setRetriesEnabled] = useState(true);
   const [maxRetries, setMaxRetries] = useState(3);
-  const [teamsEnabled, setTeamsEnabled] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function loadCustomPacks(force = false) {
-    if (customPacks !== null && !force) return;
-    setLoadingCustom(true);
+  const available = packs.find(p => p.id === packId)?.questionCount
+    ?? customPacks?.find(p => p.id === packId)?.questionCount
+    ?? ownedPacks.find(p => p.id === packId)?.count ?? 0;
+  const questionCount = Math.min(desiredCount, available);
+  const minutes = Math.ceil(questionCount * (hostMode === "virtual" ? 0.75 : 0.6));
+
+  // the host's own packs sit next to the base packs in My packs
+  async function loadCustomPacks() {
     const res = await fetch("/api/packs");
     if (res.ok) setCustomPacks(await res.json());
     setLoadingCustom(false);
   }
+  useEffect(() => {
+    fetch("/api/packs")
+      .then((res) => (res.ok ? res.json() : []))
+      .then(setCustomPacks)
+      .finally(() => setLoadingCustom(false));
+  }, []);
 
   async function generateAndSelect() {
     if (!genTopic.trim()) return;
@@ -70,19 +87,15 @@ export function ConfigForm({
       const res = await fetch("/api/packs/generate", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ topic: genTopic.trim(), count: genCount, difficulty }),
+        // writes as many questions as Game rules asks for
+        body: JSON.stringify({ topic: genTopic.trim(), count: desiredCount }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       // Select the new pack immediately and play all of it
       setPackId(data.packId);
       setPackSource("custom");
-      setPackTab("my-packs");
-      setCustomPacks(null);
-      void loadCustomPacks(true);
-      const playable = QUESTION_COUNT_OPTIONS.filter((n) => n <= data.questionCount && n <= max);
-      if (playable.length) setQuestionCount(playable[playable.length - 1]);
-      setGenNote(`"${data.title}" is ready with ${data.questionCount} questions and selected below.`);
+      void loadCustomPacks();
       setGenTopic("");
     } catch (e) {
       setError((e as Error).message);
@@ -95,20 +108,20 @@ export function ConfigForm({
     setBusy(true);
     setError(null);
     try {
-      const code = await createRoom({ maxPlayers, tutorial,
+      const code = await createRoom({
+          maxPlayers: hostMode === "self" ? Math.max(2, maxPlayers) : maxPlayers,
+          tutorial,
           packId,
           packSource,
-          difficulty,
           questionCount,
           hostMode,
-          hostPersonality: hostMode === "virtual" ? hostPersonality : undefined,
+          hostStyle,
           autoSkip,
           autoSkipSeconds,
           retriesEnabled,
           maxRetries,
-          teamsEnabled,
         });
-      router.push(`/screen/${code}`);
+      return code;
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
@@ -116,195 +129,101 @@ export function ConfigForm({
   }
 
   const max = LIMITS[planTier].maxQuestions;
-  const packCard = (key: string, selected: boolean, onClick: () => void, title: string, meta: string, desc?: string, locked?: boolean) => (
-    <button
-      key={key}
-      type="button"
-      role="radio"
-      aria-checked={selected}
-      disabled={locked}
-      onClick={onClick}
-      className="px-frame setup-card flex min-h-11 min-w-0 flex-col items-start gap-1 p-4 text-left"
-    >
-      <CardFace title={title} meta={meta} desc={desc} on={selected} />
-    </button>
-  );
 
+  // generated packs sit in their own slot under Generate (the server keeps only the latest)
+  const isGenerated = (p: { description?: string | null }) => p.description?.startsWith("AI-generated:");
+  const written = (customPacks ?? []).filter((p) => !isGenerated(p));
+  const generatedPack = (customPacks ?? []).find(isGenerated);
+
+  // every playable pack in one carousel: base packs, the host's own, store packs
+  const packItems: PackItem[] = [
+    ...packs.map((p, i) => ({ id: p.id, title: p.title, ...baseArt(p.topic, i), locked: p.isPremium && planTier === "free" })),
+    ...written.map((p) => ({ id: p.id, title: p.title, art: "star", color: "#c084fc", accent: "#f5d0fe" })),
+    ...ownedPacks.map((p) => ({ id: p.id, title: p.title, art: p.art, color: p.color, accent: p.accent })),
+  ];
+  const sourceOf = new Map<string, "builtin" | "custom" | "store">([
+    ...packs.map((p) => [p.id, "builtin"] as const),
+    ...(customPacks ?? []).map((p) => [p.id, "custom"] as const),
+    ...ownedPacks.map((p) => [p.id, "store"] as const),
+  ]);
   return (
     <SetupShell
-      maxPlayers={maxPlayers}
       gameType="buzz_trivia"
       title="Fact Frenzy"
-      desc="Buzz-in trivia: the fastest thumb gets to answer. Pick a question pack, set the rules, and open the room."
+      desc="Buzz-in trivia: the fastest thumb gets to answer. Pick a question pack, set the rules, and start."
       error={error}
       busy={busy}
-      disabled={!packId}
+      disabled={!packId || !questionCount || generating}
       onLaunch={launch}
     >
-      <AiThemeSection
+      <SetupSection title="Question pack">
+        <PackCarousel
+          items={packItems}
+          value={packId}
+          onChange={(id) => {
+            setPackId(id);
+            setPackSource(sourceOf.get(id) ?? "builtin");
+          }}
+        />
+        {packId && !loadingCustom && <p className="setup-hint font-hand mt-2 text-base">
+          {available ? `${available} question${available === 1 ? "" : "s"} available` : "This pack is empty. Add questions or pick another pack."}
+        </p>}
+        {loadingCustom && <p className="setup-hint font-hand mt-2 text-base">Loading your packs…</p>}
+      </SetupSection>
+
+      <GenerateRow
         locked={!canAiGenerate}
         topic={genTopic}
         onTopic={setGenTopic}
-        placeholder="A topic, like 90s movies or world capitals"
-        hint="Type a topic and AI writes a question pack for it. It's saved to your packs and selected for this game."
-        status={generating ? "Writing your questions, this takes about 10 seconds…" : genNote}
-      >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <OptionChips
-            label="Questions to write"
-            value={genCount}
-            onChange={setGenCount}
-            options={QUESTION_COUNT_OPTIONS.map((n) => ({ value: n, label: `${n} Qs`, disabled: n > max, title: n > max ? "Bigger plans" : undefined }))}
-          />
-          <button
-            type="button"
-            onClick={generateAndSelect}
-            disabled={generating || !genTopic.trim()}
-            className="px-btn site-btn site-btn--teal"
-          >
-            {generating ? "Writing…" : "Write the pack"}
-          </button>
-        </div>
-      </AiThemeSection>
+        placeholder="A topic, like 90s movies"
+        onGenerate={generateAndSelect}
+        busy={generating}
+        progress={generating && <GenProgress label={`Writing ${desiredCount} questions…`} />}
+        generated={generatedPack && { ...GENERATED_ART, id: generatedPack.id, title: generatedPack.description!.slice("AI-generated:".length).trim() }}
+        selected={generatedPack?.id === packId}
+        onSelect={() => {
+          if (!generatedPack) return;
+          setPackId(generatedPack.id);
+          setPackSource("custom");
+        }}
+      />
 
-      <SetupSection title="Question pack">
-        <div role="tablist" aria-label="Pack source" className="setup-tabs mb-5 grid grid-cols-3">
-          {(["builtin", "my-packs", "store"] as PackTab[]).map((tab) => {
-            const on = packTab === tab;
-            return (
-              <button
-                key={tab}
-                type="button"
-                role="tab"
-                aria-selected={on}
-                onClick={() => {
-                  setPackTab(tab);
-                  if (tab === "my-packs") loadCustomPacks();
-                }}
-                className="setup-tab font-score min-h-11 px-1 text-xs uppercase"
-              >
-                {tab === "builtin" ? "Built-in" : tab === "my-packs" ? "My packs" : "Store packs"}
-              </button>
-            );
-          })}
-        </div>
-
-        {packTab === "builtin" && (
-          <div role="radiogroup" aria-label="Built-in packs" className="grid gap-3 sm:grid-cols-2">
-            {packs.map((pack) => {
-              const locked = pack.isPremium && planTier === "free";
-              return packCard(
-                pack.id,
-                packId === pack.id && packSource === "builtin",
-                () => { setPackId(pack.id); setPackSource("builtin"); },
-                pack.title,
-                locked ? "Paid" : `${pack.questionCount} Qs`,
-                pack.description,
-                locked,
-              );
-            })}
-          </div>
-        )}
-
-        {packTab === "my-packs" && (
-          <div className="flex flex-col gap-4">
-            {loadingCustom && (
-              <p className="setup-hint font-hand py-4 text-center text-lg">Loading your packs…</p>
-            )}
-            {!loadingCustom && customPacks !== null && customPacks.length === 0 && (
-              <SetupEmpty title="No packs of your own yet">
-                <p className="setup-hint font-hand text-base">
-                  Write your own questions{canAiGenerate ? ", or have AI write a pack in the AI theme panel" : ""}.
-                </p>
-              </SetupEmpty>
-            )}
-            {!loadingCustom && customPacks !== null && customPacks.length > 0 && (
-              <div role="radiogroup" aria-label="Your packs" className="grid gap-3 sm:grid-cols-2">
-                {customPacks.map((cp) =>
-                  packCard(cp.id, packId === cp.id && packSource === "custom", () => { setPackId(cp.id); setPackSource("custom"); }, cp.title, `${cp.questionCount} Qs`),
-                )}
-              </div>
-            )}
-            <SetupLink href="/dashboard/packs" className="self-start">
-              Write and edit your packs
-            </SetupLink>
-
-          </div>
-        )}
-
-        {packTab === "store" && (
-          <OwnedPackPicker
-            packs={ownedPacks}
-            value={packSource === "store" ? packId : ""}
-            onChange={(id) => {
-              // "" (standard mix) falls back to the first built-in pack
-              setPackId(id || packs[0]?.id || "");
-              setPackSource(id ? "store" : "builtin");
-            }}
-            unit="questions"
-          />
-        )}
-      </SetupSection>
 
       <SetupSection title="Who runs the show?">
-        <ChoiceCards label="Host mode" value={hostMode} onChange={setHostMode} options={HOST_MODES} />
-        {hostMode === "virtual" && (
-          <div className="setup-row mt-5 flex flex-col gap-3 pt-4">
-            <p className="font-display text-lg">Host personality</p>
-            <ChoiceCards
-              label="Host personality"
-              columns={4}
-              value={hostPersonality}
-              onChange={setHostPersonality}
-              options={[
-                { value: "neutral", label: "Neutral", desc: "Balanced and upbeat" },
-                { value: "pro", label: "Pro", desc: "Sharp and authoritative" },
-                { value: "comedian", label: "Comedian", desc: "Absurd and funny" },
-                { value: "unhinged", label: "Unhinged", desc: "Pure chaos" },
-              ]}
-            />
-          </div>
-        )}
+        <ChoiceCards label="Host mode" value={hostMode} onChange={setHostMode} options={[{ ...HOST_MODES[0], desc: "Pick one phone to show answers and judge. Everyone else plays." }, HOST_MODES[1]]} />
+        {hostMode === "virtual" && <HostStyleRow value={hostStyle} onChange={setHostStyle} />}
       </SetupSection>
 
       <SetupSection title="Game rules">
-        <SettingRow label="Difficulty">
-          <OptionChips
-            label="Difficulty"
-            value={difficulty}
-            onChange={setDifficulty}
-            options={["mixed", "easy", "medium", "hard"].map((d) => ({ value: d, label: d.charAt(0).toUpperCase() + d.slice(1) }))}
-          />
-        </SettingRow>
-        <SettingRow label="Questions">
+        <SettingRow label="Questions" hint={questionCount ? `About ${minutes} min, plus the tutorial if enabled.` : "Choose a pack with questions."}>
           <OptionChips
             label="Questions"
             value={questionCount}
             onChange={setQuestionCount}
-            options={QUESTION_COUNT_OPTIONS.map((n) => ({ value: n, label: String(n), disabled: n > max, title: n > max ? "Paid plans" : undefined }))}
+            options={Array.from(new Set<number>([...QUESTION_COUNT_OPTIONS, ...(available && available < max ? [available] : [])])).sort((a,b) => a-b).map(n => ({
+              value: n, label: String(n), disabled: n > max || n > available,
+              title: n > max ? "Paid plans" : n > available ? "Not enough questions in this pack" : undefined,
+            }))}
           />
         </SettingRow>
-        <SettingRow label="Auto skip" hint={hostMode === "virtual" ? "Always on with the Virtual Host." : "Move on if nobody buzzes in time."}>
-          <div className="flex flex-wrap items-center gap-3">
+        <SettingRow label="Auto skip" hint={hostMode === "virtual" ? "Buzz before time runs out. Typing gets 15 extra seconds." : "Move on if nobody buzzes in time."}>
+          <div className="setup-control-row">
             {(autoSkip || hostMode === "virtual") && (
               <OptionChips label="Auto skip after" value={autoSkipSeconds} onChange={setAutoSkipSeconds} options={AUTO_SKIP_OPTIONS.map((s) => ({ value: s, label: `${s}s` }))} />
             )}
             <Toggle label="Auto skip" checked={hostMode === "virtual" ? true : autoSkip} disabled={hostMode === "virtual"} onChange={setAutoSkip} />
           </div>
         </SettingRow>
-        <SettingRow label="Teams" hint="Red vs Blue. A wrong answer passes to the other team.">
-          <Toggle label="Teams" checked={teamsEnabled} onChange={setTeamsEnabled} />
-        </SettingRow>
-        <SettingRow label="Buzz retries" hint="A wrong answer passes to the next buzzer.">
-          <div className="flex flex-wrap items-center gap-3">
+        <SettingRow label="Buzz retries" hint={retriesEnabled ? `${maxRetries} total tries. A miss passes to the next buzzer.` : "One try per question. No steals."}>
+          <div className="setup-control-row">
             {retriesEnabled && (
-              <OptionChips label="Tries" value={maxRetries} onChange={setMaxRetries} options={[1, 2, 3, 4, 5].map((n) => ({ value: n, label: String(n) }))} />
+              <OptionChips label="Tries" value={maxRetries} onChange={setMaxRetries} options={[2, 3, 4, 5].map((n) => ({ value: n, label: String(n) }))} />
             )}
             <Toggle label="Buzz retries" checked={retriesEnabled} onChange={setRetriesEnabled} />
           </div>
         </SettingRow>
         <TutorialRow gameType="buzz_trivia" value={tutorial} onChange={setTutorial} />
-        <PlayerCapRow gameType="buzz_trivia" planTier={planTier} value={maxPlayers} onChange={setMaxPlayers} />
+        <PlayerCapRow gameType="buzz_trivia" planTier={planTier} minimum={hostMode === "self" ? 2 : 1} value={hostMode === "self" ? Math.max(2, maxPlayers) : maxPlayers} onChange={setMaxPlayers} />
       </SetupSection>
     </SetupShell>
   );

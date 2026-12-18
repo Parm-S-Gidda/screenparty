@@ -214,7 +214,7 @@ export function GtpAnswerForm({
     setBusy(true);
     setError(null);
     try {
-      await sendAction(code, { type: "SUBMIT_GTP_ANSWER", text: text.trim() }, token);
+      await sendAction(code, { type: "SUBMIT_GTP_ANSWER", text: text.trim() }, token, state.session?.phaseId);
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
@@ -274,16 +274,23 @@ export function GtpGuessPanel({
   const myId = me?.playerId;
   const myGuess = me?.myGtpGuess;
 
-  // Find whose answer is being guessed (author is hidden until reveal)
-  // We don't know the authorId on the client, just show all players except self
+  const [voteError, setVoteError] = useState("");
+  if (me?.isGtpAuthor) return <p className="font-display text-center text-2xl">Your answer! Keep a straight face.</p>;
+
   async function guess(targetId: string, el: HTMLElement) {
     if (myGuess) return;
     fx.at(el, "sparkle", { color: "mustard", count: 8 });
-    await sendAction(code, { type: "GUESS_GTP_PLAYER", playerId: targetId }, token);
+    setVoteError("");
+    try {
+      await sendAction(code, { type: "GUESS_GTP_PLAYER", playerId: targetId }, token, state.session?.phaseId);
+    } catch (err) {
+      setVoteError((err as Error).message);
+    }
   }
 
   return (
     <div className="flex flex-col gap-3">
+      {voteError && <p role="alert" className="font-hand text-center">{voteError}</p>}
       <p className="font-hand text-center text-lg opacity-80">
         Answer {(round?.answerIndex ?? 0) + 1} of {round?.totalAnswers}
       </p>

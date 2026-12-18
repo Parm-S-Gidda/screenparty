@@ -1,10 +1,11 @@
 "use client";
 
+import { gamePlayerCap } from "@/lib/playerRange";
+import type { HostStyle } from "@/lib/ai/hostRules";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import type { OwnedPackOption } from "@/lib/store";
 import { AUTO_SKIP_OPTIONS, LIMITS, QUESTION_COUNT_OPTIONS, type PlanTier } from "@/lib/constants";
-import { AiThemeSection, ChoiceCards, OwnedPackPicker, HOST_MODES, OptionChips, SettingRow, SetupSection, SetupShell, PlayerCapRow, TutorialRow, createRoom } from "@/components/setup/SetupParts";
+import { ChoiceCards, HOST_MODES, HostStyleRow, OptionChips, PackSourceSection, SettingRow, SetupSection, SetupShell, PlayerCapRow, TutorialRow, createRoom, type PackSource } from "@/components/setup/SetupParts";
 
 // AI host time limit: one setting (autoSkipSeconds) per game; `scale` mirrors
 // the multiplier phaseTimer / the engine applies so the chips show real seconds.
@@ -19,55 +20,56 @@ const GAME_META: Record<string, { title: string; desc: string; hasRoundCount: bo
     desc: "A prompt appears and everyone votes for who is most likely. Voters who pick the top choice score. Needs at least 3 players.",
     hasRoundCount: true,
     timer: { label: "Voting time", hint: "How long players get to vote each round.", scale: 1 },
-    ai: { things: "prompts", placeholder: "A theme, like office life or road trips" },
+    ai: { things: "prompts", placeholder: "A theme, like office life" },
   },
   hol: {
     title: "Higher or Lower",
     desc: "Two items are shown; only the left value is known. Vote whether the right value is higher or lower. Correct voters score, then the chain continues.",
     hasRoundCount: false,
     timer: { label: "Voting time", hint: "How long players get to call higher or lower.", scale: 1 },
-    ai: { things: "comparisons", placeholder: "A theme, like space or the human body" },
+    ai: { things: "comparisons", placeholder: "A theme, like space" },
   },
   gtp: {
     title: "Guess the Player",
     desc: "Everyone answers a question or fill-in-the-blank. Then each answer is shown anonymously, can you guess who wrote it? Needs at least 3 players.",
     hasRoundCount: true,
     timer: { label: "Guessing time", hint: "Per answer. Writing answers gets twice as long.", scale: 1 },
-    ai: { things: "questions", placeholder: "A theme, like childhood or food" },
+    ai: { things: "questions", placeholder: "A theme, like childhood" },
   },
   tank: {
     title: "Shark Tank",
     desc: "Everyone gets a random product to pitch. Others vote invest or pass. The more investors the pitcher attracts, the more points they earn.",
     hasRoundCount: false,
     timer: { label: "Investing time", hint: "How long investors get to decide. Pitches get twice as long.", scale: 1 },
-    ai: { things: "products", placeholder: "A theme, like pets or the kitchen" },
+    ai: { things: "products", placeholder: "A theme, like pets" },
   },
   charades: {
     title: "Charades",
     desc: "One player acts out a word (no speaking!) while others type guesses on their phones. First correct guess wins; the actor earns points too.",
     hasRoundCount: false,
     timer: { label: "Acting time", hint: "How long each actor gets.", scale: 2 },
-    ai: { things: "words", placeholder: "A theme, like Disney movies or sports" },
+    ai: { things: "words", placeholder: "A theme, like Disney movies" },
   },
   num: {
     title: "Number Crunch",
     desc: "One player is the guesser, they see a theme but no number. Everyone else gets a number 1–10 and submits an example. The guesser places the examples one at a time and each real number flips right after. Closest wins.",
     hasRoundCount: false,
     timer: { label: "Phase time", hint: "For writing examples, and again for placing them.", scale: 2 },
-    ai: { things: "rating themes", placeholder: "A theme, like 90s pop culture or travel" },
+    ai: { things: "rating themes", placeholder: "A theme, like 90s pop culture" },
   },
 };
 
 export function SimpleGameConfigForm({ gameType, planTier, ownedPacks }: { gameType: string; planTier: PlanTier; ownedPacks: OwnedPackOption[] }) {
-  const router = useRouter();
   const [questionCount, setQuestionCount] = useState(10);
   const [hostMode, setHostMode] = useState<"self" | "virtual">("self");
+  const [hostStyle, setHostStyle] = useState<HostStyle>("friendly");
   const [tutorial, setTutorial] = useState(true);
   const [autoSkipSeconds, setAutoSkipSeconds] = useState(30);
   const [aiTopic, setAiTopic] = useState("");
   const [storePackId, setStorePackId] = useState("");
+  const [source, setSource] = useState<PackSource>("standard");
   const aiLocked = LIMITS[planTier].aiPackGenPerMonth === 0;
-  const [maxPlayers, setMaxPlayers] = useState<number>(LIMITS[planTier].maxPlayers);
+  const [maxPlayers, setMaxPlayers] = useState<number>(gamePlayerCap(gameType, LIMITS[planTier].maxPlayers));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -78,8 +80,9 @@ export function SimpleGameConfigForm({ gameType, planTier, ownedPacks }: { gameT
     setBusy(true);
     setError(null);
     try {
-      const code = await createRoom({ maxPlayers, tutorial, gameType, questionCount, hostMode, autoSkipSeconds, storePackId: storePackId || undefined, aiTopic: aiLocked ? undefined : aiTopic.trim() || undefined });
-      router.push(`/screen/${code}`);
+      const code = await createRoom({ maxPlayers, tutorial, gameType, questionCount, hostMode,
+        hostStyle, autoSkipSeconds, storePackId: (source === "store" && storePackId) || undefined, aiTopic: (source === "ai" && !aiLocked && aiTopic.trim()) || undefined });
+      return code;
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
@@ -88,24 +91,21 @@ export function SimpleGameConfigForm({ gameType, planTier, ownedPacks }: { gameT
 
   return (
     <SetupShell
-      maxPlayers={maxPlayers} gameType={gameType} title={meta.title} desc={meta.desc} error={error} busy={busy} onLaunch={launch}
-      busyLabel={aiTopic.trim() && !aiLocked ? "AI is writing…" : undefined}>
+      gameType={gameType} title={meta.title} desc={meta.desc} error={error} busy={busy} onLaunch={launch}
+      busyLabel={source === "ai" && aiTopic.trim() && !aiLocked ? "AI is writing…" : undefined}>
+      <PackSourceSection
+        source={source}
+        onSource={setSource}
+        ownedPacks={ownedPacks}
+        storePackId={storePackId}
+        onStorePack={setStorePackId}
+        ai={{ locked: aiLocked, topic: aiTopic, onTopic: setAiTopic, placeholder: meta.ai.placeholder }}
+      />
+
       <SetupSection title="Who runs the show?">
         <ChoiceCards label="Host mode" value={hostMode} onChange={setHostMode} options={HOST_MODES} />
+        {hostMode === "virtual" && <HostStyleRow value={hostStyle} onChange={setHostStyle} />}
       </SetupSection>
-
-      <SetupSection title="Themed pack" hint="Packs from the store work in every game.">
-        <OwnedPackPicker packs={ownedPacks} value={storePackId} onChange={setStorePackId} unit={meta.ai.things} />
-      </SetupSection>
-
-      <AiThemeSection
-        locked={aiLocked}
-        topic={aiTopic}
-        onTopic={setAiTopic}
-        placeholder={meta.ai.placeholder}
-        hint={`Type a theme and AI writes the ${meta.ai.things} around it. Leave it blank for the usual mix.`}
-        status={aiTopic.trim() ? "AI writes it when you open the room, about 10 seconds." : undefined}
-      />
 
       <SetupSection title="Game rules">
         {meta.hasRoundCount && (

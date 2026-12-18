@@ -13,7 +13,7 @@ if (!apiKey) {
   console.error("ELEVENLABS_API_KEY missing (pass --env-file=.env.local)");
   process.exit(1);
 }
-// same voice the Virtual Host uses with no personality picked (src/lib/ai/voice.ts)
+// same voice the Virtual Host uses (src/lib/ai/voice.ts)
 const voiceId = process.env.ELEVENLABS_VOICE_ID ?? "JBFqnCBsd6RMkjVDRZzb";
 const force = process.argv.includes("--force");
 const only = process.argv.find((a) => a.startsWith("--game="))?.slice(7);

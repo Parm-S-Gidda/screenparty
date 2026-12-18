@@ -19,7 +19,11 @@ export type SfxName =
   | "click"
   | "coin" // guessers cash in (TTAL reveal)
   | "collect" // the subject rakes in fooling points (TTAL reveal)
-  | "error"; // a statement is unveiled as false
+  | "error" // a statement is unveiled as false
+  | "cartInsert" // "Start game" boot: cartridge seats in the console
+  | "powerOn" // the boot TV switches on
+  | "static" // zoomed into the TV: static burst
+  | "bootChime"; // out of the static into the lobby
 
 const SFX_FILES: Partial<Record<SfxName, string>> = {
   buzz: "/audio/buzz.wav",
@@ -32,6 +36,10 @@ const SFX_FILES: Partial<Record<SfxName, string>> = {
   coin: "/audio/coin.wav",
   collect: "/audio/coin-collect.wav",
   error: "/audio/error.wav",
+  cartInsert: "/audio/cart-insert.wav",
+  powerOn: "/audio/power-on.wav",
+  static: "/audio/static.wav",
+  bootChime: "/audio/boot-chime.wav",
 };
 
 const SFX_VOL = 0.5;
@@ -273,6 +281,7 @@ let musicBuffer: AudioBuffer | null = null; // rendered chiptune (game track)
 let music: { track: MusicTrack; source: AudioBufferSourceNode; gain: GainNode } | null = null;
 let musicStarting: MusicTrack | null = null;
 let musicDucked = false;
+let musicPaused = false;
 
 // user-set music volume (0–1), persisted per browser; multiplies the
 // per-track base volume
@@ -306,6 +315,7 @@ export function setMusicVolume(v: number) {
 }
 
 function musicTargetVol(track: MusicTrack): number {
+  if (musicPaused) return 0;
   return MUSIC_VOLS[track] * getMusicVolume() * (musicDucked ? DUCK_FACTOR : 1);
 }
 
@@ -426,4 +436,10 @@ export function duckMusic(ducked: boolean) {
   } catch {
     // ignore
   }
+}
+
+// hold the music silent (e.g. under a full-screen "are you sure?"), restore after
+export function pauseMusic(paused: boolean) {
+  musicPaused = paused;
+  rampMusicToTarget(0.25);
 }

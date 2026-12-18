@@ -167,7 +167,7 @@ Mode: `virtual`
 ### id: buzz
 
 - **On screen:** Priya buzzed in: a big BUZZ! stamp and Priya's name on screen
-- **Plays:** always
+- **Plays:** when retries are enabled
 - **Line:** Priya buzzed first, so Priya answers first; everyone else who buzzed queues up in order. Patience, eager geniuses.
 
 ### id: answer
@@ -231,7 +231,7 @@ Mode: `self`
 ### id: buzz
 
 - **On screen:** Priya buzzed in: a big BUZZ! stamp and Priya's name on screen
-- **Plays:** always
+- **Plays:** when retries are enabled
 - **Line:** Priya buzzed first, so Priya answers first; everyone else who buzzed queues up in order. Patience, eager geniuses.
 
 ### id: answer
@@ -287,7 +287,7 @@ Mode: `self`
 - One player at a time is in the hot seat; their statements show on the big screen, shuffled.
 - Everyone else votes for the lie (or, flipped, the truth).
 - Spotting it = 100 points. The hot seat player gets 50 per person fooled.
-- Everyone takes a turn; then everyone writes fresh statements for the next round. Most points wins.
+- Each writer takes a turn. Late writers can still vote. Everyone writes fresh statements for the next round. Most points wins.
 - Player-host mode: a player picked in the lobby still plays, but their phone has the reveal and next-round buttons.
 - No teams in this game.
 
@@ -327,13 +327,13 @@ Mode: `virtual`
 
 ### id: voting
 
-- **On screen:** Two phones, each asking which statement is the odd one out
+- **On screen:** Two phones show Sam’s statements. One player is deciding and the other has locked in a vote.
 - **Plays:** normal version only
 - **Line:** Now everyone except Sam taps the statement they think is the lie. [whispers] Watch that poker face for the tiniest suspicious twitch.
 
 ### id: voting_lies
 
-- **On screen:** Two phones, each asking which statement is the odd one out
+- **On screen:** Two phones show Sam’s statements. One player is deciding and the other has locked in a vote.
 - **Plays:** Two Lies and a Truth version only
 - **Line:** Now everyone except Sam taps the statement they think is true. [whispers] Keep an eye on that face; it's suspiciously calm.
 
@@ -391,13 +391,13 @@ Mode: `self`
 
 ### id: voting
 
-- **On screen:** Two phones, each asking which statement is the odd one out
+- **On screen:** Two phones show Sam’s statements. One player is deciding and the other has locked in a vote.
 - **Plays:** normal version only
 - **Line:** Now everyone except Sam taps the statement they think is the lie. [whispers] Watch that poker face for the tiniest suspicious twitch.
 
 ### id: voting_lies
 
-- **On screen:** Two phones, each asking which statement is the odd one out
+- **On screen:** Two phones show Sam’s statements. One player is deciding and the other has locked in a vote.
 - **Plays:** Two Lies and a Truth version only
 - **Line:** Now everyone except Sam taps the statement they think is true. [whispers] Keep an eye on that face; it's suspiciously calm.
 
@@ -450,7 +450,7 @@ Mode: `virtual`
 
 ### id: pick
 
-- **On screen:** Two phones: pick your side, then predict the majority
+- **On screen:** One phone choosing and one locked in. Sam chooses late and predicts early.
 - **Plays:** always
 - **Line:** On your phone, choose your side, then guess what the majority picked. [mischievously] It's a personality test with actual points.
 
@@ -490,7 +490,7 @@ Mode: `self`
 
 ### id: pick
 
-- **On screen:** Two phones: pick your side, then predict the majority
+- **On screen:** One phone choosing and one locked in. Sam chooses late and predicts early.
 - **Plays:** always
 - **Line:** On your phone, choose your side, then guess what the majority picked. [mischievously] It's a personality test with actual points.
 

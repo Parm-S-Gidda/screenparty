@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "screenparty",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
+      "port": 3000
+    },
+    {
+      "name": "host-mock",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "OPENAI_API_KEY= ELEVENLABS_API_KEY= AI_PROVIDER_MOCK=1 HOST_JOKE_BUDGET_MS=2500 npx next start -p 3100"],
+      "port": 3100
+    }
+  ]
+}

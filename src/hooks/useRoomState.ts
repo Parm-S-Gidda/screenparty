@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { fetchRoomState } from "@/lib/gameClient";
 import type { RoomStateResponse } from "@/lib/game/types";
@@ -16,9 +16,9 @@ export function useRoomState(code: string, playerToken?: string) {
   const queued = useRef(false);
   // unique per hook instance so multiple panels in the same tab don't share
   // the same Supabase channel and trigger "cannot add callbacks after subscribe"
-  const instanceId = useRef(Math.random().toString(36).slice(2));
+  const instanceId = useId();
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async function refresh() {
     if (inflight.current) {
       queued.current = true;
       return;
@@ -30,7 +30,10 @@ export function useRoomState(code: string, playerToken?: string) {
       setError(null);
     } catch (err) {
       const status = (err as Error & { status?: number }).status;
-      if (status === 404 || status === 410) setGone(true);
+      if (status === 404 || status === 410 || status === 403 || status === 401) {
+        setState(null);
+        setGone(true);
+      }
       setError((err as Error).message);
     } finally {
       inflight.current = false;
@@ -42,52 +45,30 @@ export function useRoomState(code: string, playerToken?: string) {
   }, [code, playerToken]);
 
   const roomId = state?.room.id;
-  const sessionId = state?.session?.id;
-
   useEffect(() => {
-    void refresh();
+    const initial = setTimeout(refresh, 0);
     // polling fallback for missed realtime messages (and before IDs are known)
     const poll = setInterval(() => void refresh(), 5000);
-    return () => clearInterval(poll);
+    return () => { clearTimeout(initial); clearInterval(poll); };
   }, [refresh]);
 
   useEffect(() => {
-    if (!roomId || !sessionId) return;
+    if (!roomId) return;
     const supabase = createClient();
     const onChange = () => void refresh();
     const channel = supabase
-      .channel(`room:${roomId}:${instanceId.current}`)
+      .channel(`room:${roomId}:${instanceId}`)
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "rooms", filter: `id=eq.${roomId}` },
+        { event: "*", schema: "public", table: "room_signals", filter: `room_id=eq.${roomId}` },
         onChange
       )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "room_players", filter: `room_id=eq.${roomId}` },
-        onChange
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "game_sessions", filter: `room_id=eq.${roomId}` },
-        onChange
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "scores", filter: `session_id=eq.${sessionId}` },
-        onChange
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "buzzes", filter: `session_id=eq.${sessionId}` },
-        onChange
-      )
-      .subscribe();
+      .subscribe((status) => { if (status === "SUBSCRIBED") onChange(); });
 
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [roomId, sessionId, refresh]);
+  }, [roomId, instanceId, refresh]);
 
   return { state, error, gone, refresh };
 }

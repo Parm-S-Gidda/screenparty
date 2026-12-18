@@ -338,3 +338,45 @@ function arp(buf, chords, beatSec, vol, duty = 0.25) {
   echo(b, beat * 0.5, 0.2, 0.25);
   writeWav(b, "end-screen.wav", 0.8);
 }
+
+// ---------------------------------------------- start-game boot (after the music so its noise seed stays put)
+
+// "Start game": the cartridge scrapes down into the slot and seats with a chunky plastic clack
+{
+  const b = makeBuf(SR, 0.75);
+  note(b, { dur: 0.4, r: 0.03, wave: "noise", vol: 0.12, a: 0.05, s: 1, lp: 900, noiseHold: 3 });
+  note(b, { dur: 0.4, r: 0.03, freq: 90, freqEnd: 70, wave: "saw", vol: 0.06, lp: 500, a: 0.05, s: 1 });
+  note(b, { t: 0.45, dur: 0.012, r: 0.05, wave: "noise", vol: 0.5, a: 0.0005, d: 0.01, s: 1, lp: 3500 });
+  note(b, { t: 0.45, dur: 0.02, r: 0.12, freq: 160, freqEnd: 60, wave: "sine", vol: 0.7, a: 0.001, s: 1 });
+  note(b, { t: 0.5, dur: 0.008, r: 0.03, wave: "noise", vol: 0.25, a: 0.0005, d: 0.006, s: 1, lp: 2500 });
+  writeWav(b, "cart-insert.wav", 0.8);
+}
+
+// the CRT powers on: a thump, then the flyback whine rising into a hum
+{
+  const b = makeBuf(SR, 0.9);
+  note(b, { dur: 0.03, r: 0.15, freq: 70, freqEnd: 40, wave: "sine", vol: 0.6, a: 0.002, s: 1 });
+  note(b, { dur: 0.01, r: 0.04, wave: "noise", vol: 0.3, a: 0.001, d: 0.008, s: 1, lp: 2000 });
+  note(b, { t: 0.05, dur: 0.6, r: 0.2, freq: 4000, freqEnd: 9000, wave: "sine", vol: 0.05, a: 0.2, s: 1 });
+  note(b, { t: 0.05, dur: 0.6, r: 0.2, freq: 60, wave: "triangle", vol: 0.15, a: 0.15, s: 1 });
+  writeWav(b, "power-on.wav", 0.6);
+}
+
+// zoomed into the set: a burst of TV static that cuts out
+{
+  const b = makeBuf(SR, 0.7);
+  note(b, { dur: 0.55, r: 0.05, wave: "noise", vol: 0.35, a: 0.01, s: 1, lp: 6000 });
+  note(b, { dur: 0.55, r: 0.05, freq: 59.94, wave: "square", duty: 0.1, vol: 0.05, lp: 800, a: 0.01, s: 1 });
+  writeWav(b, "static.wav", 0.55);
+}
+
+// out of the static and into the lobby: a short console start-up jingle
+{
+  const b = makeBuf(SR, 1.1);
+  ["G5", "C6", "E6"].forEach((n, i) => note(b, { t: i * 0.08, dur: 0.07, r: 0.04, freq: hz(n), duty: 0.25, vol: 0.2, s: 0.8 }));
+  note(b, { t: 0.24, dur: 0.4, r: 0.3, freq: hz("G6"), duty: 0.5, vol: 0.18, vib: 0.006, vibDelay: 0.1, s: 0.7 });
+  note(b, { t: 0.24, dur: 0.4, r: 0.3, freq: hz("C4"), wave: "triangle", vol: 0.35, s: 0.8 });
+  bell(b, 0.24, hz("C7"), 0.1, 0.6);
+  echo(b, 0.1, 0.3, 0.4);
+  writeWav(b, "boot-chime.wav", 0.75);
+}

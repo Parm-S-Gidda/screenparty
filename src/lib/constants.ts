@@ -184,8 +184,6 @@ export const AUTO_SKIP_OPTIONS = [15, 30, 45] as const;
 // billing lands to make Virtual Host paid-only.
 export const AI_HOST_FREE_BETA = true;
 
-// PRD §8: teams are a paid feature ("Later"); free during beta like the AI host.
-export const TEAMS_FREE_BETA = true;
 
 export const TEAMS = [
   { id: "red", name: "Team Red", emoji: "🔴" },

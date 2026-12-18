@@ -540,7 +540,7 @@ export function NumSubmitPhone({
     setBusy(true);
     setError(null);
     try {
-      await sendAction(code, { type: "SUBMIT_NUM_EXAMPLE", text: example.trim() }, token);
+      await sendAction(code, { type: "SUBMIT_NUM_EXAMPLE", text: example.trim() }, token, state.session?.phaseId);
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
@@ -612,7 +612,7 @@ export function NumGuessPhone({
         const d = draft.current.next;
         draft.current.next = null;
         await Promise.all([
-          sendAction(code, { type: "DRAFT_NUM_GUESS", ...d }, token).catch(() => {}),
+          sendAction(code, { type: "DRAFT_NUM_GUESS", ...d }, token, state.session?.phaseId).catch(() => {}),
           new Promise((r) => setTimeout(r, 500)),
         ]);
       }
@@ -653,7 +653,7 @@ export function NumGuessPhone({
     setError(null);
     try {
       await draft.current.busy; // land the last draft first so it can't overwrite the flip
-      await sendAction(code, action, token);
+      await sendAction(code, action, token, state.session?.phaseId);
     } catch (e) {
       setError((e as Error).message);
     } finally {

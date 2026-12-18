@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 
 // framer-motion ease that moves in n hard steps (pixel animation, no tweening)
@@ -15,6 +16,13 @@ const TAIL_RECTS = TAIL.flatMap((row, y) =>
 // AI host captions as a pixel speech bubble at the bottom of the main screen
 // (PRD §18), tap to skip the voice line. The host stays an off-screen voice.
 export function CaptionBar({ caption, onSkip, label = "the host" }: { caption: string | null; onSkip: () => void; label?: string }) {
+  // Escape skips too (a TV remote or keyboard has no tap)
+  useEffect(() => {
+    if (!caption) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onSkip();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [caption, onSkip]);
   return (
     <AnimatePresence>
       {caption && (
@@ -25,7 +33,7 @@ export function CaptionBar({ caption, onSkip, label = "the host" }: { caption: s
           transition={{ duration: 0.16, ease: steps(4) }}
           className="fixed inset-x-0 bottom-8 z-40 flex justify-center px-6"
         >
-          <button onClick={onSkip} title="Skip voice line" className="relative max-w-3xl">
+          <button onClick={onSkip} title="Skip voice line (Esc)" aria-label={`${caption}. Skip host line`} className="relative max-w-3xl">
             {/* bubble */}
             <span className="panel panel-grain block px-7 py-4 text-left">
               <span className="font-hand text-xl leading-snug md:text-2xl" style={{ color: "var(--p-ink-4, #1a1626)" }}>
@@ -33,7 +41,7 @@ export function CaptionBar({ caption, onSkip, label = "the host" }: { caption: s
               </span>
               {/* Press Start: 12px on phones, 16px on the big screen */}
               <span className="font-score mt-2 block text-xs uppercase tracking-[0.2em] lg:text-base" style={{ color: "var(--p-cream-5)" }}>
-                {label} · tap to skip
+                {label} · tap or esc to skip
               </span>
             </span>
             {/* tail */}

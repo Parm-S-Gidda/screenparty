@@ -3,6 +3,7 @@
 // Fact Frenzy tutorial: one question played out with the real trivia screens.
 // Teams split the cast red/blue; self mode makes Marcus the player-host.
 
+import { useState } from "react";
 import { ATTEMPT_POINTS } from "@/lib/constants";
 import { HostController } from "@/components/screens/HostController";
 import type { PublicPayload } from "@/lib/game/types";
@@ -11,17 +12,16 @@ import { CAST, DemoPhone, DemoScreen, Finale, Phone, PhoneRow, TitleCard, demoSt
 const Q = { index: 0, text: "What is the largest planet in our solar system?", difficulty: "easy" };
 const ANSWER = "Jupiter";
 const TEAMS = { sam: "red", priya: "red", marcus: "blue", jules: "blue" } as const;
-const at = new Date().toISOString();
 
 export function TriviaTutorialScene({ scene, hostMode, settings }: SceneProps) {
+  const [at] = useState(() => new Date().toISOString());
   const teams = !!settings.teamsEnabled;
   const self = hostMode === "self";
   // the self-mode player-host runs the show instead of playing
   const cast = (self ? CAST.filter((p) => p.id !== "marcus") : CAST).map((p) => (teams ? { ...p, team: TEAMS[p.id as keyof typeof TEAMS] } : p));
-  const players = self ? [...cast, { ...CAST[2], isHost: true }] : cast;
-  const base = { gameType: "buzz_trivia" as const, hostMode, players, settings };
+  const base = { gameType: "buzz_trivia" as const, hostMode, players: cast, settings };
   const buzzed = (playerId: string, buzzOrder: number, attempt: number, extra: PublicPayload = {}) =>
-    demoState({ ...base, state: "PLAYER_BUZZED", currentPlayerId: playerId, payload: { question: Q, buzz: { playerId, buzzOrder, attempt, answerOpen: true }, ...extra } });
+    demoState({ ...base, state: "PLAYER_BUZZED", currentPlayerId: playerId, payload: { question: Q, buzz: { playerId, buzzOrder, attempt, answerOpen: true, openedAt: at }, ...extra } });
 
   // Sam buzzed first and missed (buzz line: Sam, Priya, Jules)
   const missFirst = { playerId: "sam", correct: false, points: 0, at };
@@ -63,7 +63,7 @@ export function TriviaTutorialScene({ scene, hostMode, settings }: SceneProps) {
       // Sam (red) missed; the steal skips red teammate Priya for blue Jules
       return <DemoScreen state={buzzed("jules", 3, 2, { lastResult: missFirst })} />;
     case "teams":
-      return <DemoScreen state={demoState({ ...base, state: "SCOREBOARD", scores: { priya: 100, jules: 75 } })} />;
+      return <DemoScreen state={demoState({ ...base, state: "SCOREBOARD", scores: { priya: ATTEMPT_POINTS[0], jules: ATTEMPT_POINTS[1] } })} />;
     case "timesup":
       return <DemoScreen state={demoState({ ...base, state: "SHOW_ANSWER", payload: { question: Q, answer: { text: ANSWER }, skipped: true } })} />;
     case "finale":
@@ -78,8 +78,8 @@ export function TriviaTutorialScene({ scene, hostMode, settings }: SceneProps) {
 function HostPhone({ state }: { state: ReturnType<typeof demoState> }) {
   return (
     <Phone owner={CAST[2]} className="w-[15.5rem]">
-      <div inert className="pointer-events-none w-[340px] px-4 py-6" style={{ zoom: 0.72 }}>
-        <HostController code="DEMO" state={state} demoPreview={{ index: Q.index, text: Q.text, answer: ANSWER }} />
+      <div inert className="pointer-events-none w-[440px] px-4 py-4" style={{ zoom: 0.55 }}>
+        <HostController code="DEMO" state={state} demoPreview={{ index: state.session!.questionIndex, text: Q.text, answer: ANSWER }} />
       </div>
     </Phone>
   );

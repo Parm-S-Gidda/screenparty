@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { sendAction } from "@/lib/gameClient";
+import { PhaseTimerBar } from "@/components/cartoon/TimerBar";
+import { TTAL_REVEAL_MS } from "@/lib/game/ttalProgress";
 import { LIMITS } from "@/lib/constants";
 import type { RoomStateResponse } from "@/lib/game/types";
 import { cn } from "@/lib/utils";
@@ -24,7 +26,10 @@ export function TtalStatementForm({
   token: string;
   state: RoomStateResponse;
 }) {
-  const twoLies = state.session?.settings.variation === "two_lies";
+  const session = state.session!;
+  const rounds = session.settings.rounds ?? 1;
+  const number = Math.floor(session.questionIndex / (session.questionCount / rounds)) + 1;
+  const twoLies = session.settings.variation === "two_lies";
   const [statements, setStatements] = useState(["", "", ""]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,6 +50,7 @@ export function TtalStatementForm({
     const submitted = new Set(state.ttal?.submittedPlayerIds ?? []);
     return (
       <div className="px-pop flex flex-col items-center gap-3 text-center">
+        <PhaseTimerBar state={state} />
         <p className="font-display text-3xl uppercase">You&apos;re in!</p>
         <p className="font-hand animate-pulse text-xl text-muted-foreground">
           Waiting for the others… {submitted.size} of {state.players.length} ready
@@ -53,7 +59,9 @@ export function TtalStatementForm({
     );
   }
 
-  const ready = statements.every((s) => s.trim().length >= 3);
+  const normalized = statements.map((s) => s.trim().replace(/\s+/g, " ").toLowerCase());
+  const complete = normalized.every((s) => s.length >= 3);
+  const ready = complete && new Set(normalized).size === 3;
 
   async function submit() {
     if (!ready || busy) return;
@@ -63,7 +71,8 @@ export function TtalStatementForm({
       await sendAction(
         code,
         { type: "SUBMIT_STATEMENTS", statements: statements.map((s) => s.trim()) },
-        token
+        token,
+        state.session?.phaseId,
       );
     } catch (err) {
       setError((err as Error).message);
@@ -72,51 +81,59 @@ export function TtalStatementForm({
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="font-display text-2xl uppercase tracking-wide">
-            {twoLies ? "Two lies and a truth" : "Two truths and a lie"}
-          </p>
-          <p className="font-hand text-lg text-muted-foreground">
-            {twoLies
-              ? "Write one truth and two lies, they'll be shuffled before anyone sees them."
-              : "Write two truths and one lie, they'll be shuffled before anyone sees them."}
-          </p>
-        </div>
+    <div className="flex w-full flex-col gap-3">
+      <PhaseTimerBar state={state} />
+      <div>
+        <p className="font-display text-xl">
+          Round {number} of {rounds} · {twoLies ? "Hide the truth" : "Hide the lie"}
+        </p>
+        <p className="font-hand text-base text-muted-foreground">
+          Write about yourself. We’ll shuffle all three.
+        </p>
       </div>
 
       {slots.map((slot, i) => (
         <div key={i} className="flex flex-col gap-1">
-          <span
-            className="font-score self-start px-2 py-0.5 text-xs uppercase tracking-[0.2em]"
-            style={
-              slot.odd
-                ? { background: "var(--mustard)", color: "var(--ink)" }
-                : { background: "var(--teal)", color: "var(--cream)" }
-            }
-          >
-            {slot.label}
-          </span>
+          <div className="flex items-center justify-between">
+            <label
+              htmlFor={`story-${i}`}
+              className="font-score self-start px-2 py-0.5 text-xs uppercase tracking-[0.2em]"
+              style={
+                slot.odd
+                  ? { background: "var(--mustard)", color: "var(--ink)" }
+                  : { background: "var(--teal)", color: "var(--ink)" }
+              }
+            >
+              {slot.label}
+            </label>
+            <span className="font-score text-xs tabular-nums text-muted-foreground">
+              {statements[i].length}/{LIMITS.statementMaxLength}
+            </span>
+          </div>
           <textarea
+            id={`story-${i}`}
+            disabled={busy}
+            aria-describedby="statement-help"
             value={statements[i]}
             onChange={(e) => {
               const next = [...statements];
               next[i] = e.target.value;
+              setError(null);
               setStatements(next);
             }}
             maxLength={LIMITS.statementMaxLength}
             rows={2}
             placeholder={slot.hint}
-            className="panel-paper font-hand w-full resize-none bg-card p-3 text-xl leading-snug outline-none placeholder:opacity-40"
+            className="panel-paper font-hand w-full resize-none bg-card p-2 text-lg leading-snug text-[var(--ink)] placeholder:text-[var(--ink-body)] focus-visible:outline-4 focus-visible:outline-[var(--mustard)]"
           />
-          <p className="font-score text-right text-xs tabular-nums text-muted-foreground">
-            {statements[i].length}/{LIMITS.statementMaxLength}
-          </p>
         </div>
       ))}
-
-      {error && <p className="text-center text-sm text-destructive">{error}</p>}
+      <p id="statement-help" role="status" className="font-hand text-center text-base">
+        {error ??
+          (complete && !ready
+            ? "Make each statement different."
+            : "3–140 characters each · +50 per player fooled")}
+      </p>
       <Button size="lg" className="h-14 text-lg font-bold" disabled={!ready || busy} onClick={submit}>
         {busy ? "Sending…" : "Lock them in"}
       </Button>
@@ -153,29 +170,15 @@ export function TtalVotePanel({
 
   const isSubject = state.me?.playerId === round.subjectId;
 
-  if (isSubject) {
-    return (
-      <div className="flex flex-col items-center gap-3 text-center">
-        <motion.p
-          animate={{ scale: [1, 1.05, 1] }}
-          transition={{ repeat: Infinity, duration: 1.4 }}
-          className="font-display text-3xl uppercase"
-        >
-          All eyes on you
-        </motion.p>
-        <p className="font-hand text-xl text-muted-foreground">
-          Everyone&apos;s trying to spot your {oddLabel(state)}. Keep a straight face!
-        </p>
-      </div>
-    );
-  }
+  const subject = state.players.find((p) => p.id === round.subjectId);
+  const count = `${state.ttal?.votesIn ?? 0} of ${state.ttal?.votersNeeded ?? 0} votes in`;
 
   async function vote(statementId: string) {
     if (busy || myVote) return;
     setBusy(true);
     setError(null);
     try {
-      await sendAction(code, { type: "CAST_VOTE", statementId }, token);
+      await sendAction(code, { type: "CAST_VOTE", statementId }, token, state.session?.phaseId);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -184,37 +187,57 @@ export function TtalVotePanel({
   }
 
   return (
-    <div ref={listRef} className="flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <p className="font-display text-2xl uppercase tracking-wide">
-          Which one is the {oddLabel(state)}?
+    <div ref={listRef} className="flex w-full min-w-0 flex-col gap-3">
+      <PhaseTimerBar state={state} />
+      <div className="text-center">
+        <p className="font-display text-2xl [overflow-wrap:anywhere]">
+          {isSubject ? "All eyes on you" : `${subject?.username} · Find the ${oddLabel(state)}`}
+        </p>
+        <p className="font-hand text-base">
+          {isSubject
+            ? session.hostMode === "self"
+              ? "Read all three aloud. Keep a straight face!"
+              : "Keep a straight face!"
+            : "Tap once to vote · 100 points if correct"}
         </p>
       </div>
       {round.statements.map((s, i) => (
         <button
           key={s.id}
           data-stmt={s.id}
-          disabled={busy || Boolean(myVote)}
+          disabled={isSubject || busy || Boolean(myVote)}
           onClick={() => vote(s.id)}
           className={cn(
-            "panel-paper flex items-center gap-3 p-4 text-left active:translate-y-1",
-            myVote === s.id && "px-pop"
+            "panel-paper flex min-h-14 min-w-0 items-center gap-3 p-3 text-left enabled:active:translate-y-1",
+            myVote === s.id && "px-pop",
           )}
           // opaque palette dim for the statements you didn't pick
-          style={{ background: myVote === s.id ? "var(--mustard)" : myVote ? "var(--p-cream-3)" : "var(--cream)" }}
+          style={{
+            background: myVote === s.id ? "var(--mustard)" : myVote ? "var(--p-cream-3)" : "var(--cream)",
+          }}
         >
-          <LetterChip letter={LETTERS[i]} className="h-9 w-9 text-lg" style={{ background: "var(--teal)", color: "var(--cream)" }} />
-          <span className="font-hand text-xl leading-snug" style={{ color: "var(--ink)" }}>
+          <LetterChip
+            letter={LETTERS[i]}
+            className="h-9 w-9 text-lg"
+            style={{ background: "var(--teal)", color: "var(--ink)" }}
+          />
+          <span
+            className="font-hand min-w-0 text-lg leading-snug [overflow-wrap:anywhere]"
+            style={{ color: "var(--ink)" }}
+          >
             {s.text}
           </span>
         </button>
       ))}
-      {myVote && (
-        <p className="font-hand animate-pulse text-center text-lg text-muted-foreground">
-          Vote locked in, waiting for the others…
+      <p role="status" className="font-hand text-center text-lg">
+        {myVote && `Vote locked · ${LETTERS[round.statements.findIndex((s) => s.id === myVote)]} ✓ · `}
+        {count}
+      </p>
+      {error && (
+        <p role="alert" className="font-hand text-center text-lg text-destructive">
+          {error}
         </p>
       )}
-      {error && <p className="font-hand text-center text-lg text-destructive">{error}</p>}
     </div>
   );
 }
@@ -235,12 +258,14 @@ export function TtalHostControls({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function act(action: { type: "REVEAL_ROUND" | "SHOW_SCOREBOARD" | "NEXT_ROUND" }) {
+  async function act(action: {
+    type: "FORCE_COLLECT_DONE" | "REVEAL_ROUND" | "SHOW_SCOREBOARD" | "NEXT_ROUND";
+  }) {
     if (busy) return;
     setBusy(true);
     setError(null);
     try {
-      await sendAction(code, action, token);
+      await sendAction(code, action, token, state.session?.phaseId);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -249,72 +274,92 @@ export function TtalHostControls({
   }
 
   let button: React.ReactNode = null;
-  if (session.state === "VOTING" && (state.ttal?.votesIn ?? 0) > 0) {
-    const allIn = (state.ttal?.votesIn ?? 0) >= (state.ttal?.votersNeeded ?? Infinity);
-    // the server reveals on its own once every vote is in
-    if (!allIn) {
-      button = (
-        <Button variant="outline" className="min-h-11 text-base" disabled={busy} onClick={() => act({ type: "REVEAL_ROUND" })}>
-          Reveal now ({state.ttal?.votesIn} of {state.ttal?.votersNeeded} votes in)
-        </Button>
-      );
-    }
-  } else if (session.state === "REVEAL") {
-    const isLast = session.questionIndex + 1 >= session.questionCount;
+  if (session.state === "COLLECTING" && state.me?.hasSubmitted) {
     button = (
-      <Button size="lg" className="min-h-11 font-bold" disabled={busy} onClick={() => act({ type: "SHOW_SCOREBOARD" })}>
+      <Button
+        variant="outline"
+        className="min-h-11"
+        disabled={busy}
+        onClick={() => act({ type: "FORCE_COLLECT_DONE" })}
+      >
+        Finish writing · Skip late writers
+      </Button>
+    );
+  } else if (session.state === "VOTING") {
+    button = (
+      <Button
+        variant="outline"
+        className="min-h-11 text-base"
+        disabled={busy}
+        onClick={() => act({ type: "REVEAL_ROUND" })}
+      >
+        Reveal now
+      </Button>
+    );
+  } else if (session.state === "REVEAL") {
+    const isLast = state.ttal?.next === "final";
+    button = (
+      <Button
+        size="lg"
+        className="min-h-11 font-bold"
+        disabled={busy}
+        onClick={() => act({ type: "SHOW_SCOREBOARD" })}
+      >
         {isLast ? "Final results" : "Show scoreboard"}
       </Button>
     );
   } else if (session.state === "SCOREBOARD") {
     button = (
-      <Button size="lg" className="min-h-11 font-bold" disabled={busy} onClick={() => act({ type: "NEXT_ROUND" })}>
-        Next round!
+      <Button
+        size="lg"
+        className="min-h-11 font-bold"
+        disabled={busy}
+        onClick={() => act({ type: "NEXT_ROUND" })}
+      >
+        {state.ttal?.next === "player"
+          ? "Next player"
+          : state.ttal?.next === "final"
+            ? "Final results"
+            : "Next round!"}
       </Button>
     );
   }
-  if (!button) return null;
+  const unveiled = useUnveilDone(state);
+  if (!button || (session.state === "REVEAL" && !unveiled)) return null;
 
-  const section = (
-    <div className="mt-8 flex flex-col items-center gap-2">
+  return (
+    <div className="mt-4 flex flex-col items-center gap-2">
       <p className="font-score text-xs uppercase tracking-[0.3em] text-[var(--cream-muted)]">host controls</p>
       {button}
       {error && <p className="font-hand text-center text-lg text-destructive">{error}</p>}
     </div>
   );
-  // during REVEAL the whole section stays hidden until the unveil has played
-  // (the reveal panel above already shows the "eyes on the big screen" hold)
-  return session.state === "REVEAL" ? <HoldForUnveil>{section}</HoldForUnveil> : section;
 }
 
-// How long the main screen's staged unveil takes: 900ms first beat + 6 more
-// 1200ms beats (voters + badge for 3 statements), then ~2s of points raining
-// into the subject's avatar. Phones sit on their hands until it's over.
-const UNVEIL_MS = 10_000;
-
-function useUnveilDone(): boolean {
-  const [done, setDone] = useState(false);
+// Use the server reveal time so a refresh never restarts the suspense.
+function useUnveilDone(state: RoomStateResponse) {
+  const reveal = state.session?.payload.ttalReveal;
+  const opened = reveal?.openedAt;
+  const [finished, setFinished] = useState<string>();
   useEffect(() => {
-    const timer = setTimeout(() => setDone(true), UNVEIL_MS);
+    if (!opened) return;
+    const timer = setTimeout(() => setFinished(opened), Date.parse(opened) + TTAL_REVEAL_MS - Date.now());
     return () => clearTimeout(timer);
-  }, []);
-  return done;
-}
-
-function HoldForUnveil({ children }: { children: React.ReactNode }) {
-  const unveiled = useUnveilDone();
-  return unveiled ? <>{children}</> : null;
+  }, [opened]);
+  return !opened || finished === opened || state.session?.payload.skipped;
 }
 
 // Phone: your round result, held back until the main screen's staged unveil
 // has finished, so nobody's phone spoils the reveal.
 export function TtalRevealPanel({ state }: { state: RoomStateResponse }) {
-  const unveiled = useUnveilDone();
+  const unveiled = useUnveilDone(state);
   const session = state.session!;
   const round = session.payload.ttalRound;
   const reveal = session.payload.ttalReveal;
   if (!round || !reveal) return null;
 
+  if (session.payload.skipped)
+    return <p className="font-display text-center text-2xl">Player left · No points</p>;
   if (!unveiled) {
     return (
       <div className="flex flex-col items-center gap-3 text-center">
@@ -325,20 +370,21 @@ export function TtalRevealPanel({ state }: { state: RoomStateResponse }) {
         >
           The truth comes out…
         </motion.p>
-        <p className="font-hand animate-pulse text-xl text-muted-foreground">
-          Eyes on the big screen!
-        </p>
+        <p className="font-hand animate-pulse text-xl text-muted-foreground">Eyes on the big screen!</p>
       </div>
     );
   }
 
   const me = state.me?.playerId;
   const isSubject = me === round.subjectId;
+  const picked = reveal.votes.find((v) => v.voterId === me);
   const oddText = round.statements.find((s) => s.id === reveal.oddStatementId)?.text;
 
   return (
     <div className="px-pop flex flex-col items-center gap-4 text-center">
-      {isSubject ? (
+      {!reveal.votes.length ? (
+        <p className="font-display text-2xl">No votes · No points</p>
+      ) : isSubject ? (
         reveal.subjectPoints > 0 ? (
           <p className="font-display text-3xl uppercase" style={{ color: "var(--mustard)" }}>
             You fooled {reveal.fooledVoterIds.length}! +{reveal.subjectPoints}
@@ -353,13 +399,18 @@ export function TtalRevealPanel({ state }: { state: RoomStateResponse }) {
           You caught the {oddLabel(state)}! +{reveal.guesserPoints}
         </p>
       ) : reveal.fooledVoterIds.includes(me ?? "") ? (
-        <p className="font-display text-3xl uppercase text-destructive">Fooled!</p>
+        <p className="font-display text-2xl" style={{ color: "var(--p-tomato-2)" }}>
+          Fooled! You picked {LETTERS[round.statements.findIndex((s) => s.id === picked?.statementId)]}
+        </p>
       ) : (
         <p className="font-hand text-xl text-muted-foreground">No vote this round</p>
       )}
-      <div className="panel-paper px-5 py-3" style={{ background: "var(--mustard)" }}>
+      <div
+        className="panel-paper max-w-full px-5 py-3 [overflow-wrap:anywhere]"
+        style={{ background: "var(--mustard)" }}
+      >
         <p className="font-score text-xs uppercase tracking-[0.25em]" style={{ color: "var(--p-tomato-5)" }}>
-          the {oddLabel(state)}
+          {LETTERS[round.statements.findIndex((s) => s.id === reveal.oddStatementId)]} · the {oddLabel(state)}
         </p>
         <p className="font-hand text-2xl leading-snug" style={{ color: "var(--ink)" }}>
           {oddText}

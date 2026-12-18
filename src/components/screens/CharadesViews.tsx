@@ -188,7 +188,7 @@ export function CharadesGuessPhone({
     setGuess("");
     setLast(g);
     try {
-      await sendAction(code, { type: "SUBMIT_CHARADES_GUESS", text: g }, token);
+      await sendAction(code, { type: "SUBMIT_CHARADES_GUESS", text: g }, token, state.session?.phaseId);
     } finally {
       setBusy(false);
     }

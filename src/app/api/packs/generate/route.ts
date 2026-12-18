@@ -126,6 +126,14 @@ export async function POST(request: NextRequest) {
     .insert(questions.map((q) => ({ pack_id: pack.id, ...q })));
   if (qErr) return err(500, qErr.message);
 
+  // one generated pack per host: the new one replaces the last (games copy their questions at start)
+  await admin
+    .from("custom_packs")
+    .delete()
+    .eq("host_user_id", user.id)
+    .like("description", "AI-generated:%")
+    .neq("id", pack.id);
+
   await trackUsage(admin, user.id, "ai_pack_gen", 1);
 
   return Response.json({

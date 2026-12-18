@@ -39,3 +39,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# voice-audit.ts staging, backups (rollback) and auditions
+/.voice-staging/
+/.voice-backup/
+/.voice-audition/
+
+# Playwright MCP scratch output (console logs, page snapshots)
+/.playwright-mcp/

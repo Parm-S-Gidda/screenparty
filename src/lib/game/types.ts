@@ -50,7 +50,6 @@ export type GameSettings = {
   maxRetries: number;
   strictness: "normal";
   maxPlayers: number;
-  hostPersonality?: "pro" | "neutral" | "comedian" | "unhinged";
   // play the how-to-play tutorial before round 1 (absent on old rooms = on)
   tutorial?: boolean;
   // AI theme (paid): the host's topic and the generated rows, shaped like the
@@ -60,6 +59,7 @@ export type GameSettings = {
   // two truths and a lie
   variation?: "two_truths" | "two_lies";
   subjectOrder?: string[];
+  ttalPoints?: { correctGuess: number; perFooled: number };
   rounds?: number;
   collectingSeconds?: number;
   // majority would you rather
@@ -92,7 +92,8 @@ export type PublicPayload = {
   // ── buzz trivia ────────────────────────────────────────────────────────────
   question?: { index: number; text: string; difficulty: string };
   answer?: { text: string };
-  buzz?: { playerId: string; buzzOrder: number; attempt: number; answerOpen?: boolean };
+  buzz?: { playerId: string; buzzOrder: number; attempt: number; answerOpen?: boolean; openedAt?: string };
+  results?: NonNullable<PublicPayload["lastResult"]>[];
   lastResult?: {
     playerId: string;
     correct: boolean;
@@ -102,6 +103,7 @@ export type PublicPayload = {
     judgedBy?: string;
   };
   podium?: PodiumEntry[];
+  endedByHost?: boolean; // GAME_OVER because the owner ended it: no podium
   finalStandings?: {
     playerId: string;
     username: string;
@@ -121,7 +123,8 @@ export type PublicPayload = {
     votingOpenedAt: string;
   };
   ttalReveal?: {
-    oddStatementId: string;
+    openedAt?: string;
+    oddStatementId: string | null;
     votes: { voterId: string; statementId: string }[];
     correctVoterIds: string[];
     fooledVoterIds: string[];
@@ -129,7 +132,7 @@ export type PublicPayload = {
     guesserPoints: number;
   };
   // ── majority would you rather ──────────────────────────────────────────────
-  wyrRound?: { optionA: string; optionB: string; openedAt: string };
+  wyrRound?: { optionA: string; optionB: string; points?: number; openedAt: string };
   wyrReveal?: {
     countA: number;
     countB: number;
@@ -270,7 +273,7 @@ export type GameAction =
   | { type: "SELECT_HOST"; playerId: string }
   | { type: "START_GAME" }
   | { type: "DISPLAY_QUESTION" }
-  | { type: "BUZZ_IN" }
+  | { type: "BUZZ_IN"; questionIndex?: number }
   | { type: "MARK_CORRECT" }
   | { type: "MARK_INCORRECT" }
   | { type: "OPEN_ANSWER" }
@@ -332,6 +335,9 @@ export type RoomStateResponse = {
     gameType: GameType;
     state: SessionState;
     hostMode: "self" | "virtual";
+    // Virtual Host commentary level (owner-controlled, changeable mid-game)
+    hostStyle?: "friendly" | "teasing" | "off";
+    phaseId?: string;
     questionIndex: number;
     questionCount: number;
     currentPlayerId: string | null;
@@ -353,7 +359,7 @@ export type RoomStateResponse = {
   } | null;
   scores: { playerId: string; score: number }[];
   buzzes: { playerId: string; buzzOrder: number; usedAttempt: boolean }[];
-  ttal: { submittedPlayerIds: string[]; votesIn: number; votersNeeded: number } | null;
+  ttal: { submittedPlayerIds: string[]; votesIn: number; votersNeeded: number; waitingIds?: string[]; next?: "player" | "round" | "final" } | null;
   wyr: { submittedPlayerIds: string[] } | null;
   mlt: { submittedVoterIds: string[] } | null;
   hol: { submittedVoterIds: string[] } | null;
@@ -367,12 +373,16 @@ export type RoomStateResponse = {
     kicked: boolean;
     buzzOrder: number | null;
     hasSubmitted?: boolean;
+    wyrBallot?: { choice: "a" | "b"; prediction: "a" | "b" };
     myVoteStatementId?: string | null;
     myMltVoteTarget?: string | null;
     myHolVote?: "higher" | "lower" | null;
+    isGtpAuthor?: boolean;
     myGtpGuess?: string | null;
     myTankInvestment?: boolean | null;
     charadesWord?: string | null;
     myNumAssignment?: number | null;
+    // private: this player asked the host not to tease them
+    teaseOptOut?: boolean;
   } | null;
 };

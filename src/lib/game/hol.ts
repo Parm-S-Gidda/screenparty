@@ -33,10 +33,6 @@ export async function applyHolAction(ctx: Ctx, action: GameAction): Promise<void
       return handleShowScoreboard(ctx);
     case "NEXT_ROUND":
       return handleNextRound(ctx);
-    case "END_GAME":
-      if (ctx.actor.kind !== "account_host")
-        throw new GameError(403, "Only the room owner can do that");
-      return endGame(ctx);
     default:
       throw new GameError(400, `${action.type} isn't part of this game`);
   }
@@ -141,12 +137,13 @@ async function handleForceReveal(ctx: Ctx) {
 }
 
 async function revealRound(ctx: Ctx) {
-  const { data: claimed } = await ctx.admin
+  const { data: claimed, error: claimError } = await ctx.admin
     .from("game_sessions")
     .update({ current_state: "HOL_REVEAL", updated_at: new Date().toISOString() })
     .eq("id", ctx.session.id)
-    .eq("current_state", "HOL_VOTING")
+    .eq("phase_id", ctx.session.phase_id)
     .select("id");
+  if (claimError) throw new GameError(500, claimError.message);
   if (!claimed || claimed.length === 0) return;
 
   const index = ctx.session.current_question_index;

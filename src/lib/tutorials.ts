@@ -62,7 +62,7 @@ export const TUTORIALS: Record<string, Record<TutorialHostMode, TutorialStep[]>>
     virtual: [
       { id: "welcome", scene: "welcome", line: "[excited] Welcome to Fact Frenzy! Before the real game, here's a rapid-fire tutorial to warm up your thumbs and questionable trivia knowledge." },
       { id: "question", scene: "question", line: "First, a trivia question appears on the big screen and your phone becomes a buzzer. Read quickly, then pounce like a caffeinated cat." },
-      { id: "buzz", scene: "buzz", line: "Priya buzzed first, so Priya answers first; everyone else who buzzed queues up in order. Patience, eager geniuses." },
+      { id: "buzz", scene: "buzz", when: s => !!s.retriesEnabled, line: "Priya buzzed first, so Priya answers first; everyone else who buzzed queues up in order. Patience, eager geniuses." },
       { id: "answer", scene: "answer", line: "Priya types an answer on the phone, and I'll judge it; tiny typos are fine. I grade knowledge, not thumbs." },
       { id: "points", scene: "points", line: "Jupiter is right, and the first correct try earns a hundred points. A wrong answer loses its current value, but your score can't drop below zero." },
       { id: "retries", scene: "retries", when: (s) => !!s.retriesEnabled && !s.teamsEnabled, line: "[mischievously] With retries on, a miss passes to the next buzzer. The prize shrinks to seventy five, fifty, twenty five, then ten points." },
@@ -74,7 +74,7 @@ export const TUTORIALS: Record<string, Record<TutorialHostMode, TutorialStep[]>>
     self: [
       { id: "welcome", scene: "welcome", line: "Welcome to Fact Frenzy! Here's a quick how-to before the real game, and remember, your host has the answers, so flatter them responsibly." },
       { id: "question", scene: "question", line: "First, a trivia question appears on the big screen and your phone becomes a buzzer. Read quickly, then pounce like a caffeinated cat." },
-      { id: "buzz", scene: "buzz", line: "Priya buzzed first, so Priya answers first; everyone else who buzzed queues up in order. Patience, eager geniuses." },
+      { id: "buzz", scene: "buzz", when: s => !!s.retriesEnabled, line: "Priya buzzed first, so Priya answers first; everyone else who buzzed queues up in order. Patience, eager geniuses." },
       { id: "answer", scene: "answer", line: "Priya answers out loud while the lobby's chosen host sees the answer on their phone and taps Correct or Wrong. No pressure!" },
       { id: "points", scene: "points", line: "Jupiter is right, and the first correct try earns a hundred points. A wrong answer loses its current value, but your score can't drop below zero." },
       { id: "retries", scene: "retries", when: (s) => !!s.retriesEnabled && !s.teamsEnabled, line: "[mischievously] With retries on, a miss passes to the next buzzer. The prize shrinks to seventy five, fifty, twenty five, then ten points." },

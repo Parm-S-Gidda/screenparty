@@ -1,11 +1,10 @@
-import { NextRequest } from "next/server";
+import { NextRequest, after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { GameError } from "@/lib/game/engine";
 import { errorResponse, generateRoomCode } from "@/lib/game/roomService";
 import {
   AI_HOST_FREE_BETA,
-  TEAMS_FREE_BETA,
   LIMITS,
   QUESTION_COUNT_OPTIONS,
   AUTO_SKIP_OPTIONS,
@@ -18,11 +17,13 @@ import {
 import { rateLimit } from "@/lib/rateLimit";
 import { getUsage, trackUsage } from "@/lib/ai/usage";
 import { openAiConfigured } from "@/lib/ai/openai";
+import { cleanupHostData } from "@/lib/ai/voice";
+import { hostStyleFrom } from "@/lib/ai/hostRules";
 import { AI_THEME_GAMES, generateGameContent } from "@/lib/ai/gameContent";
 import { containsBlockedWord } from "@/lib/moderation";
 import type { GameSettings } from "@/lib/game/types";
 import { GAMES } from "@/lib/games";
-import { clampMaxPlayers } from "@/lib/playerRange";
+import { clampMaxPlayers, gamePlayerCap } from "@/lib/playerRange";
 
 // The host owns this store pack and it has content for this game.
 async function ownsPackWith(admin: ReturnType<typeof createAdminClient>, userId: string, packId: string, gameType: string) {
@@ -89,13 +90,22 @@ export async function POST(request: NextRequest) {
       }
 
       questionCount = Number(body.questionCount);
-      if (!QUESTION_COUNT_OPTIONS.includes(questionCount as 5))
+      if (!Number.isInteger(questionCount) || questionCount < 1)
         throw new GameError(400, "Invalid question count");
       if (questionCount > tierLimits.maxQuestions)
         throw new GameError(403, "Question count exceeds your plan");
+      const table = packSource === "custom" ? "custom_pack_questions" : packSource === "store" ? "store_pack_items" : "pack_questions";
+      let inventory = admin.from(table).select("id", { count: "exact", head: true }).eq("pack_id", packId);
+      if (packSource === "store") inventory = inventory.eq("game_type", gameType);
+      const { count, error } = await inventory;
+      if (error || count === null) throw new GameError(500, "Could not check pack size");
+      if (questionCount > count) throw new GameError(400, `This pack only has ${count} questions`);
     } else if (gameType === "wyr" || gameType === "mlt" || gameType === "gtp") {
       questionCount = Number(body.questionCount) || 10;
-      if (!QUESTION_COUNT_OPTIONS.includes(questionCount as 5))
+      const validCount = gameType === "wyr" && body.storePackId
+        ? Number.isInteger(questionCount) && questionCount > 0
+        : QUESTION_COUNT_OPTIONS.includes(questionCount as 5);
+      if (!validCount)
         throw new GameError(400, "Invalid question count");
       if (questionCount > tierLimits.maxQuestions)
         throw new GameError(403, "Question count exceeds your plan");
@@ -125,9 +135,6 @@ export async function POST(request: NextRequest) {
         throw new GameError(403, "You've used all your AI-hosted games this month");
     }
 
-    const difficulty = ["easy", "medium", "hard", "mixed"].includes(body.difficulty)
-      ? body.difficulty
-      : "mixed";
     const autoSkipSeconds = AUTO_SKIP_OPTIONS.includes(Number(body.autoSkipSeconds) as 15)
       ? Number(body.autoSkipSeconds)
       : 30;
@@ -136,20 +143,21 @@ export async function POST(request: NextRequest) {
       packId,
       packSource: body.packSource === "custom" || body.packSource === "store" ? body.packSource : "builtin",
       questionCount,
-      difficulty,
+      // difficulty and teams were taken out of setup: every game draws all difficulties, solo play
+      difficulty: "mixed",
       hostMode,
       // an AI-hosted game has no human to skip a dead question, so auto skip
       // is always on in virtual mode
       autoSkip: hostMode === "virtual" ? true : Boolean(body.autoSkip),
       autoSkipSeconds,
       retriesEnabled: body.retriesEnabled !== false,
-      maxRetries: Math.min(Math.max(Number(body.maxRetries) || 3, 1), LIMITS.maxRetriesCap),
+      maxRetries: Math.min(Math.max(Math.floor(Number(body.maxRetries)) || 3, 2), LIMITS.maxRetriesCap),
       strictness: "normal",
       // host-chosen cap, never above the plan (join enforces it per room)
       maxPlayers: clampMaxPlayers(
         body.maxPlayers,
-        GAMES.find((g) => g.gameType === gameType)?.minPlayers ?? 1,
-        tierLimits.maxPlayers,
+        gameType === "buzz_trivia" && hostMode === "self" ? 2 : GAMES.find((g) => g.gameType === gameType)?.minPlayers ?? 1,
+        gamePlayerCap(gameType, tierLimits.maxPlayers),
       ),
       variation:
         gameType === "ttal" ? (body.variation === "two_lies" ? "two_lies" : "two_truths") : undefined,
@@ -165,16 +173,9 @@ export async function POST(request: NextRequest) {
             ? Number(body.collectingSeconds)
             : TTAL_DEFAULT_COLLECT_SECONDS
           : undefined,
-      teamsEnabled: gameType !== "ttal" && Boolean(body.teamsEnabled),
+      teamsEnabled: false,
       tutorial: body.tutorial !== false,
-      hostPersonality:
-        hostMode === "virtual" &&
-        ["pro", "neutral", "comedian", "unhinged"].includes(body.hostPersonality)
-          ? body.hostPersonality
-          : undefined,
     };
-    if (settings.teamsEnabled && tier === "free" && !TEAMS_FREE_BETA)
-      throw new GameError(403, "Team mode requires a paid plan");
 
     // store pack: its rows for this game go first in the pool (trivia reads
     // them straight from the pack via packSource "store" instead)
@@ -182,11 +183,14 @@ export async function POST(request: NextRequest) {
     if (storePackId && gameType !== "buzz_trivia") {
       if (!(await ownsPackWith(admin, user.id, storePackId, gameType)))
         throw new GameError(403, "You don't own that pack");
-      const { data: items } = await admin
+      const { data: items, error: itemError } = await admin
         .from("store_pack_items")
         .select("data")
         .eq("pack_id", storePackId)
         .eq("game_type", gameType);
+      if (itemError) throw new GameError(500, "Could not load the selected pack");
+      if (gameType === "wyr" && (items?.length ?? 0) < questionCount)
+        throw new GameError(400, "Choose fewer rounds for this pack");
       settings.storePackId = storePackId;
       settings.aiPool = (items ?? []).map((i) => i.data);
     }
@@ -194,6 +198,8 @@ export async function POST(request: NextRequest) {
     // AI theme (paid only, counts against the monthly AI pack allowance):
     // generate the round content up front so the game starts instantly
     const aiTopic = String(body.aiTopic ?? "").trim().slice(0, 100);
+    if (gameType === "wyr" && aiTopic && storePackId)
+      throw new GameError(400, "Choose either a pack or a generated theme");
     if (aiTopic && AI_THEME_GAMES.includes(gameType)) {
       if (tierLimits.aiPackGenPerMonth === 0) throw new GameError(403, "AI themes need a paid plan");
       if ((await getUsage(admin, user.id, "ai_pack_gen")) >= tierLimits.aiPackGenPerMonth)
@@ -207,6 +213,8 @@ export async function POST(request: NextRequest) {
         : questionCount;
       const pool = await generateGameContent(gameType, aiTopic, want);
       if (pool.length === 0) throw new GameError(502, "The AI couldn't write that theme, try again or tweak it");
+      if (gameType === "wyr" && pool.length < want)
+        throw new GameError(502, "The AI returned too few dilemmas. Try a shorter game.");
       settings.aiTopic = aiTopic;
       settings.aiPool = [...(settings.aiPool ?? []), ...pool];
     }
@@ -234,11 +242,14 @@ export async function POST(request: NextRequest) {
       room_id: room.id,
       game_type: gameType,
       host_mode: hostMode,
+      host_style: hostStyleFrom(body.hostStyle),
       current_state: "LOBBY",
       settings,
     });
     if (sessionError) throw new GameError(500, sessionError.message);
     if (settings.aiTopic) await trackUsage(admin, user.id, "ai_pack_gen", 1);
+    // retention: expired personal voice clips and finished rooms' host memory
+    after(() => cleanupHostData(admin).catch((e) => console.error("host cleanup failed", e)));
 
     return Response.json({ roomId: room.id, code: room.room_code });
   } catch (err) {

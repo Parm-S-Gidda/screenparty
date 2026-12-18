@@ -38,11 +38,11 @@ export const GAMES: PublicGame[] = [
     shortDescription:
       "Phones become buzzers. Buzz in first, answer correctly, and capitalise when someone else misses.",
     longDescription:
-      "Fact Frenzy is a buzz-in trivia game where speed matters as much as knowledge. The question appears on the big screen and everyone races to buzz in from their phone. First correct answer takes full points. Miss it and the other players get a chance to steal. The Virtual Host can read every question out loud and react to the room, so the host can play too.",
+      "Fact Frenzy is a buzz-in trivia game where speed matters as much as knowledge. The question appears on the big screen and everyone races to buzz in from their phone. A correct first try earns 100 points. Miss it and the other players get a chance to steal. The Virtual Host can read every question out loud and react to the room, so the host can play too.",
     howItWorks:
       "A question goes up on the main screen. Players tap their phone to buzz in, the fastest finger wins the right to answer. A correct answer scores points based on which attempt it was. A wrong answer opens the floor to the next buzz. The round ends when someone gets it right or all attempts are used.",
     scoring:
-      "First correct answer earns 100 points. Second earns 75, third 50, fourth 25, fifth 10. If the first player buzzes in and answers wrong, the next correct answer earns full points at that position.",
+      "The first try is worth 100 points. Steals are worth 75, 50, 25 and 10 in order. A miss costs the same amount, down to zero. Each contestant gets one try per question.",
     minPlayers: 1,
     virtualHostSupported: true,
     manualHostSupported: true,
@@ -62,7 +62,7 @@ export const GAMES: PublicGame[] = [
       },
       {
         q: "What happens if no one buzzes in?",
-        a: "The question auto-skips after a set time. The Virtual Host can comment on the silence.",
+        a: "The Virtual Host reveals the answer when time runs out. A phone host can turn on auto skip or reveal it manually.",
       },
       {
         q: "Can the host play and run the game at the same time?",
@@ -70,7 +70,7 @@ export const GAMES: PublicGame[] = [
       },
       {
         q: "How many questions are in a game?",
-        a: "Between 5 and 25 questions depending on your plan and what you choose when setting up the room.",
+        a: "Play up to 25 questions depending on your plan and pack size. Shorter packs work too.",
       },
     ],
   },
@@ -85,9 +85,9 @@ export const GAMES: PublicGame[] = [
     longDescription:
       "Two Truths & a Lie is the icebreaker that never gets old. Everyone writes two true statements and one lie about themselves on their phone, then takes a turn as the subject. The rest of the room votes on which statement they think is the lie. Fool more people, score more points. Catch someone's lie, score too. A variation called Two Lies & a Truth flips the ratio for an extra challenge.",
     howItWorks:
-      "Each round, one player becomes the subject. Their three statements appear on the big screen, shuffled so no one knows the order they were written. Everyone else votes for which one they think is the lie. Once all votes are in, the reveal shows who got it right and who was fooled.",
+      "Everyone writes three statements at the start of each round. Each writer takes a turn in the hot seat. The statements appear in random order and everyone else votes for the lie. In Two Lies & a Truth, vote for the truth instead.",
     scoring:
-      "The subject earns 50 points for every person who voted for a true statement instead of the lie. Voters earn 100 points if they correctly identified the lie.",
+      "Earn 100 points for finding the odd statement. In the hot seat, earn 50 for each wrong vote. Skipped votes score nothing.",
     minPlayers: 3,
     virtualHostSupported: true,
     manualHostSupported: true,
@@ -107,7 +107,7 @@ export const GAMES: PublicGame[] = [
       },
       {
         q: "Can players skip writing statements?",
-        a: "Everyone needs to submit statements before their round starts. The host can kick or skip a player if needed.",
+        a: "If you miss the writing deadline, you can still vote. Write a fresh set next round to get back in the hot seat.",
       },
       {
         q: "How many rounds does a game have?",
@@ -131,7 +131,7 @@ export const GAMES: PublicGame[] = [
       "Would You Rather turns every impossible choice into a game. A dilemma goes up on the screen. Players pick their answer and predict which side will win the majority. The reveal shows what the whole room chose and highlights every contrarian. Points go to players who predicted the majority correctly. The Virtual Host can read the options, tease the close calls, and react to shocking splits.",
     howItWorks:
       "A Would You Rather prompt appears on the main screen with two options. Every player picks one and predicts which option the majority will choose. Once everyone has answered, the results animate on screen showing the split and who predicted correctly.",
-    scoring: "100 points for correctly predicting which option the majority of the room chose.",
+    scoring: "A correct prediction earns 100 points, even if you picked the other side. A tie or a skipped vote earns zero.",
     minPlayers: 3,
     virtualHostSupported: true,
     manualHostSupported: true,
@@ -152,7 +152,7 @@ export const GAMES: PublicGame[] = [
     gameFaq: [
       {
         q: "Where do the Would You Rather questions come from?",
-        a: "ScreenParty provides a built-in set of prompts. The host can also add custom options when setting up the room.",
+        a: "Choose the classic mix, an owned pack with dilemmas, or an AI theme on eligible plans.",
       },
       {
         q: "What if the vote is exactly 50/50?",

@@ -6,7 +6,18 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit --incremental false",
+    "test": "node --import jiti/register --test \"src/**/*.test.ts\"",
+    "test:recovery": "node --env-file=.env.local scripts/party-test.mjs --recovery",
+    "test:departures": "node --env-file=.env.local scripts/party-test.mjs --departures",
+    "test:capacity": "node --env-file=.env.local scripts/party-test.mjs --capacity",
+    "test:ttal": "node --env-file=.env.local scripts/party-test.mjs --ttal edges && node --env-file=.env.local scripts/party-test.mjs --ttal large && node --env-file=.env.local scripts/party-test.mjs --ttal self && node --env-file=.env.local scripts/party-test.mjs --ttal virtual",
+    "test:wyr": "node --env-file=.env.local scripts/party-test.mjs --wyr-edges && node --env-file=.env.local scripts/party-test.mjs --wyr-large && node --env-file=.env.local scripts/party-test.mjs --wyr self && node --env-file=.env.local scripts/party-test.mjs --wyr virtual",
+    "test:frenzy": "node --env-file=.env.local scripts/party-test.mjs --frenzy edges && node --env-file=.env.local scripts/party-test.mjs --frenzy self && node --env-file=.env.local scripts/party-test.mjs --frenzy virtual",
+    "test:party": "node --env-file=.env.local scripts/party-test.mjs",
+    "test:host": "node --env-file=.env.local --test scripts/host-itest.mjs",
+    "voice:audit": "node --env-file=.env.local --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/voice-audit.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.0",
@@ -33,6 +44,8 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.2.10",
+    "jiti": "^2.7.0",
+    "playwright": "^1.62.1",
     "supabase": "^2.109.1",
     "tailwindcss": "^4",
     "typescript": "^5"

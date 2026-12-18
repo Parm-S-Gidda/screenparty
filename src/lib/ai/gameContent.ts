@@ -23,7 +23,7 @@ const SPECS: Record<string, Spec> = {
     fields: `"a" (string, max 90 chars, first option without "would you rather"), "b" (string, max 90 chars, second option)`,
     clean: (o) => {
       const a = str(o.a, 120), b = str(o.b, 120);
-      return a && b ? { option_a: a, option_b: b } : null;
+      return a && b && a.toLowerCase() !== b.toLowerCase() ? { option_a: a, option_b: b } : null;
     },
   },
   mlt: {
@@ -98,7 +98,9 @@ export function parseGameContent(gameType: string, raw: string, count: number): 
     const row = spec.clean(item as Record<string, unknown>);
     if (!row) continue;
     const text = Object.values(row).join(" ");
-    const key = text.toLowerCase();
+    const key = gameType === "wyr"
+      ? JSON.stringify([row.option_a, row.option_b].map(s => String(s).toLowerCase()).sort())
+      : text.toLowerCase();
     if (seen.has(key) || containsBlockedWord(text)) continue;
     seen.add(key);
     rows.push(row);

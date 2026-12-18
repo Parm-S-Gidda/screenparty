@@ -46,3 +46,18 @@ test("the trivia buzz clock carries used time over a miss and holds until it res
   assert.equal(timerMsLeft(reopened, t0 + 1600 + 5_000), 13_000);
   assert.equal(timerMsLeft(reopened, t0 + 60_000), 0);
 });
+
+test("trivia answer deadline survives polling and starts after speech", () => {
+  assert.equal(phaseTimer(session("PLAYER_BUZZED", "virtual", { buzz: {} })), null);
+  assert.deepEqual(phaseTimer(session("PLAYER_BUZZED", "virtual", { buzz: { openedAt: at } })), {
+    openedAt: at, seconds: 45, onExpire: { type: "SKIP_QUESTION" },
+  });
+});
+
+test("Two Truths times writing in both modes and only virtual voting", () => {
+  for (const mode of ["self", "virtual"] as const) {
+    assert.equal(phaseTimer(session("COLLECTING", mode, { collectingOpenedAt: at }, { collectingSeconds: 60 }))?.seconds, 60);
+    const vote = phaseTimer(session("VOTING", mode, { ttalRound: { votingOpenedAt: at } }));
+    assert.equal(vote?.seconds ?? null, mode === "virtual" ? 30 : null);
+  }
+});

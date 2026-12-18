@@ -45,11 +45,8 @@ export default async function NewGamePage({
   }
   const { data: packs } = await admin
     .from("question_packs")
-    .select("id, title, topic, description, is_premium")
+    .select("id, title, topic, description, is_premium, pack_questions(count)")
     .order("title");
-  const { data: counts } = await admin.from("question_pack_counts").select("pack_id, question_count");
-  const countByPack = new Map((counts ?? []).map((c) => [c.pack_id, c.question_count]));
-
   const { data: profile } = await admin
     .from("profiles")
     .select("plan_tier, day_pass_expires_at")
@@ -66,7 +63,7 @@ export default async function NewGamePage({
         topic: p.topic,
         description: p.description ?? "",
         isPremium: p.is_premium,
-        questionCount: countByPack.get(p.id) ?? 0,
+        questionCount: p.pack_questions[0]?.count ?? 0,
       }))}
       planTier={tier}
       canAiGenerate={LIMITS[tier].aiPackGenPerMonth > 0}

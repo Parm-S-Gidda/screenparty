@@ -43,12 +43,14 @@ effect and music loop in `public/audio` is synthesized by
 `scripts/audio/gen-sounds.mjs` (original, no samples): edit the script and
 re-run it; never drop in downloaded audio.
 
-Team mode (trivia + WYR, not TTAL): `room_players.team` ('red'|'blue'),
+Team mode is switched off: setup has no Teams toggle and `POST /api/rooms`
+always saves `teamsEnabled: false` (difficulty likewise is always "mixed").
+The dormant code still works if re-enabled (trivia + WYR, not TTAL): `room_players.team` ('red'|'blue'),
 auto-balanced on join, owner moves players via SET_TEAM (lobby only). Scores
 stay per-player; `endGame` adds `teamResult` totals when
 `settings.teamsEnabled`. Trivia: wrong answers steal to the other team's next
 buzzer. WYR: predictions target the other team's majority
-(`wyrReveal.teamMajorities`). Gated by `TEAMS_FREE_BETA` like the AI host.
+(`wyrReveal.teamMajorities`).
 All 4 PRD build phases are implemented: core platform, self-hosted trivia, AI host
 (OpenAI lines + ElevenLabs voice + typed-answer judging, graceful fallbacks without
 keys), and Stripe subscriptions (checkout/portal/webhook, tier limits, usage dashboard).
@@ -87,11 +89,42 @@ constants (`src/lib/constants.ts`), its settings, or its screens
 2. Fix the scene's fake payloads if a `PublicPayload`/`RoomStateResponse` shape
    changed (`npx tsc` catches most of these), and recompute demo scores from
    the constants.
-3. Delete the mp3s of edited lines and regenerate:
+3. Regenerate the edited lines' clips. `gen-tutorial-voice.ts` spends credits
+   on every missing clip, so price it first with the dry run
+   `npm run voice:audit -- --tutorials --game=<gameType> --only=missing,changed`,
+   then (with the owner's OK) add the `--apply --confirm=<chars>
+   --max-chars=<cap>` it prints. That stages, backs up, swaps and records a
+   checksum in `src/lib/tutorialManifest.json`, which also cache-busts the
+   browser (`?v=`). The older path still works: delete the mp3s and run
    `node --env-file=.env.local scripts/gen-tutorial-voice.ts --game=<gameType>`.
 4. Play it at `/dev/tutorial?game=<gameType>&mode=virtual|self` (plus
    `&teams=1`, `&retries=0`, `&autoskip=1`, `&variation=two_lies` as relevant).
 A new game isn't done until it has both scripts, scenes and clips.
+
+## Virtual Host (AI host)
+Docs: `docs/PHASE-3-AI-HOST.md` (as-built notes + Phase 2 integration guide).
+The owner's TV derives cues (`src/lib/ai/hostCues.ts`, run by
+`useVirtualHostDriver`) and POSTs `{moment, phaseId}` to `host-line`;
+`src/lib/ai/hostLineService.ts` validates the moment against
+`hostRules.ts` `MOMENT_RULES` and the live `phase_id`, dedupes by
+`ai_events (session_id, request_key)`, builds allowlisted facts
+(`buildContext`), plans the beat from room memory (`hostMemory.ts`: ≤1
+notable event, callbacks, quiet turns), and voices it through versioned keys
+(`voice.ts`). Rules:
+- Facts the host sees must already be visible on screen; never a secret
+  before its reveal. List every nameable player in `targetIds`.
+- Styles: `game_sessions.host_style` friendly|teasing|off; players opt out
+  of teasing via `room_players.tease_opt_out` (private, server-enforced).
+- Personal speech (names/player text) goes to the private `voice-private`
+  bucket (signed URLs, expires); generic lines to public `voice/v2/`.
+  Never prewarm personal content.
+- Kill switches `HOST_LLM_DISABLED=true`, `HOST_VOICE_DISABLED=true`. Tests
+  use `AI_PROVIDER_MOCK=1` (ignored in production) and must never make paid
+  calls: `npm run test:host`, `scripts/host-e2e.mjs` (needs the `host-mock`
+  launch config on :3100).
+- Voice cache changes: `npm run voice:audit` is a read-only report of both
+  caches with a cost estimate. Never mass-regenerate or purge without the
+  owner's approval of voice and spend.
 
 ## Stack
 Next.js App Router + TypeScript + Tailwind v4 + shadcn/ui + Framer Motion + Supabase

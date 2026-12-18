@@ -1,28 +1,56 @@
+import { nextTtalStep } from "@/lib/game/ttalProgress";
+import { createClient } from "@/lib/supabase/server";
+import { rateLimit } from "@/lib/rateLimit";
 import { NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { errorResponse, getRoomByCode, getSessionForRoom } from "@/lib/game/roomService";
+import { errorResponse, getRoomByCode, getSessionForRoom, resolveActor } from "@/lib/game/roomService";
 import type { GameType, RoomStateResponse } from "@/lib/game/types";
 
 const ALL_GAME_TYPES: GameType[] = ["buzz_trivia", "ttal", "wyr", "mlt", "hol", "gtp", "tank", "charades", "num"];
 
-// GET /api/rooms/[code]/state, consolidated public game state.
+// GET /api/rooms/[code]/state, owner and player game state.
 // Clients call this on load and re-call whenever a realtime event fires,
 // so everything they render always comes from official server state.
-// Never includes correct answers: the engine only copies the answer into
-// public_payload at SHOW_ANSWER.
+// Answers appear only at reveal and in the owner’s post-game review.
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ code: string }> }
 ) {
   try {
     const { code } = await params;
+    const ip = request.headers.get("x-forwarded-for") ?? "local";
+    if (request.nextUrl.searchParams.has("check") && !await rateLimit(`check:${ip}`, 120, 60_000))
+      return Response.json({ error: "Too many room checks" }, { status: 429 });
     const admin = createAdminClient();
     const room = await getRoomByCode(admin, code);
     const session = await getSessionForRoom(admin, room.id);
 
+    if (request.nextUrl.searchParams.has("check")) {
+      return Response.json({ room: { status: room.status }, session: { state: session.current_state } });
+    }
+    const token = request.headers.get("x-player-token");
+    const actor = token ? await resolveActor(admin, room, { playerToken: token }) : null;
+    if (!token) {
+      const { data: { user } } = await (await createClient()).auth.getUser();
+      if (user?.id !== room.host_user_id)
+        return Response.json({ error: "Join the room or sign in as its host" }, { status: 403 });
+    }
+
+    if (request.nextUrl.searchParams.has("review")) {
+      if (token || session.game_type !== "buzz_trivia" || session.current_state !== "GAME_OVER" ||
+          !session.public_payload.finalStandings)
+        return Response.json({ error: "Only the owner can review a completed game" }, { status: 403 });
+      const { data, error } = await admin.from("game_questions")
+        .select("question_index, question_text, correct_answer, answers(player_id, submitted_answer, is_correct, judged_by, created_at)")
+        .eq("session_id", session.id)
+        .order("question_index");
+      if (error) return Response.json({ error: "Could not load answers" }, { status: 500 });
+      return Response.json(data, { headers: { "Cache-Control": "private, no-store" } });
+    }
+
     const { data: players } = await admin
       .from("room_players")
-      .select("id, username, avatar_id, is_host, is_kicked, team")
+      .select("id, username, avatar_id, is_host, is_kicked, team, tease_opt_out")
       .eq("room_id", room.id)
       .order("joined_at", { ascending: true });
 
@@ -129,13 +157,20 @@ export async function GET(
     // WYR progress: who has answered this round, ids only, choices stay hidden
     let wyr: RoomStateResponse["wyr"] = null;
     let wyrSubmittedIds = new Set<string>();
+    let wyrBallot: NonNullable<RoomStateResponse["me"]>["wyrBallot"];
     if (session.game_type === "wyr") {
-      const { data: answered } = await admin
+      const { data: answered, error } = await admin
         .from("wyr_answers")
-        .select("player_id")
+        .select("player_id, choice, prediction")
         .eq("session_id", session.id)
         .eq("question_index", session.current_question_index);
-      wyrSubmittedIds = new Set((answered ?? []).map((a) => a.player_id));
+      if (error) throw new Error("Could not read the votes");
+      const active = new Set(players?.filter(p => !p.is_kicked).map(p => p.id));
+      wyrSubmittedIds = new Set((answered ?? []).map(a => a.player_id).filter(id => active.has(id)));
+      if (actor?.kind === "player") {
+        const mine = answered?.find(a => a.player_id === actor.playerId);
+        if (mine) wyrBallot = { choice: mine.choice, prediction: mine.prediction };
+      }
       wyr = { submittedPlayerIds: [...wyrSubmittedIds] };
     }
 
@@ -155,158 +190,164 @@ export async function GET(
         .select("player_id")
         .eq("session_id", session.id)
         .eq("round_number", ttalRoundNumber);
-      ttalSubmittedIds = new Set((submitted ?? []).map((s) => s.player_id));
-
-      let votesIn = 0;
+      const active = new Set((players ?? []).filter(p => !p.is_kicked).map(p => p.id));
+      ttalSubmittedIds = new Set((submitted ?? []).map(s => s.player_id).filter(id => active.has(id)));
       const subjectId = session.public_payload?.ttalRound?.subjectId;
+      const voters = new Set<string>();
       if (subjectId) {
-        const { count } = await admin
+        const { data: votes } = await admin
           .from("ttal_votes")
-          .select("id", { count: "exact", head: true })
+          .select("voter_player_id, statement_id")
           .eq("session_id", session.id)
           .eq("subject_player_id", subjectId)
           .eq("round_number", ttalRoundNumber);
-        votesIn = count ?? 0;
+        for (const vote of votes ?? []) {
+          if (!active.has(vote.voter_player_id)) continue;
+          voters.add(vote.voter_player_id);
+          if (actor?.kind === "player" && vote.voter_player_id === actor.playerId) ttalMyVote = vote.statement_id;
+        }
       }
-      const activeCount = (players ?? []).filter((p) => !p.is_kicked).length;
+      const eligible = [...active].filter(id => id !== subjectId);
       ttal = {
         submittedPlayerIds: [...ttalSubmittedIds],
-        votesIn,
-        votersNeeded: subjectId ? Math.max(activeCount - 1, 0) : 0,
+        votesIn: voters.size,
+        votersNeeded: subjectId ? eligible.length : 0,
+        waitingIds: eligible.filter(id => !(subjectId ? voters : ttalSubmittedIds).has(id)),
+        next: nextTtalStep(session.settings.subjectOrder ?? [], session.current_question_index,
+          session.settings.rounds ?? 1, ttalSubmittedIds),
       };
     }
 
     // optional player identity (token via header so it never lands in logs/URLs)
     let me: RoomStateResponse["me"] = null;
-    const token = request.headers.get("x-player-token");
-    if (token) {
-      const { data } = await admin
-        .from("player_secrets")
-        .select("player_id, room_players!inner(id, room_id, is_kicked, is_host)")
-        .eq("session_token", token)
-        .maybeSingle();
-      const player = data?.room_players as unknown as
-        | { id: string; room_id: string; is_kicked: boolean; is_host: boolean }
-        | undefined;
-      if (player && player.room_id === room.id) {
-        if (session.game_type === "ttal") {
-          const subjectId = session.public_payload?.ttalRound?.subjectId;
-          if (subjectId) {
-            const { data: vote } = await admin
-              .from("ttal_votes")
-              .select("statement_id")
-              .eq("session_id", session.id)
-              .eq("subject_player_id", subjectId)
-              .eq("voter_player_id", player.id)
-              .eq("round_number", ttalRoundNumber)
-              .maybeSingle();
-            ttalMyVote = vote?.statement_id ?? null;
-          }
-        }
-        // Charades: deliver the word only to the current actor
-        let charadesWord: string | null = null;
-        if (
-          session.game_type === "charades" &&
-          session.current_state === "CHARADES_ACTING" &&
-          player.id === session.current_player_id
-        ) {
-          const words = session.settings?.charadesWords ?? [];
-          const current = words[session.current_question_index];
-          charadesWord = current?.word ?? null;
-        }
+    if (actor?.kind === "player") {
+      const player = { id: actor.playerId, is_host: actor.isHost, is_kicked: false };
+      // Charades: deliver the word only to the current actor
+      let charadesWord: string | null = null;
+      if (
+        session.game_type === "charades" &&
+        session.current_state === "CHARADES_ACTING" &&
+        player.id === session.current_player_id
+      ) {
+        const words = session.settings?.charadesWords ?? [];
+        const current = words[session.current_question_index];
+        charadesWord = current?.word ?? null;
+      }
 
-        // Num: deliver the player's assigned number during NUM_SUBMITTING
-        let myNumAssignment: number | null = null;
-        if (session.game_type === "num" && session.current_state === "NUM_SUBMITTING") {
-          const assignments = session.settings?.numNumberAssignments?.[session.current_question_index] ?? [];
-          const assignment = assignments.find((a: { playerId: string; number: number }) => a.playerId === player.id);
-          myNumAssignment = assignment?.number ?? null;
-        }
+      // Num: deliver the player's assigned number during NUM_SUBMITTING
+      let myNumAssignment: number | null = null;
+      if (session.game_type === "num" && session.current_state === "NUM_SUBMITTING") {
+        const assignments = session.settings?.numNumberAssignments?.[session.current_question_index] ?? [];
+        const assignment = assignments.find((a: { playerId: string; number: number }) => a.playerId === player.id);
+        myNumAssignment = assignment?.number ?? null;
+      }
 
-        // MLT: who this player voted for
-        let myMltVoteTarget: string | null = null;
-        if (session.game_type === "mlt") {
-          const { data: myVote } = await admin
-            .from("mlt_votes")
-            .select("target_player_id")
+      // MLT: who this player voted for
+      let myMltVoteTarget: string | null = null;
+      if (session.game_type === "mlt") {
+        const { data: myVote } = await admin
+          .from("mlt_votes")
+          .select("target_player_id")
+          .eq("session_id", session.id)
+          .eq("prompt_index", session.current_question_index)
+          .eq("voter_id", player.id)
+          .maybeSingle();
+        myMltVoteTarget = myVote?.target_player_id ?? null;
+      }
+
+      // HOL: which way this player voted
+      let myHolVote: "higher" | "lower" | null = null;
+      if (session.game_type === "hol") {
+        const { data: myVote } = await admin
+          .from("hol_votes")
+          .select("vote")
+          .eq("session_id", session.id)
+          .eq("question_index", session.current_question_index)
+          .eq("player_id", player.id)
+          .maybeSingle();
+        myHolVote = (myVote?.vote as "higher" | "lower") ?? null;
+      }
+
+      // GTP: who this player guessed for the current answer
+      let isGtpAuthor = false;
+      let myGtpGuess: string | null = null;
+      if (session.game_type === "gtp" && session.current_state === "GTP_GUESSING") {
+        const answerOrder = session.settings?.gtpAnswerOrder?.[session.current_question_index] ?? [];
+        const answerIndex = session.public_payload?.gtpRound?.answerIndex ?? 0;
+        const authorId = answerOrder[answerIndex];
+        isGtpAuthor = authorId === player.id;
+        if (authorId) {
+          const { data: myGuess } = await admin
+            .from("gtp_guesses")
+            .select("guessed_player_id")
             .eq("session_id", session.id)
             .eq("prompt_index", session.current_question_index)
-            .eq("voter_id", player.id)
+            .eq("answer_player_id", authorId)
+            .eq("guesser_id", player.id)
             .maybeSingle();
-          myMltVoteTarget = myVote?.target_player_id ?? null;
+          myGtpGuess = myGuess?.guessed_player_id ?? null;
         }
-
-        // HOL: which way this player voted
-        let myHolVote: "higher" | "lower" | null = null;
-        if (session.game_type === "hol") {
-          const { data: myVote } = await admin
-            .from("hol_votes")
-            .select("vote")
-            .eq("session_id", session.id)
-            .eq("question_index", session.current_question_index)
-            .eq("player_id", player.id)
-            .maybeSingle();
-          myHolVote = (myVote?.vote as "higher" | "lower") ?? null;
-        }
-
-        // GTP: who this player guessed for the current answer
-        let myGtpGuess: string | null = null;
-        if (session.game_type === "gtp" && session.current_state === "GTP_GUESSING") {
-          const answerOrder = session.settings?.gtpAnswerOrder?.[session.current_question_index] ?? [];
-          const answerIndex = session.public_payload?.gtpRound?.answerIndex ?? 0;
-          const authorId = answerOrder[answerIndex];
-          if (authorId) {
-            const { data: myGuess } = await admin
-              .from("gtp_guesses")
-              .select("guessed_player_id")
-              .eq("session_id", session.id)
-              .eq("prompt_index", session.current_question_index)
-              .eq("answer_player_id", authorId)
-              .eq("guesser_id", player.id)
-              .maybeSingle();
-            myGtpGuess = myGuess?.guessed_player_id ?? null;
-          }
-        }
-
-        // Tank: how this player voted this round
-        let myTankInvestment: boolean | null = null;
-        if (session.game_type === "tank") {
-          const { data: myInv } = await admin
-            .from("tank_investments")
-            .select("invested")
-            .eq("session_id", session.id)
-            .eq("round_index", session.current_question_index)
-            .eq("investor_id", player.id)
-            .maybeSingle();
-          myTankInvestment = myInv?.invested ?? null;
-        }
-
-        me = {
-          playerId: player.id,
-          isHost: player.is_host,
-          kicked: player.is_kicked,
-          buzzOrder: buzzes.find((b) => b.playerId === player.id)?.buzzOrder ?? null,
-          hasSubmitted:
-            session.game_type === "ttal"
-              ? ttalSubmittedIds.has(player.id)
-              : session.game_type === "wyr"
-                ? wyrSubmittedIds.has(player.id)
-                : session.game_type === "gtp" && session.current_state === "GTP_ANSWERING"
-                  ? (gtp?.submittedPlayerIds ?? []).includes(player.id)
-                  : session.game_type === "num" && session.current_state === "NUM_SUBMITTING"
-                    ? (num?.submittedExampleIds ?? []).includes(player.id)
-                    : undefined,
-          myVoteStatementId: session.game_type === "ttal" ? ttalMyVote : undefined,
-          myMltVoteTarget,
-          myHolVote,
-          myGtpGuess,
-          myTankInvestment,
-          charadesWord,
-          myNumAssignment,
-        };
       }
+
+      // Tank: how this player voted this round
+      let myTankInvestment: boolean | null = null;
+      if (session.game_type === "tank") {
+        const { data: myInv } = await admin
+          .from("tank_investments")
+          .select("invested")
+          .eq("session_id", session.id)
+          .eq("round_index", session.current_question_index)
+          .eq("investor_id", player.id)
+          .maybeSingle();
+        myTankInvestment = myInv?.invested ?? null;
+      }
+
+      me = {
+        playerId: player.id,
+        isHost: player.is_host,
+        kicked: player.is_kicked,
+        buzzOrder: buzzes.find((b) => b.playerId === player.id)?.buzzOrder ?? null,
+        hasSubmitted:
+          session.game_type === "ttal"
+            ? ttalSubmittedIds.has(player.id)
+            : session.game_type === "wyr"
+              ? wyrSubmittedIds.has(player.id)
+              : session.game_type === "gtp" && session.current_state === "GTP_ANSWERING"
+                ? (gtp?.submittedPlayerIds ?? []).includes(player.id)
+                : session.game_type === "num" && session.current_state === "NUM_SUBMITTING"
+                  ? (num?.submittedExampleIds ?? []).includes(player.id)
+                  : undefined,
+        wyrBallot,
+        myVoteStatementId: session.game_type === "ttal" ? ttalMyVote : undefined,
+        myMltVoteTarget,
+        myHolVote,
+        isGtpAuthor,
+        myGtpGuess,
+        myTankInvestment,
+        charadesWord,
+        myNumAssignment,
+        teaseOptOut: players?.find((p) => p.id === player.id)?.tease_opt_out ?? false,
+      };
     }
 
+    // During placement only the writer can associate an example with their
+    // own avatar. Other clients use its position, including for live drafts.
+    const payload = session.public_payload ?? {};
+    const guessing = payload.numGuessing;
+    if (guessing) {
+      const ids = new Map<string, string>();
+      guessing.examples.forEach((ex: { playerId: string }, i: number) => {
+        ids.set(ex.playerId, ex.playerId === me?.playerId ? ex.playerId : `example-${i}`);
+        ex.playerId = ids.get(ex.playerId)!;
+      });
+      if (guessing.shown) guessing.shown.playerId = ids.get(guessing.shown.playerId);
+      for (const item of guessing.placed ?? []) item.playerId = ids.get(item.playerId);
+      if (guessing.live) {
+        const key = guessing.live.activeId;
+        const alias = ids.get(key);
+        guessing.live = alias ? { activeId: alias, guesses: { [alias]: guessing.live.guesses[key] } } : undefined;
+      }
+    }
     const response: RoomStateResponse = {
       room: {
         id: room.id,
@@ -315,7 +356,8 @@ export async function GET(
         expiresAt: room.expires_at,
       },
       players: (players ?? [])
-        .filter((p) => !p.is_kicked)
+        .filter((p) => !p.is_kicked && !(session.game_type === "buzz_trivia" &&
+          session.current_state !== "LOBBY" && p.is_host))
         .map((p) => ({
           id: p.id,
           username: p.username,
@@ -325,13 +367,15 @@ export async function GET(
         })),
       session: {
         id: session.id,
+        phaseId: session.phase_id,
         gameType: (ALL_GAME_TYPES.includes(session.game_type as GameType) ? session.game_type : "buzz_trivia") as GameType,
         state: session.current_state,
         hostMode: session.host_mode,
+        hostStyle: session.host_style ?? "friendly",
         questionIndex: session.current_question_index,
         questionCount: session.question_count,
         currentPlayerId: session.current_player_id,
-        payload: session.public_payload ?? {},
+        payload,
         settings: {
           autoSkip: session.settings?.autoSkip ?? false,
           autoSkipSeconds: session.settings?.autoSkipSeconds ?? 30,

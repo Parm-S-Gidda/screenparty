@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { applyAction, GameError, handleSetTeam } from "@/lib/game/engine";
+import { applyAction, GameError, handleSetTeam, hostEndGame } from "@/lib/game/engine";
 import { applyTtalAction } from "@/lib/game/ttal";
 import { applyWyrAction } from "@/lib/game/wyr";
 import { applyMltAction } from "@/lib/game/mlt";
@@ -92,32 +92,63 @@ export async function POST(
     }
     const actor = await resolveActor(admin, room, { playerToken, userId });
 
-    const ctx = { admin, room, session, actor };
-    if (action.type === "SET_TEAM") {
-      // game-agnostic lobby action
-      await handleSetTeam(ctx, action.playerId, action.team);
+    if (body.phaseId && body.phaseId !== session.phase_id) {
+      throw new GameError(409, "This turn has ended");
+    }
+    // Two tabs can act on the same phase. Claim exclusive transitions before
+    // their first side effect. Votes and buzzes remain concurrent.
+    const exclusive = actor.kind === "account_host" ||
+      (actor.kind === "player" && actor.isHost) ||
+      ["SUBMIT_ANSWER", "LOCK_NUM_GUESS", "NEXT_NUM_EXAMPLE"].includes(action.type);
+    const token = crypto.randomUUID();
+    if (exclusive) {
+      const now = Date.now();
+      const { data, error } = await admin.from("game_sessions")
+        .update({ action_token: token, busy_until: new Date(now + 30000).toISOString() })
+        .eq("id", session.id).eq("phase_id", session.phase_id)
+        .or(`busy_until.is.null,busy_until.lt.${new Date(now).toISOString()}`)
+        .select("id").maybeSingle();
+      if (error) throw new GameError(500, "Cannot start this action");
+      if (!data) throw new GameError(409, "The game is already advancing");
+    }
+    try {
+      const ctx = { admin, room, session, actor };
+      if (action.type === "SET_TEAM") {
+        // game-agnostic lobby action
+        await handleSetTeam(ctx, action.playerId, action.team);
+        return Response.json({ ok: true });
+      }
+      if (action.type === "END_GAME") {
+        // game-agnostic: the owner ends it for everyone, lobby or mid-game
+        await hostEndGame(ctx);
+        return Response.json({ ok: true });
+      }
+      if (session.game_type === "ttal") {
+        await applyTtalAction(ctx, action);
+      } else if (session.game_type === "wyr") {
+        await applyWyrAction(ctx, action);
+      } else if (session.game_type === "mlt") {
+        await applyMltAction(ctx, action);
+      } else if (session.game_type === "hol") {
+        await applyHolAction(ctx, action);
+      } else if (session.game_type === "gtp") {
+        await applyGtpAction(ctx, action);
+      } else if (session.game_type === "tank") {
+        await applyTankAction(ctx, action);
+      } else if (session.game_type === "charades") {
+        await applyCharadesAction(ctx, action);
+      } else if (session.game_type === "num") {
+        await applyNumAction(ctx, action);
+      } else {
+        await applyAction(ctx, action);
+      }
       return Response.json({ ok: true });
+    } finally {
+      if (exclusive) {
+        await admin.from("game_sessions").update({ action_token: null, busy_until: null })
+          .eq("id", session.id).eq("action_token", token);
+      }
     }
-    if (session.game_type === "ttal") {
-      await applyTtalAction(ctx, action);
-    } else if (session.game_type === "wyr") {
-      await applyWyrAction(ctx, action);
-    } else if (session.game_type === "mlt") {
-      await applyMltAction(ctx, action);
-    } else if (session.game_type === "hol") {
-      await applyHolAction(ctx, action);
-    } else if (session.game_type === "gtp") {
-      await applyGtpAction(ctx, action);
-    } else if (session.game_type === "tank") {
-      await applyTankAction(ctx, action);
-    } else if (session.game_type === "charades") {
-      await applyCharadesAction(ctx, action);
-    } else if (session.game_type === "num") {
-      await applyNumAction(ctx, action);
-    } else {
-      await applyAction(ctx, action);
-    }
-    return Response.json({ ok: true });
   } catch (err) {
     return errorResponse(err);
   }

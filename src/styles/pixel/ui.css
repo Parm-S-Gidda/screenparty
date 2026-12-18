@@ -302,6 +302,13 @@
     --hi: var(--p-ink-1);
     --lo: var(--p-ink-4);
   }
+  & .nameplate[data-host] {
+    background: var(--p-mustard-2);
+    color: var(--p-ink-5);
+    --hi: var(--p-mustard-1);
+    --lo: var(--p-mustard-4);
+    text-shadow: none;
+  }
   & .nameplate[data-team="red"] {
     --frame: var(--p-tomato-3);
   }
@@ -769,6 +776,22 @@
 .pixel.pixel .nameplate[class*="outline-"] {
   outline: var(--px) solid var(--p-mustard-2);
   outline-offset: 0;
+}
+
+/* lobby, self-hosted games: the owner taps a contestant to make them host.
+   Hover/focus previews the highlight and the sprite bobs (its wrapper, so the
+   sprite's own frame animation keeps running). */
+.pixel.pixel .pick-host {
+  outline: none;
+}
+.pixel.pixel .pick-host:is(:hover, :focus-visible) .nameplate {
+  outline: var(--px) solid var(--p-mustard-2);
+  outline-offset: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pixel.pixel .pick-host:is(:hover, :focus-visible) .pick-bob {
+    animation: px-bob 480ms steps(2) infinite;
+  }
 }
 
 /* ==== integration (screens/join wiring, agent A) ==== */

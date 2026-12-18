@@ -13,3 +13,10 @@ export function clampMaxPlayers(requested: unknown, gameMin: number, planMax: nu
   if (!Number.isFinite(n) || n <= 0) return max;
   return Math.min(Math.max(n, min), max);
 }
+
+// One distinct theme/product per player, including rooms without a pack.
+export function gamePlayerCap(game: string, planMax: number) {
+  if (game === "num") return Math.min(20, planMax);
+  if (game === "tank") return Math.min(39, planMax);
+  return planMax;
+}

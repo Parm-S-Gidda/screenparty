@@ -38,7 +38,7 @@ export function phaseTimer(session: Session): PhaseTimer | null {
     case "COLLECTING":
       return t(p.collectingOpenedAt, s.collectingSeconds, { type: "FORCE_COLLECT_DONE" });
     case "VOTING":
-      return t(p.ttalRound?.votingOpenedAt, answer, reveal);
+      return ai ? t(p.ttalRound?.votingOpenedAt, answer, reveal) : null;
     case "MLT_VOTING":
       return t(p.mltRound?.openedAt, answer, reveal);
     case "TANK_PITCHING":
@@ -48,6 +48,8 @@ export function phaseTimer(session: Session): PhaseTimer | null {
   }
   if (!ai) return null;
   switch (session.state) {
+    case "PLAYER_BUZZED":
+      return t(p.buzz?.openedAt, answer + 15, { type: "SKIP_QUESTION" });
     case "WYR_CHOOSING":
       return t(p.wyrRound?.openedAt, answer, reveal);
     case "HOL_VOTING":

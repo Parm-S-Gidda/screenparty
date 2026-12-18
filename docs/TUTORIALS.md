@@ -77,7 +77,7 @@ MainScreen passes `session.settings`). Clips are named by step id, so
 filtering never shifts which clip plays; variants of one beat share a `scene`
 but need distinct ids (`welcome` / `welcome_lies`). Keep variants to a step or
 two, and prefer wording that holds for any numeric setting ("fewer points")
-over a clip per value. Clips use `ELEVENLABS_VOICE_ID`, not personality voices.
+over a clip per value. Clips use `ELEVENLABS_VOICE_ID`, the same voice as the Virtual Host.
 
 ## Voice lines, audio tags and rewrites
 

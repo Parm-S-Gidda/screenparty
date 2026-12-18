@@ -16,10 +16,14 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]; // 4x4 ord
  */
 export function ScreenTransition({ trigger, variant = "dissolve" }: { trigger: unknown; variant?: "dissolve" | "iris" }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const first = useRef(true);
+  // skip the first paint and same-trigger re-runs (dev StrictMode runs effects twice,
+  // which a plain "first" flag mistakes for a change and wipes the first screen)
+  const prev = useRef<{ v: unknown } | null>(null);
 
   useLayoutEffect(() => {
-    if (first.current) { first.current = false; return; }
+    const changed = prev.current !== null && prev.current.v !== trigger;
+    prev.current = { v: trigger };
+    if (!changed) return;
     const c = ref.current;
     const ctx = c?.getContext("2d");
     if (!c || !ctx || reducedMotion()) return;

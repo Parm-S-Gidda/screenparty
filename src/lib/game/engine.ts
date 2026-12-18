@@ -21,7 +21,8 @@ export class GameError extends Error {
 export type SessionRow = {
   id: string;
   room_id: string;
-  game_type: "buzz_trivia" | "ttal" | "wyr";
+  game_type: import("./types").GameType;
+  phase_id: string;
   host_mode: "self" | "virtual";
   current_state: SessionState;
   current_question_index: number;
@@ -124,8 +125,7 @@ export async function updateSession(
     .from("game_sessions")
     .update({ ...patch, updated_at: new Date().toISOString() })
     .eq("id", ctx.session.id)
-    // optimistic concurrency: two racing actions can't both advance the machine
-    .eq("current_state", ctx.session.current_state);
+    .eq("phase_id", ctx.session.phase_id);
   if (error) throw new GameError(500, error.message);
 }
 
@@ -188,7 +188,7 @@ async function usedAttemptCount(ctx: Ctx, questionId: string) {
   return count ?? 0;
 }
 
-async function computePodium(ctx: Ctx): Promise<PodiumEntry[]> {
+async function computePodium(ctx: Ctx, activeIds: Set<string>): Promise<PodiumEntry[]> {
   const { data, error } = await ctx.admin
     .from("scores")
     .select("player_id, score")
@@ -197,6 +197,7 @@ async function computePodium(ctx: Ctx): Promise<PodiumEntry[]> {
   if (error) throw new GameError(500, error.message);
   const byScore = new Map<number, string[]>();
   for (const row of data ?? []) {
+    if (!activeIds.has(row.player_id)) continue;
     byScore.set(row.score, [...(byScore.get(row.score) ?? []), row.player_id]);
   }
   const podium: PodiumEntry[] = [];
@@ -210,12 +211,12 @@ async function computePodium(ctx: Ctx): Promise<PodiumEntry[]> {
 }
 
 export async function endGame(ctx: Ctx) {
-  const podium = await computePodium(ctx);
+  const players = (await activePlayers(ctx)).filter(p => ctx.session.game_type !== "buzz_trivia" || !p.is_host);
+  const podium = await computePodium(ctx, new Set(players.map(p => p.id)));
   const payload: PublicPayload = { podium };
 
   // freeze names/avatars/scores into the payload so the results screen stays
   // intact no matter who leaves the room afterwards
-  const players = await activePlayers(ctx);
   const { data: scores } = await ctx.admin
     .from("scores")
     .select("player_id, score")
@@ -251,6 +252,20 @@ export async function endGame(ctx: Ctx) {
   await ctx.admin.from("rooms").update({ status: "ended" }).eq("id", ctx.room.id);
 }
 
+// The owner pulls the plug, from the lobby or mid-game, in every game: everyone
+// gets "the host ended the game" instead of a podium.
+export async function hostEndGame(ctx: Ctx) {
+  if (ctx.actor.kind !== "account_host") throw new GameError(403, "Only the room owner can do that");
+  if (ctx.session.current_state === "GAME_OVER") throw new GameError(409, "The game is already over");
+  await updateSession(ctx, {
+    current_state: "GAME_OVER",
+    current_player_id: null,
+    ended_at: new Date().toISOString(),
+    public_payload: { endedByHost: true },
+  });
+  await ctx.admin.from("rooms").update({ status: "ended" }).eq("id", ctx.room.id);
+}
+
 async function revealAnswer(ctx: Ctx, opts: { lastResult?: PublicPayload["lastResult"]; skipped?: boolean }) {
   const question = await currentQuestion(ctx);
   const payload: PublicPayload = {
@@ -260,6 +275,7 @@ async function revealAnswer(ctx: Ctx, opts: { lastResult?: PublicPayload["lastRe
       difficulty: question.difficulty,
     },
     answer: { text: question.correct_answer },
+    results: ctx.session.public_payload.results,
     lastResult: opts.lastResult,
     skipped: opts.skipped,
   };
@@ -277,6 +293,7 @@ async function revealAnswer(ctx: Ctx, opts: { lastResult?: PublicPayload["lastRe
 // exported: TTAL reuses host selection so a player's phone can pace the rounds
 export async function handleSelectHost(ctx: Ctx, playerId: string) {
   assertState(ctx.session, ["LOBBY"]);
+  if (ctx.session.host_mode !== "self") throw new GameError(409, "Virtual host is active");
   const players = await activePlayers(ctx);
   if (!players.some((p) => p.id === playerId)) throw new GameError(404, "Player not in room");
   await ctx.admin.from("room_players").update({ is_host: false }).eq("room_id", ctx.room.id);
@@ -290,7 +307,9 @@ async function handleStartGame(ctx: Ctx) {
   if (ctx.session.host_mode === "self" && !players.some((p) => p.is_host)) {
     throw new GameError(400, "Select a player to host first");
   }
-  assertTeamsReady(players, ctx.session.settings.teamsEnabled);
+  const contestants = players.filter(p => !p.is_host);
+  if (!contestants.length) throw new GameError(400, "Invite at least one contestant in addition to the host");
+  assertTeamsReady(contestants, ctx.session.settings.teamsEnabled);
 
   const settings = ctx.session.settings;
   type Q = { question_text: string; correct_answer: string; accepted_answers: string[]; difficulty: string };
@@ -317,6 +336,9 @@ async function handleStartGame(ctx: Ctx) {
   }
   if (!pool || pool.length === 0) throw new GameError(400, "No questions available for these settings");
 
+  if (pool.length < settings.questionCount)
+    throw new GameError(409, `This pack now has only ${pool.length} questions. Choose a shorter game.`);
+
   // random sample without replacement
   const shuffled = shuffle(pool);
   const chosen = shuffled.slice(0, Math.min(settings.questionCount, shuffled.length));
@@ -335,7 +357,7 @@ async function handleStartGame(ctx: Ctx) {
   if (qErr) throw new GameError(500, qErr.message);
 
   const { error: sErr } = await ctx.admin.from("scores").insert(
-    players.map((p) => ({ session_id: ctx.session.id, player_id: p.id, score: 0 }))
+    contestants.map((p) => ({ session_id: ctx.session.id, player_id: p.id, score: 0 }))
   );
   if (sErr) throw new GameError(500, sErr.message);
 
@@ -371,10 +393,15 @@ async function handleDisplayQuestion(ctx: Ctx) {
 
 async function handleBuzzIn(ctx: Ctx) {
   if (ctx.actor.kind !== "player") throw new GameError(403, "Only players can buzz");
+  if (ctx.actor.isHost) throw new GameError(403, "The judge cannot buzz");
   assertState(ctx.session, ["BUZZ_OPEN", "PLAYER_BUZZED"]);
+  const { settings, public_payload: payload } = ctx.session;
+  if (ctx.session.current_state === "PLAYER_BUZZED" &&
+      (!settings.retriesEnabled || (payload.buzz?.attempt ?? 1) >= settings.maxRetries))
+    throw new GameError(409, "No more steals this question");
   const question = await currentQuestion(ctx);
 
-  const { data: buzz, error } = await ctx.admin
+  const { error } = await ctx.admin
     .from("buzzes")
     .insert({
       session_id: ctx.session.id,
@@ -390,16 +417,20 @@ async function handleBuzzIn(ctx: Ctx) {
 
   // First buzz (or first after a wrong answer reopened buzzing) grabs the floor.
   if (ctx.session.current_state === "BUZZ_OPEN") {
+    const { data: first } = await ctx.admin.from("buzzes")
+      .select("player_id, buzz_order").eq("question_id", question.id)
+      .eq("used_attempt", false).order("buzz_order").limit(1).single();
+    if (!first) throw new GameError(409, "This turn has ended");
     const attempts = await usedAttemptCount(ctx, question.id);
     await updateSession(ctx, {
       current_state: "PLAYER_BUZZED",
-      current_player_id: ctx.actor.playerId,
+      current_player_id: first.player_id,
       public_payload: {
         ...ctx.session.public_payload,
         buzzPausedAt: new Date().toISOString(), // the buzz clock stops while they answer
         buzz: {
-          playerId: ctx.actor.playerId,
-          buzzOrder: buzz.buzz_order,
+          playerId: first.player_id,
+          buzzOrder: first.buzz_order,
           attempt: attempts + 1,
         },
       },
@@ -435,12 +466,15 @@ async function resolveAnswer(
   const question = await currentQuestion(ctx);
   const settings = ctx.session.settings;
 
-  // consume this player's buzz attempt
-  await ctx.admin
+  // Consume a given attempt at most once, even after a duplicate verdict.
+  const { data: used, error: consumeError } = await ctx.admin
     .from("buzzes")
     .update({ used_attempt: true })
     .eq("question_id", question.id)
-    .eq("player_id", playerId);
+    .eq("player_id", playerId)
+    .eq("used_attempt", false).select("id").maybeSingle();
+  if (consumeError) throw new GameError(500, "Could not record the attempt");
+  if (!used) throw new GameError(409, "Attempt already resolved");
   const attempt = await usedAttemptCount(ctx, question.id); // includes the one just used
 
   const attemptPoints = ATTEMPT_POINTS[Math.min(attempt, ATTEMPT_POINTS.length) - 1];
@@ -480,6 +514,7 @@ async function resolveAnswer(
     judgedBy: verdict.judgedBy,
   };
 
+  ctx.session.public_payload.results = [...(ctx.session.public_payload.results ?? []), lastResult];
   if (correct) {
     await revealAnswer(ctx, { lastResult });
     return;
@@ -492,24 +527,21 @@ async function resolveAnswer(
     return;
   }
 
-  const { data: unusedBuzzes } = await ctx.admin
+  const { data: buzzes, error: buzzError } = await ctx.admin
     .from("buzzes")
-    .select("player_id, buzz_order")
+    .select("player_id, buzz_order, used_attempt")
     .eq("question_id", question.id)
-    .eq("used_attempt", false)
     .order("buzz_order", { ascending: true });
+  if (buzzError) throw new GameError(500, buzzError.message);
 
-  // Team mode steal rule: the chance passes to the other team's next buzzer,
-  // not a teammate of whoever just missed. Free-for-all: next buzzer, period.
-  let nextBuzz: { player_id: string; buzz_order: number } | null =
-    (unusedBuzzes ?? [])[0] ?? null;
-  if (settings.teamsEnabled && nextBuzz) {
-    const players = await activePlayers(ctx);
-    const teamOf = new Map(players.map((p) => [p.id, p.team]));
-    const wrongTeam = teamOf.get(playerId);
-    nextBuzz =
-      (unusedBuzzes ?? []).find((b) => teamOf.get(b.player_id) !== wrongTeam) ?? null;
-  }
+  // Never reopen a question when every eligible handset already tried.
+  const players = await activePlayers(ctx);
+  const spent = new Set((buzzes ?? []).filter(b => b.used_attempt).map(b => b.player_id));
+  const wrongTeam = players.find(p => p.id === playerId)?.team;
+  const eligible = new Set(players.filter(p => !p.is_host && !spent.has(p.id) &&
+    (!settings.teamsEnabled || p.team !== wrongTeam)).map(p => p.id));
+  if (!eligible.size) return revealAnswer(ctx, { lastResult });
+  const nextBuzz = buzzes?.find(b => eligible.has(b.player_id));
 
   if (nextBuzz) {
     await updateSession(ctx, {
@@ -556,7 +588,7 @@ async function handleOpenAnswer(ctx: Ctx) {
   await updateSession(ctx, {
     public_payload: {
       ...ctx.session.public_payload,
-      buzz: { ...buzz, answerOpen: true },
+      buzz: { ...buzz, answerOpen: true, openedAt: new Date().toISOString() },
     },
   });
 }
@@ -647,7 +679,7 @@ async function handleShowScoreboard(ctx: Ctx) {
   }
   await updateSession(ctx, {
     current_state: "SCOREBOARD",
-    public_payload: { question: ctx.session.public_payload.question },
+    public_payload: { question: ctx.session.public_payload.question, lastResult: ctx.session.public_payload.lastResult },
   });
 }
 
@@ -669,6 +701,8 @@ export async function applyAction(ctx: Ctx, action: GameAction): Promise<void> {
     case "DISPLAY_QUESTION":
       return handleDisplayQuestion(ctx);
     case "BUZZ_IN":
+      if (action.questionIndex !== undefined && action.questionIndex !== ctx.session.current_question_index)
+        throw new GameError(409, "That question has ended");
       return handleBuzzIn(ctx);
     case "MARK_CORRECT":
       return handleMark(ctx, true);
@@ -684,7 +718,5 @@ export async function applyAction(ctx: Ctx, action: GameAction): Promise<void> {
       return handleShowScoreboard(ctx);
     case "NEXT_QUESTION":
       return handleNextQuestion(ctx);
-    case "END_GAME":
-      return endGame(ctx);
   }
 }

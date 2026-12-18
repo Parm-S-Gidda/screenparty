@@ -207,15 +207,22 @@ export function HolVotePanel({
   const round = state.session!.payload.holRound;
   const myVote = state.me?.myHolVote;
 
+  const [voteError, setVoteError] = useState("");
   async function vote(v: "higher" | "lower", el: HTMLElement) {
     if (myVote) return;
     fx.at(el, "sparkle", { color: "mustard", count: 8 });
     el.classList.add("px-pop");
-    await sendAction(code, { type: "VOTE_HOL", vote: v }, token);
+    setVoteError("");
+    try {
+      await sendAction(code, { type: "VOTE_HOL", vote: v }, token, state.session?.phaseId);
+    } catch (err) {
+      setVoteError((err as Error).message);
+    }
   }
 
   return (
     <div className="flex flex-col items-center gap-5">
+      {voteError && <p role="alert" className="font-hand text-center">{voteError}</p>}
       <TapedLabel color="var(--cream)" className="px-pop mb-2 text-center max-w-xs">
         <p className="font-score text-xs uppercase tracking-widest" style={{ color: "var(--ink-label)" }}>Right side ({round?.rightUnit})</p>
         <p className="font-display text-xl">{round?.rightLabel}</p>

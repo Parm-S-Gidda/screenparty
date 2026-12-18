@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { ATTEMPT_POINTS } from "@/lib/constants";
+import { Panel } from "@/components/cartoon/Panel";
+import { RoughButton } from "@/components/cartoon/RoughButton";
+import { cn } from "@/lib/utils";
 import { AvatarBadge } from "@/components/game/AvatarBadge";
 import { IconCheck, IconX } from "@/components/pixel/icons";
 import { fetchPreview, sendAction } from "@/lib/gameClient";
@@ -48,7 +50,7 @@ export function HostController({
     setBusy(true);
     setError(null);
     try {
-      await sendAction(code, action, playerToken);
+      await sendAction(code, action, playerToken, session.phaseId);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -57,101 +59,108 @@ export function HostController({
   }
 
   const buzzer = state.players.find((p) => p.id === session.payload.buzz?.playerId);
+  const live = session.state === "QUESTION_PREVIEW" || session.state === "BUZZ_OPEN" || session.state === "PLAYER_BUZZED";
+  const skipLabel =
+    session.state === "QUESTION_PREVIEW" ? "Skip question" : session.state === "BUZZ_OPEN" ? "Nobody knows · reveal" : "Reveal answer";
 
   return (
-    <div className="flex w-full flex-col gap-4">
-      <div className="text-center">
-        <p className="font-display text-2xl uppercase tracking-wide" style={{ color: "var(--mustard)" }}>
-          You&apos;re the host!
-        </p>
-        <p className="font-score text-xs uppercase tracking-[0.2em]" style={{ color: "var(--cream-muted)" }}>
-          Question {session.questionIndex + 1} of {session.questionCount}
-        </p>
-      </div>
-
-      {(session.state === "QUESTION_PREVIEW" ||
-        session.state === "BUZZ_OPEN" ||
-        session.state === "PLAYER_BUZZED") &&
-        preview && (
-          <Card>
-            <CardContent className="pt-4">
-              <p className="font-hand text-2xl leading-snug">{preview.text}</p>
-              <p className="font-score mt-2 text-xs uppercase tracking-[0.2em]" style={{ color: "var(--ink-label)" }}>
-                answer: <span className="font-display text-xl normal-case tracking-normal" style={{ color: "var(--p-ink-4)" }}>{preview.answer}</span>
-              </p>
-            </CardContent>
-          </Card>
+    <div className="flex w-full flex-col gap-5">
+      {/* the host's cue card: only they can see the answer */}
+      <Panel tape className="w-full px-5 pb-5 pt-7 md:px-8 md:pb-7 md:pt-9">
+        <div className="flex w-full flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <span className="font-score text-xs uppercase tracking-[0.2em] md:text-sm" style={{ color: "var(--p-mustard-4)" }}>
+            You&apos;re the host
+          </span>
+          <span className="font-score text-right text-xs uppercase tracking-[0.2em] md:text-sm" style={{ color: "var(--ink-label)" }}>
+            Question {session.questionIndex + 1} / {session.questionCount}
+          </span>
+        </div>
+        {live && preview?.index === session.questionIndex ? (
+          <>
+            <p className="font-display mt-4 text-pretty text-2xl leading-tight md:text-4xl" style={{ color: "var(--ink)" }}>
+              {preview.text}
+            </p>
+            <div
+              className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1 px-3 py-2 md:px-4 md:py-3"
+              style={{ background: "var(--p-mustard-2)", color: "var(--p-ink-5)" }}
+            >
+              <span className="font-score text-xs uppercase tracking-[0.2em] md:text-sm">Answer</span>
+              <span className="font-display text-xl leading-tight md:text-3xl">{preview.answer}</span>
+            </div>
+          </>
+        ) : (
+          <p className="font-hand mt-4 text-xl md:text-2xl" style={{ color: "var(--ink-body)" }}>
+            {live ? "Loading the question…" : "Eyes on the big screen."}
+          </p>
         )}
+      </Panel>
 
-      {error && <p className="text-center text-sm text-destructive">{error}</p>}
-
-      {session.state === "QUESTION_PREVIEW" && (
-        <>
-          <Button
-            size="lg"
-            className="h-14 text-lg font-bold"
-            disabled={busy}
-            onClick={() => act({ type: "DISPLAY_QUESTION" })}
-          >
-            Display Question
-          </Button>
-          <Button variant="outline" className="min-h-11 text-base" disabled={busy} onClick={() => act({ type: "SKIP_QUESTION" })}>
-            Skip this question
-          </Button>
-        </>
+      {error && (
+        <p role="alert" className="font-hand text-center text-lg" style={{ color: "var(--coral)" }}>
+          {error}
+        </p>
       )}
 
       {session.state === "BUZZ_OPEN" && (
-        <>
-          <p className="px-blink font-hand text-center text-lg">
-            Buzzing is open, waiting…
-          </p>
-          <Button variant="outline" className="min-h-11 text-base" disabled={busy} onClick={() => act({ type: "SKIP_QUESTION" })}>
-            Nobody knows it, reveal answer
-          </Button>
-        </>
+        <p className="px-blink font-hand text-center text-xl md:text-2xl">Buzzing is open, waiting…</p>
       )}
 
       {session.state === "PLAYER_BUZZED" && buzzer && (
-        <>
-          <div
-            className="nameplate px-pop flex items-center justify-center gap-3 p-4"
-            style={{ "--frame": "var(--p-mustard-3)" } as React.CSSProperties}
+        <div
+          className="nameplate px-pop flex items-center justify-center gap-3 p-4"
+          style={{ "--frame": "var(--p-mustard-3)" } as React.CSSProperties}
+        >
+          <AvatarBadge avatarId={buzzer.avatarId} expression="buzzed" />
+          <div>
+            <p className="font-display text-lg md:text-2xl">{buzzer.username} is answering</p>
+            {session.payload.buzz && (
+              <p className="font-score text-xs uppercase" style={{ color: "var(--cream-muted)" }}>
+                Try {session.payload.buzz.attempt} · {ATTEMPT_POINTS[session.payload.buzz.attempt - 1]} pts
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {session.state === "PLAYER_BUZZED" && buzzer && (
+        <div className="grid grid-cols-2 gap-3">
+          <RoughButton
+            className="gap-2 py-4 text-xl md:text-2xl"
+            color="var(--p-leaf-3)"
+            disabled={busy}
+            onClick={() => act({ type: "MARK_CORRECT" })}
           >
-            <AvatarBadge avatarId={buzzer.avatarId} expression="buzzed" />
-            <div>
-              <p className="font-display text-lg">{buzzer.username} is answering</p>
-              {session.payload.buzz && session.payload.buzz.attempt > 1 && (
-                <p className="font-score text-xs uppercase" style={{ color: "var(--cream-muted)" }}>
-                  Attempt {session.payload.buzz.attempt}
-                </p>
-              )}
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <Button
-              size="lg"
-              className="h-16 gap-2 text-lg font-bold"
-              style={{ background: "var(--p-leaf-3)", color: "var(--ink)" }}
-              disabled={busy}
-              onClick={() => act({ type: "MARK_CORRECT" })}
-            >
-              <IconCheck size={32} /> Correct
-            </Button>
-            <Button
-              size="lg"
-              variant="destructive"
-              className="h-16 gap-2 text-lg font-bold"
-              disabled={busy}
-              onClick={() => act({ type: "MARK_INCORRECT" })}
-            >
-              <IconX size={32} /> Wrong
-            </Button>
-          </div>
-          <Button variant="outline" className="min-h-11 text-base" disabled={busy} onClick={() => act({ type: "SKIP_QUESTION" })}>
-            Reveal answer
-          </Button>
-        </>
+            <IconCheck size={32} /> Correct
+          </RoughButton>
+          <RoughButton
+            className="gap-2 py-4 text-xl md:text-2xl"
+            color="var(--tomato)"
+            textColor="var(--cream)"
+            disabled={busy}
+            onClick={() => act({ type: "MARK_INCORRECT" })}
+          >
+            <IconX size={32} /> Wrong
+          </RoughButton>
+        </div>
+      )}
+
+      {live && (
+        <div className={cn("grid gap-3", session.state === "QUESTION_PREVIEW" && "md:grid-cols-[2fr_1fr]")}>
+          {session.state === "QUESTION_PREVIEW" && (
+            <RoughButton className="py-4 text-xl md:text-2xl" disabled={busy || preview?.index !== session.questionIndex} onClick={() => act({ type: "DISPLAY_QUESTION" })}>
+              Display question
+            </RoughButton>
+          )}
+          <RoughButton
+            className="py-3 text-base md:text-lg"
+            color="var(--p-ink-3)"
+            textColor="var(--cream)"
+            disabled={busy}
+            onClick={() => act({ type: "SKIP_QUESTION" })}
+          >
+            {skipLabel}
+          </RoughButton>
+        </div>
       )}
 
       {/* Between questions the main screen advances itself, the host just
@@ -179,12 +188,12 @@ function AutoAdvanceWait({ state, isLast }: { state: "SHOW_ANSWER" | "SCOREBOARD
   }, [state, total]);
 
   return (
-    <Button size="lg" className="h-14 text-lg font-bold" disabled>
+    <RoughButton className="py-4 text-xl md:text-2xl" color="var(--p-ink-3)" textColor="var(--cream-muted)" disabled>
       {isLast
         ? "Final results coming up…"
         : state === "SHOW_ANSWER"
           ? `Scores in ${secondsLeft}…`
           : `Next question in ${secondsLeft}…`}
-    </Button>
+    </RoughButton>
   );
 }

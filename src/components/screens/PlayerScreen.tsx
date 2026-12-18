@@ -4,7 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, MotionConfig } from "framer-motion";
 import { useRoomState } from "@/hooks/useRoomState";
-import { sendAction } from "@/lib/gameClient";
+import { PhaseTimerBar } from "@/components/cartoon/TimerBar";
+import { cn } from "@/lib/utils";
+import { ATTEMPT_POINTS } from "@/lib/constants";
+import { sendAction, setHostPrefs } from "@/lib/gameClient";
 import { clearPlayerSession, loadPlayerSession, type PlayerSession } from "@/lib/playerSession";
 import { Scoreboard, finalPlayersAndScores, rankPlayers } from "@/components/game/Scoreboard";
 import { Confetti } from "@/components/game/Confetti";
@@ -38,8 +41,9 @@ export function PlayerScreen({ code, initialSession }: { code: string; initialSe
   useEffect(() => {
     if (initialSession) return;
     const session = loadPlayerSession(code);
-    setPlayer(session);
+    const timer = setTimeout(() => setPlayer(session), 0);
     if (!session) router.replace(`/join?code=${encodeURIComponent(code)}`);
+    return () => clearTimeout(timer);
   }, [code, router, initialSession]);
 
   if (player === undefined) return <PhoneShell>Loading…</PhoneShell>;
@@ -50,6 +54,8 @@ export function PlayerScreen({ code, initialSession }: { code: string; initialSe
 function PlayerScreenInner({ code, player }: { code: string; player: PlayerSession }) {
   const router = useRouter();
   const { state, gone } = useRoomState(code, player.token);
+  // private: ask the Virtual Host not to make jokes about you
+  const [teaseOverride, setTeaseOverride] = useState<boolean | null>(null);
 
   async function leave() {
     try {
@@ -96,7 +102,7 @@ function PlayerScreenInner({ code, player }: { code: string; player: PlayerSessi
       <main className="stage pixel stage-backdrop relative flex min-h-screen w-full flex-col overflow-hidden p-4">
         {/* same place as the big screen, dimmed so phone controls stay crisp */}
         <PixelBackdrop
-          scene={session.state === "LOBBY" ? "lobby" : session.state === "GAME_OVER" ? "podium" : session.gameType}
+          scene={session.state === "LOBBY" || session.payload.endedByHost ? "lobby" : session.state === "GAME_OVER" ? "podium" : session.gameType}
           className="opacity-60"
         />
         <FxLayer />
@@ -139,11 +145,21 @@ function PlayerScreenInner({ code, player }: { code: string; player: PlayerSessi
           )}
 
           {inGame && isHost && session.gameType === "ttal" && (
-            <TtalHostControls code={code} token={player.token} state={state} />
+            <TtalHostControls key={session.phaseId} code={code} token={player.token} state={state} />
           )}
 
           {/* a TTAL host plays like everyone else, so they get a real result */}
-          {session.state === "GAME_OVER" && (
+          {session.state === "GAME_OVER" && session.payload.endedByHost && (
+            <div className="flex flex-col items-center gap-4 text-center">
+              <Mascot avatarId={player.avatarId} expression="idle" size={128} />
+              <p className="font-display text-4xl uppercase">Game ended</p>
+              <p className="font-hand text-2xl">The host ended the game.</p>
+              <RoughButton className="mt-2 px-8 py-3 text-xl" onClick={leave}>
+                Leave game
+              </RoughButton>
+            </div>
+          )}
+          {session.state === "GAME_OVER" && !session.payload.endedByHost && (
             <GameOverPhone
               state={state}
               onLeave={leave}
@@ -152,6 +168,22 @@ function PlayerScreenInner({ code, player }: { code: string; player: PlayerSessi
           )}
         </div>
 
+        {session.hostMode === "virtual" && (inGame || session.state === "LOBBY") && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={!(teaseOverride ?? state.me?.teaseOptOut ?? false)}
+            onClick={() => {
+              const optOut = !(teaseOverride ?? state.me?.teaseOptOut ?? false);
+              setTeaseOverride(optOut);
+              setHostPrefs(code, { teaseOptOut: optOut }, player.token).catch(() => setTeaseOverride(null));
+            }}
+            title="Only you can see this. The host still says your name and your scores."
+            className="font-score mx-auto min-h-11 w-fit px-3 text-xs uppercase tracking-[0.3em] text-[var(--cream-muted)] hover:text-[var(--cream)]"
+          >
+            host jokes about me: {(teaseOverride ?? state.me?.teaseOptOut ?? false) ? "off" : "on"}
+          </button>
+        )}
         {inGame && (
           <button
             onClick={leave}
@@ -198,7 +230,12 @@ function PlayerHeader({ state, player }: { state: RoomStateResponse; player: Pla
           {player.username}
         </span>
       </div>
-      {inGame && mine ? (
+      {inGame && state.me?.isHost && state.session!.gameType === "buzz_trivia" ? (
+        // the trivia host runs the show, they don't score
+        <span className="px-badge font-score px-2 py-0.5 text-sm uppercase tracking-widest md:text-lg" style={{ background: "var(--mustard)", color: "var(--ink)" }}>
+          Host
+        </span>
+      ) : inGame && mine && !state.session?.payload.ttalReveal ? (
         <div className="flex items-center gap-2">
           <span className="font-score text-xs uppercase" style={{ color: "var(--ink-label)" }}>
             {ordinal(mine.place)}
@@ -244,9 +281,9 @@ export function PlayerGameView({
         />
       );
     case "VOTING":
-      return <TtalVotePanel code={code} token={player.token} state={state} />;
+      return <TtalVotePanel key={session.phaseId} code={code} token={player.token} state={state} />;
     case "WYR_CHOOSING":
-      return <WyrChoosePanel code={code} token={player.token} state={state} />;
+      return <WyrChoosePanel key={session.questionIndex} code={code} token={player.token} state={state} />;
     case "MLT_VOTING":
       return <MltVotePanel code={code} token={player.token} state={state} />;
     case "HOL_VOTING":
@@ -281,8 +318,7 @@ export function PlayerGameView({
       if (session.gameType === "num") return <NumRevealPhone state={state} />;
       return <TtalRevealPanel state={state} />;
     case "QUESTION_PREVIEW":
-      // trivia: the buzzer must already be under your thumb before the
-      // question lands, early presses are harmless (server rejects them)
+      // Keep the buzzer in place but inactive until the question lands.
       if (session.gameType === "buzz_trivia") {
         return (
           <BuzzButton
@@ -303,13 +339,19 @@ export function PlayerGameView({
         </div>
       );
     case "BUZZ_OPEN":
-    case "PLAYER_BUZZED":
+    case "PLAYER_BUZZED": {
+      const attempt = payload.buzz?.attempt ?? (payload.results?.length ?? 0) + 1;
+      const points = ATTEMPT_POINTS[attempt - 1];
+      const turn = `${attempt === 1 ? "You're up!" : "Your steal!"} · ${points} pts`;
       if (iAmAnswering) {
         if (session.hostMode === "virtual") {
           return (
             <AnswerInput
+              state={state}
+              turn={turn}
               code={code}
               token={player.token}
+              phaseId={session.phaseId}
               open={Boolean(payload.buzz?.answerOpen)}
               avatarId={player.avatarId}
             />
@@ -324,18 +366,30 @@ export function PlayerGameView({
               className="font-display text-4xl uppercase"
               style={{ color: "var(--mustard)" }}
             >
-              You&apos;re up!
+              {turn}
             </motion.p>
-            <p className="font-hand text-2xl opacity-80">Say it loud!</p>
+            <p className="font-hand text-2xl">{payload.question?.text}</p>
+            <p className="font-hand text-xl opacity-80">Say it out loud!</p>
           </div>
         );
       }
+      const answering = state.players.find(p => p.id === session.currentPlayerId);
+      if (answering && !iAmOut && (!session.settings.retriesEnabled || attempt >= session.settings.maxRetries)) {
+        return <div className="text-center" role="status">
+          <Mascot avatarId={answering.avatarId} expression="buzzed" size={96} className="mx-auto" />
+          <p className="font-display text-2xl">{answering.username} is answering</p>
+          <p className="font-hand text-xl">No steals left this question.</p>
+        </div>;
+      }
       return (
-        <BuzzButton code={code} token={player.token} buzzOrder={myBuzzOrder} avatarId={player.avatarId} out={iAmOut} />
+        <BuzzButton code={code} token={player.token} buzzOrder={myBuzzOrder} avatarId={player.avatarId}
+          out={iAmOut} questionIndex={session.questionIndex}
+          hint={answering ? `${answering.username} is up. Buzz to queue for a steal!` : `Buzz for ${points} points!`} />
       );
+    }
     case "SHOW_ANSWER": {
-      const result = payload.lastResult;
-      const mineResult = result && result.playerId === state.me?.playerId ? result : null;
+      const mineResult = (payload.results ?? (payload.lastResult ? [payload.lastResult] : []))
+        .find(r => r.playerId === state.me?.playerId);
       return (
         <div className="flex flex-col items-center gap-4 text-center">
           {mineResult ? (
@@ -366,7 +420,7 @@ export function PlayerGameView({
     }
     case "SCOREBOARD":
       return (
-        <div>
+        <div className={session.gameType === "ttal" && state.players.length > 5 ? "max-h-[48dvh] overflow-y-auto p-2" : ""}>
           <h2 className="font-display mb-3 text-center text-3xl uppercase">Scores</h2>
           <Scoreboard
             players={state.players}
@@ -384,6 +438,9 @@ export function PlayerGameView({
 // Virtual host mode: the buzzed player types their answer (PRD §9, §17).
 // Typing stays locked (server-enforced) until the host finishes talking.
 function AnswerInput({
+  state,
+  turn,
+  phaseId,
   code,
   token,
   open,
@@ -391,6 +448,9 @@ function AnswerInput({
 }: {
   code: string;
   token: string;
+  state: RoomStateResponse;
+  turn: string;
+  phaseId?: string;
   open: boolean;
   avatarId: string;
 }) {
@@ -404,7 +464,7 @@ function AnswerInput({
     setBusy(true);
     setError(null);
     try {
-      await sendAction(code, { type: "SUBMIT_ANSWER", text: text.trim() }, token);
+      await sendAction(code, { type: "SUBMIT_ANSWER", text: text.trim() }, token, phaseId);
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
@@ -419,7 +479,7 @@ function AnswerInput({
           className="font-display text-3xl uppercase leading-tight"
           style={{ color: "var(--mustard)" }}
         >
-          You buzzed first!
+          {turn}
         </motion.p>
         <p className="font-hand animate-pulse text-2xl opacity-80">
           Shh… the host is talking
@@ -434,15 +494,17 @@ function AnswerInput({
         className="font-display text-center text-3xl uppercase leading-tight"
         style={{ color: "var(--mustard)" }}
       >
-        You buzzed first!
+        {turn}
       </motion.p>
-      <p className="font-hand -mt-2 text-xl opacity-80">Scribble your answer:</p>
+      <PhaseTimerBar state={state} />
+      <p className="font-hand text-center text-xl leading-tight">{state.session?.payload.question?.text}</p>
       <Panel className="w-full p-3">
         <input
           autoFocus
           value={text}
           onChange={(e) => setText(e.target.value)}
           maxLength={120}
+          aria-label="Your answer"
           placeholder="your answer…"
           autoComplete="off"
           autoCorrect="off"
@@ -466,7 +528,9 @@ function BuzzButton({
   avatarId,
   out = false,
   hint,
+  questionIndex,
 }: {
+  questionIndex?: number;
   code: string;
   token: string;
   buzzOrder: number | null;
@@ -477,7 +541,7 @@ function BuzzButton({
   const [cooldown, setCooldown] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const buzzed = buzzOrder !== null;
-  const disabled = buzzed || cooldown;
+  const disabled = questionIndex === undefined || buzzed || cooldown;
 
   const btnRef = useRef<HTMLButtonElement>(null);
   async function buzz() {
@@ -488,7 +552,7 @@ function BuzzButton({
     // 2-second visual cooldown so it can't be spammed (PRD §17)
     const cooldownTimer = setTimeout(() => setCooldown(false), 2000);
     try {
-      await sendAction(code, { type: "BUZZ_IN" }, token);
+      await sendAction(code, { type: "BUZZ_IN", questionIndex }, token);
     } catch (err) {
       const message = (err as Error).message;
       if (message.includes("Not allowed in state")) {
@@ -519,7 +583,7 @@ function BuzzButton({
         <span className="px-4 leading-tight">BUZZ!</span>
       </button>
       {hint && (
-        <p className="font-hand animate-pulse text-2xl opacity-80">{hint}</p>
+        <p className="font-hand px-plate text-center text-xl">{hint}</p>
       )}
       {error && <p className="font-hand text-lg" style={{ color: "var(--coral)" }}>{error}</p>}
     </div>
@@ -533,15 +597,15 @@ const BUZZ_RAMPS = ["mustard", "steel", "rust"] as const;
 function BuzzedCard({ order, avatarId, out }: { order: number; avatarId: string; out: boolean }) {
   const ramp = out ? "steel" : (BUZZ_RAMPS[order - 1] ?? "grape");
   const line = out
-    ? "Not quite! Sit this one out, the next question is yours."
+    ? "One try per question. Watch for the answer!"
     : order === 1
       ? "You're first! Get ready to answer."
-      : `You're number ${order} in line. If they miss, it's your turn.`;
+      : `Stay ready! You’re in line for a steal.`;
   return (
     <div className="px-pop flex flex-col items-center gap-6 text-center" role="status">
       <Mascot avatarId={avatarId} expression={out ? "incorrect" : "buzzed"} size={128} />
       <div
-        className="px-frame buzz-medal"
+        className="px-frame px-light buzz-medal"
         data-out={out ? "" : undefined}
         style={{
           ["--m1" as string]: `var(--p-${ramp}-1)`,
@@ -587,7 +651,9 @@ function GameOverPhone({
           with <PixelCounter value={mine.score} className="font-display" /> points
         </p>
       )}
-      <Scoreboard players={players} scores={scores} highlightPlayerId={state.me?.playerId} compact />
+      <div className={cn("w-full", ["wyr", "ttal"].includes(state.session!.gameType) && players.length > 5 && "max-h-[38dvh] overflow-y-auto p-2")}>
+        <Scoreboard players={players} scores={scores} highlightPlayerId={state.me?.playerId} compact />
+      </div>
       <RoughButton className="mt-2 px-8 py-3 text-xl" onClick={onLeave}>
         Leave game
       </RoughButton>

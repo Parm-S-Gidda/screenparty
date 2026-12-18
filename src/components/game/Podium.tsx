@@ -30,10 +30,8 @@ export function Podium({
   }, []);
 
   const playerById = new Map(players.map((p) => [p.id, p]));
-  // Use ordinal rank order so a 1st-place tie (place: 1 → 3) still fills
-  // the 2nd slot rather than leaving it empty.
-  const sorted = [...podium].sort((a, b) => a.place - b.place).slice(0, 3);
-  const slots = [sorted[1] ?? null, sorted[0] ?? null, sorted[2] ?? null];
+  // Competition ranking skips second place after a tie for first.
+  const slots = ([2, 1, 3] as const).map(place => podium.find(entry => entry.place === place));
   const heights = { 1: 176, 2: 136, 3: 112 } as const;
   const boxColors = { 1: "#f0b429", 2: "#5fd0c2", 3: "#ee7c8e" } as const;
 
