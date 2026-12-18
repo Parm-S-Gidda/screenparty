@@ -15,7 +15,7 @@ import { getRoomByCode, getSessionForRoom } from "@/lib/game/roomService";
 import { LIMITS, tierFromString } from "@/lib/constants";
 import { rateLimit } from "@/lib/rateLimit";
 import { generateHostLine, HOST_MOMENTS, USER_TEXT_FIELDS, type HostLineContext, type HostMoment } from "./hostLines";
-import { GAME_KIND, hostRequestKey, hostStyleFrom, isOptionalMoment, momentAllowed } from "./hostRules";
+import { GAME_KIND, hostRequestKey, hostStyleFrom, isOptionalMoment, LOBBY_BEATS, momentAllowed } from "./hostRules";
 import {
   buildMemory, deriveHighlight, describeHighlight, planBeat, scoreboardNotable, standingsHighlight,
   type Highlight, type MemoryRow,
@@ -24,7 +24,7 @@ import { clipUrl, getVoiceClip, voiceDisabled } from "./voice";
 import { openAiConfigured } from "./openai";
 import { releaseUsage, reserveUsage, trackUsage } from "./usage";
 
-export type HostLineBody = { moment?: string; phaseId?: string; statementId?: string; voice?: boolean; delivered?: string };
+export type HostLineBody = { moment?: string; phaseId?: string; statementId?: string; beat?: number; voice?: boolean; delivered?: string };
 export type HostLineReply = { text: string | null; audioUrl: string | null; key: string; skipped?: boolean };
 
 const JOKE_BUDGET_MS = Number(process.env.HOST_JOKE_BUDGET_MS ?? 2500);
@@ -63,8 +63,12 @@ export async function serveHostLine(admin: Admin, userId: string, code: string, 
   const statements: { id: string; text: string }[] = session.public_payload?.ttalRound?.statements ?? [];
   if (moment === "ttal_statement_read" ? !statements.some((s) => s.id === body.statementId) : body.statementId)
     throw new GameError(400, "Unknown statement");
+  // the lobby stays one phase, so each waiting-room line is its own beat
+  const lobbyBeat = moment === "lobby_waiting";
+  if (lobbyBeat ? !(Number.isInteger(body.beat) && body.beat! >= 1 && body.beat! <= LOBBY_BEATS) : body.beat !== undefined)
+    throw new GameError(400, "Unknown beat");
 
-  const key = hostRequestKey(session.phase_id, moment, body.statementId);
+  const key = hostRequestKey(session.phase_id, moment, lobbyBeat ? `beat${body.beat}` : body.statementId);
   const claimed = await claim(admin, session.id, session.phase_id, moment, key);
   if (claimed !== true) return claimed;
 
@@ -141,6 +145,7 @@ async function produce(admin: Admin, room: Room, session: Session, moment: HostM
   const round = session.current_question_index + 1;
 
   const { context, targetIds } = buildContext(session, moment, body.statementId, nameOf, scores);
+  if (moment === "lobby_waiting") Object.assign(context, { playerCount: roster.length, lobbyBeat: body.beat });
 
   // this beat's fact: a reveal highlight, or one notable scoreboard change
   let highlight: Highlight | null = deriveHighlight(moment, round, session.public_payload ?? {});

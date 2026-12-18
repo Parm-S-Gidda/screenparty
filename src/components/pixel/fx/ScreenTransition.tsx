@@ -14,7 +14,7 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]; // 4x4 ord
  * Phase-change wipe. When `trigger` changes the screen starts fully covered (before paint)
  * and uncovers in 8 stepped frames: a chunky ordered dissolve or a stepped iris.
  */
-export function ScreenTransition({ trigger, variant = "dissolve" }: { trigger: unknown; variant?: "dissolve" | "iris" }) {
+export function ScreenTransition({ trigger, variant = "dissolve" }: { trigger: unknown; variant?: "dissolve" | "iris" | "none" }) {
   const ref = useRef<HTMLCanvasElement>(null);
   // skip the first paint and same-trigger re-runs (dev StrictMode runs effects twice,
   // which a plain "first" flag mistakes for a change and wipes the first screen)
@@ -23,7 +23,7 @@ export function ScreenTransition({ trigger, variant = "dissolve" }: { trigger: u
   useLayoutEffect(() => {
     const changed = prev.current !== null && prev.current.v !== trigger;
     prev.current = { v: trigger };
-    if (!changed) return;
+    if (!changed || variant === "none") return;
     const c = ref.current;
     const ctx = c?.getContext("2d");
     if (!c || !ctx || reducedMotion()) return;

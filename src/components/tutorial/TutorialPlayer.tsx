@@ -155,7 +155,7 @@ export function TutorialPlayer({
         </motion.div>
       </AnimatePresence>
 
-      <CaptionBar caption={captionText(step.line)} onSkip={() => skipLine.current?.()} label={hostMode === "virtual" ? "the host" : "the announcer"} />
+      <CaptionBar caption={captionText(step.line)} onSkip={() => skipLine.current?.()} moment={step.id} host />
     </div>
   );
 }

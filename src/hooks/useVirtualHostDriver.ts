@@ -4,12 +4,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ackHostLine, fetchHostLine, fetchRoomState, sendAction, type HostLine } from "@/lib/gameClient";
 import type { GameAction, RoomStateResponse } from "@/lib/game/types";
 import { phaseTimer } from "@/lib/game/phaseTimer";
-import { isOptionalMoment, type HostStyle } from "@/lib/ai/hostRules";
+import { isOptionalMoment, LOBBY_BEATS, type HostStyle } from "@/lib/ai/hostRules";
 import { deriveCue } from "@/lib/ai/hostCues";
 
 // An optional joke that isn't ready this long after its cue starts is dropped,
 // never queued behind the game.
 const OPTIONAL_BUDGET_MS = 5000;
+// waiting-room banter: first line a few seconds in, then one every 25s
+const LOBBY_FIRST_MS = 4000;
+const LOBBY_GAP_MS = 25000;
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 // VirtualHostController (PRD §11): in AI-hosted games the room owner's main
@@ -22,9 +25,12 @@ export function useVirtualHostDriver(
   code: string,
   state: RoomStateResponse | null,
   enabled: boolean,
-  opts: { voiceMuted?: boolean; style?: HostStyle } = {}
+  // lobbyBanter: talk while players join (off during the tutorial)
+  opts: { voiceMuted?: boolean; style?: HostStyle; lobbyBanter?: boolean } = {}
 ) {
   const [caption, setCaption] = useState<string | null>(null);
+  // the moment of the line on screen: picks the host sprite's face
+  const [moment, setMoment] = useState<string | null>(null);
   const [speaking, setSpeaking] = useState(false);
   const [stallBreaker, setStallBreaker] = useState(0);
   const runningRef = useRef(false);
@@ -152,6 +158,7 @@ export function useVirtualHostDriver(
           if (stale()) break;
           if (!line?.text) continue;
           setCaption(line.text);
+          setMoment(item.moment);
           if (line.key) ackHostLine(code, line.key);
           await playClip(prefs.current.voiceMuted ? null : line.audioUrl, line.text);
         }
@@ -169,6 +176,47 @@ export function useVirtualHostDriver(
       }
     })();
   }, [enabled, state, code, playClip, stallBreaker, advance]);
+
+  // Waiting room: the host nags the room to join, LOBBY_BEATS lines at most,
+  // never over another line. The lobby is one phase, so each line is a beat.
+  const lobbyPhase =
+    enabled && opts.lobbyBanter && state?.session?.state === "LOBBY" ? state.session.phaseId : undefined;
+  useEffect(() => {
+    if (!lobbyPhase) return;
+    const controller = new AbortController();
+    let beat = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    const say = async () => {
+      if (runningRef.current) return void (timer = setTimeout(say, 3000)); // busy: try again shortly
+      beat++;
+      runningRef.current = true;
+      try {
+        const line = await fetchHostLine(
+          code,
+          "lobby_waiting",
+          { phaseId: lobbyPhase, beat, voice: !prefs.current.voiceMuted },
+          controller.signal
+        ).catch(() => null);
+        if (line?.text && !controller.signal.aborted) {
+          setCaption(line.text);
+          setMoment("lobby_waiting");
+          if (line.key) ackHostLine(code, line.key);
+          await playClip(prefs.current.voiceMuted ? null : line.audioUrl, line.text);
+        }
+      } finally {
+        setCaption(null);
+        runningRef.current = false;
+        setStallBreaker((s) => s + 1); // a cue that waited on this line can run now
+      }
+      if (beat < LOBBY_BEATS && !controller.signal.aborted) timer = setTimeout(say, LOBBY_GAP_MS);
+    };
+    timer = setTimeout(say, LOBBY_FIRST_MS);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+      skipRef.current?.();
+    };
+  }, [lobbyPhase, code, playClip]);
 
   // When a player buzzes while the host is still talking, stop the audio and
   // flag the interruption so the next cue fires buzz_interrupted instead.
@@ -221,5 +269,5 @@ export function useVirtualHostDriver(
     setFailed(null);
     void advance(failed.phase, failed.action);
   } : null;
-  return { caption, skip, speaking, retry };
+  return { caption, moment, skip, speaking, retry };
 }

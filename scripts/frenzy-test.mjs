@@ -111,8 +111,10 @@ export async function frenzy({ browser, admin, user, cookies, base, output, mode
       }
       assert.equal(s.players.length, manual ? 2 : 3);
       assert.equal(s.session.payload.answer, undefined);
-      if (i === 3) await click(tv, /skip question/i);
-      else {
+      // the TV has no Skip button: the host's phone reveals, the virtual clock runs out
+      if (i === 3) {
+        if (manual) await click(controller, /nobody knows/i);
+      } else {
         await click(a, /^Buzz$/i);
         await wait("PLAYER_BUZZED", i);
         if (i === 1 || i === 2) await click(b, /^Buzz$/i);

@@ -64,8 +64,8 @@ export function Stamp({
 
 // Verdict popup: takes over the whole screen so the room looks up. The stamp
 // bounces in big (stepped grow, overshoot, settle), holds a beat, then
-// collapses to nothing and hands the screen back. A dithered night screen sits
-// behind it (no blur, no opacity panels in .pixel). Remount (key) to replay.
+// collapses to nothing and hands the screen back. A plain dark dim sits
+// behind it (.stamp-takeover in fx.css). Remount (key) to replay.
 const RAMP = { green: "leaf", red: "tomato", mustard: "mustard", ink: "grape" } as const;
 
 export function StampPop({

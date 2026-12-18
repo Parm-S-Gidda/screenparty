@@ -454,6 +454,10 @@
     :is(button, a, summary, input, textarea, select, [role="button"], [tabindex]):focus-visible {
     outline-color: var(--p-ink-4);
   }
+  /* typing in a game screen: the caret is the cue, no ring around the field */
+  &.stage :is(input:not([type]), input[type="text"], textarea, .px-input):focus-visible {
+    outline: none;
+  }
 
   /* ---- inputs: inset frame (shadow top-left, highlight bottom-right) ---- */
   & :is(input[data-slot="input"], textarea, [data-slot="select-trigger"], .px-input) {

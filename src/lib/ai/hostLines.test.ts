@@ -53,6 +53,7 @@ test("voice keys change with model, settings and revision, never with nothing", 
     { ELEVENLABS_SIMILARITY: "0.9" },
     { ELEVENLABS_OUTPUT_FORMAT: "mp3_22050_32" },
     { ELEVENLABS_VOICE_REVISION: "2026-12-tuned" },
+    { ELEVENLABS_SPEED: "0.88" },
   ]) {
     assert.notEqual(voiceCacheKey(liveVoiceConfig({ ELEVENLABS_VOICE_ID: "v1", ...env }), spoken, "generic"), k, JSON.stringify(env));
   }
@@ -63,5 +64,26 @@ test("voice keys change with model, settings and revision, never with nothing", 
   assert.equal(legacyCacheKey(base, spoken, "personal"), null);
   assert.equal(legacyCacheKey(liveVoiceConfig({ ELEVENLABS_VOICE_REVISION: "x" }), spoken, "generic"), null);
   assert.equal(legacyCacheKey(liveVoiceConfig({ ELEVENLABS_MODEL_ID: "eleven_v3" }), spoken, "generic"), null);
+  assert.equal(legacyCacheKey(liveVoiceConfig({ ELEVENLABS_SPEED: "0.88" }), spoken, "generic"), null);
+  // out-of-range speeds clamp to what the provider accepts
+  assert.equal(liveVoiceConfig({ ELEVENLABS_SPEED: "0.2" }).speed, 0.7);
   assert.equal(speechText("[excited] Ready? Go!"), "Ready? Go!");
+});
+
+test("lobby banter: generic template lines, only the player count as a fact", async (t) => {
+  const fetchMock = t.mock.method(globalThis, "fetch", async () => { throw new Error("no network in tests"); });
+  for (const gameKind of ["trivia", "ttal", "num"] as const)
+    for (const playerCount of [0, 1, 2, 5])
+      for (const lobbyBeat of [1, 3, 6])
+        for (const v of [0, 0.3, 0.6, 0.95]) {
+          const rng = t.mock.method(Math, "random", () => v);
+          const line = await generateHostLine("lobby_waiting", { gameKind, playerCount, lobbyBeat });
+          rng.mock.restore();
+          assert.equal(line.source, "template");
+          assert.equal(line.moderation, "passed");
+          assert.ok(line.text!.length <= 160, line.text!);
+          for (const n of line.text!.match(/\d+/g) ?? []) assert.equal(Number(n), playerCount, line.text!);
+          if (playerCount < 3) assert.doesNotMatch(line.text!, /hit Start|press Start/, line.text!);
+        }
+  assert.equal(fetchMock.mock.callCount(), 0);
 });

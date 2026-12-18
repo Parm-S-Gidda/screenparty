@@ -23,7 +23,11 @@ type Rule = {
   optional?: boolean;
 };
 
+// how many waiting-room lines the host says before going quiet
+export const LOBBY_BEATS = 6;
+
 export const MOMENT_RULES: Record<HostMoment, Rule> = {
+  lobby_waiting: { where: each(["LOBBY"]) },
   game_intro: {
     where: {
       trivia: ["QUESTION_PREVIEW"], ttal: ["COLLECTING"], wyr: ["WYR_CHOOSING"], mlt: ["MLT_VOTING"],

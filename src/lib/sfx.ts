@@ -207,44 +207,22 @@ export function preloadSfx(name: SfxName) {
   if (ac && file) loadBuffer(ac, file).catch(() => {});
 }
 
-// The tick file is a single tick; we replay it on our own clock so the audio
-// matches the countdown pace and stops the instant the window closes.
-let tickTimer: ReturnType<typeof setInterval> | null = null;
-let tickWanted = false;
-
-export async function startTicking() {
+// One clock tick (the file's first transient only). TimerBar calls it on the
+// exact second its number changes, so the sound always matches the countdown.
+export function playTick() {
   const ac = audioContext();
   const file = SFX_FILES.tick;
-  if (!ac || !file || tickTimer || tickWanted) return;
-  tickWanted = true;
-  try {
-    const buffer = await loadBuffer(ac, file);
-    if (!tickWanted || tickTimer) return; // stopped while loading
-    const playOne = () => {
-      try {
-        const src = ac.createBufferSource();
-        src.buffer = buffer;
-        const gain = ac.createGain();
-        gain.gain.value = SFX_VOL;
-        src.connect(gain).connect(ac.destination);
-        src.start(0, 0, 0.2); // first tick transient only
-      } catch {
-        // ignore
-      }
-    };
-    playOne();
-    tickTimer = setInterval(playOne, 750);
-  } catch {
-    // silence is fine
-  }
-}
-
-export function stopTicking() {
-  tickWanted = false;
-  if (tickTimer) {
-    clearInterval(tickTimer);
-    tickTimer = null;
-  }
+  if (!ac || !file) return;
+  loadBuffer(ac, file)
+    .then((buffer) => {
+      const src = ac.createBufferSource();
+      src.buffer = buffer;
+      const gain = ac.createGain();
+      gain.gain.value = SFX_VOL;
+      src.connect(gain).connect(ac.destination);
+      src.start(0, 0, 0.2);
+    })
+    .catch(() => {});
 }
 
 export function playSfx(name: SfxName) {

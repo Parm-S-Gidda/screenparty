@@ -87,6 +87,21 @@ leaving headroom for hats and squash/stretch.
 - Frame timing: 8 fps idle (125ms), 12 fps actions (83ms). Steps, never
   tweened between frames.
 
+### The Virtual Host (Parm)
+
+The AI host appears on screen as Parm: a 64 x 64 bust (navy suit, red tie,
+glasses, short middle-parted hair with faded sides, a lined-up beard fading
+into the sideburns, ear stud), drawn by
+`scripts/pixel/gen-host.mjs` into `public/sprites/host/parm.png` (preview
+`docs/pixel-art/host-preview.png`). Rows are moods (neutral, happy, excited,
+surprised, sad, smirk), columns are mouth shapes (rest, small, wide, o, ee)
+plus a blink; the layout lives in `src/lib/pixel/hostSprite.ts`. Skin uses a
+sprite-only `skin` ramp (`#e9b98f #c98d64 #a86a4b #7c4838 #53302e`), not a
+`--p-*` token. `HostSprite` picks the row from the line's host moment or
+tutorial step (`hostMood`) and steps the mouth through the caption text
+(`textVisemes`); `CaptionBar` puts him bottom-left with the bubble's tail at
+his mouth, shown at 2x / 3x (lg).
+
 ## 5. Typography
 
 All OFL-licensed Google Fonts via `next/font/google`:

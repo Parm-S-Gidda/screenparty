@@ -7,6 +7,8 @@ import { isSafeSpeech } from "../moderation";
 import type { HostStyle } from "./hostRules";
 
 export const HOST_MOMENTS = [
+  // waiting room banter while players join (template only, generic voice)
+  "lobby_waiting",
   "game_intro",
   "question_intro",
   "read_question",
@@ -65,6 +67,10 @@ export type HostLineContext = {
   gameKind?: "trivia" | "ttal" | "wyr" | "mlt" | "hol" | "gtp" | "tank" | "charades" | "num";
   playerName?: string;
   points?: number;
+  // lobby: how many players have joined (shown in the lobby) and which beat
+  // of the waiting-room banter this is (1 = the first)
+  playerCount?: number;
+  lobbyBeat?: number;
   // what the player actually typed (public once judged), lets the host riff
   // on the answer itself: "Spider-Man? Bold choice. Also wrong."
   submittedAnswer?: string;
@@ -221,8 +227,50 @@ function holFirstRoundLine(
     : `Compare ${L} in ${leftUnit} against ${R} in ${rightUnit}. Vote higher or lower!`;
 }
 
+const GAME_NAME: Record<NonNullable<HostLineContext["gameKind"]>, string> = {
+  trivia: "Fact Frenzy", ttal: "Two Truths and a Lie", wyr: "Would You Rather", mlt: "Most Likely To",
+  hol: "Higher or Lower", gtp: "Guess the Player", tank: "The Tank", charades: "Charades", num: "Number Crunch",
+};
+const gameName = (c: HostLineContext) =>
+  c.gameKind === "ttal" && c.variationWord === "truth" ? "Two Lies and a Truth" : GAME_NAME[c.gameKind ?? "trivia"];
+
+// Waiting-room banter. No names or room codes, so every line is generic and
+// its voice clip is shared across rooms. Beat 1 opens the room, later beats
+// nag the stragglers, and with a crowd in they nudge whoever hits Start.
+const lobbyLine = (pick: (n: number, beat: number) => string) => (c: HostLineContext) => pick(c.playerCount ?? 0, c.lobbyBeat ?? 1);
+const LOBBY_LINES = [
+  lobbyLine((n, beat) =>
+    beat === 1
+      ? "Welcome to ScreenParty! Phones out, punch in the code on screen, let's get this show on the road!"
+      : n === 0
+        ? "I got dressed up for this and the room is empty. Code's on screen, people. Get in here!"
+        : n === 1
+          ? "One player in. That's not a party, that's a meeting. Grab the code and join up!"
+          : `${n} players in! Stragglers, the code's right there on screen. Let's move!`),
+  lobbyLine((n, beat) =>
+    beat === 1
+      ? "Evening, everybody! Join on your phone with the code on screen and pick a look that says winner."
+      : n >= 3 && beat >= 3
+        ? `${n} players ready to go. Whoever's running this, hit Start and let's get it on!`
+        : "Hurry up and join! The code is on the screen in big letters. You cannot miss it."),
+  lobbyLine((n, beat) =>
+    beat === 1
+      ? "The lights are on, the suit is pressed, and I'm missing one thing: you. Code's on screen, jump in!"
+      : n >= 3 && beat >= 3
+        ? "Crew looks solid. Somebody press Start before I start telling stories."
+        : "I can wait all night. Actually I can't, the studio's rented. Phones out, code's on screen!"),
+  lobbyLine((n) =>
+    n >= 2
+      ? "Phones out, code in, and let's get this show on the road!"
+      : "Tick tock! Punch in the code on screen, the show doesn't start without players."),
+];
+
 // Deterministic-ish fallbacks so virtual host works with no API key.
 const TEMPLATES: Record<HostMoment, ((c: HostLineContext) => string)[]> = {
+  lobby_waiting: [
+    ...LOBBY_LINES,
+    (c) => `${gameName(c)} starts as soon as the crew is in. Grab the code on screen and let's go!`,
+  ],
   game_intro: [
     (c) => {
       if (c.gameKind === "ttal") return `${c.variationWord === "truth" ? "Two Lies and a Truth" : "Two Truths and a Lie"} is ON! Write your three statements — make that ${c.variationWord ?? "lie"} so convincing nobody sees it coming!`;

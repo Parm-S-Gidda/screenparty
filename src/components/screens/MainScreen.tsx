@@ -51,14 +51,19 @@ import {
   preloadSfx,
   setMusicVolume,
   startMusic,
-  startTicking,
   stopMusic,
-  stopTicking,
 } from "@/lib/sfx";
 import type { GameAction, RoomStateResponse } from "@/lib/game/types";
 
 // 4-step easing: phase swaps pop in frames, never tween (ScreenTransition does the wipe)
 const STEP4 = (t: number) => Math.floor(t * 4) / 4;
+
+// Each game's question/prompt phase: it pops in with its timer (stepped
+// overshoot) instead of the pixel wipe. Reveals and between-round screens wipe.
+const QUESTION_PHASES = new Set<string>([
+  "BUZZ_OPEN", "COLLECTING", "VOTING", "WYR_CHOOSING", "MLT_VOTING", "HOL_VOTING", "GTP_ANSWERING",
+  "GTP_GUESSING", "TANK_PITCHING", "TANK_INVESTING", "CHARADES_ACTING", "NUM_SUBMITTING", "NUM_GUESSING",
+]);
 
 const GAME_TITLES: Record<string, string> = {
   buzz_trivia: "Fact Frenzy",
@@ -82,8 +87,7 @@ function recoveryAction(s: NonNullable<RoomStateResponse["session"]>, progress: 
     case "WYR_CHOOSING": return s.hostMode === "virtual" ? { label: "Reveal now", action: { type: "REVEAL_ROUND" } } : null;
     case "VOTING": return { label: "Close voting", action: { type: "REVEAL_ROUND" } };
     case "QUESTION_PREVIEW": return s.hostMode === "self" ? { label: "Show question", action: { type: "DISPLAY_QUESTION" } } : null;
-    case "BUZZ_OPEN":
-    case "PLAYER_BUZZED": return { label: "Skip question", action: { type: "SKIP_QUESTION" } };
+    // no Skip question here: buzz phases time out (virtual) or the host's phone skips (self)
     case "SHOW_ANSWER": return s.hostMode === "self" ? { label: "Show scores", action: { type: "SHOW_SCOREBOARD" } } : null;
     case "SCOREBOARD": return s.gameType === "ttal" && s.hostMode === "self"
       ? { label: progress?.next === "player" ? "Next player" : progress?.next === "final" ? "Final results" : "Next round", action: { type: "NEXT_ROUND" } }
@@ -108,7 +112,12 @@ export function MainScreen({ code, isOwner }: { code: string; isOwner: boolean }
   const [voiceMuted, setVoiceMuted] = useState(readVoiceMuted);
   const [styleOverride, setStyleOverride] = useState<HostStyle | null>(null);
   const hostStyle = styleOverride ?? state?.session?.hostStyle ?? "friendly";
-  const { caption, skip, retry } = useVirtualHostDriver(code, state, isOwner && isVirtual, { voiceMuted, style: hostStyle });
+  const { caption, moment, skip, retry } = useVirtualHostDriver(code, state, isOwner && isVirtual, {
+    voiceMuted,
+    style: hostStyle,
+    // TTAL / WYR lobbies use the bottom of the stage, so he stays off them
+    lobbyBanter: !inTutorial && !["ttal", "wyr"].includes(state?.session?.gameType ?? ""),
+  });
 
   const act = useCallback(
     async (action: GameAction) => {
@@ -201,6 +210,8 @@ export function MainScreen({ code, isOwner }: { code: string; isOwner: boolean }
   const ttalTitle = session.settings.variation === "two_lies" ? "Two Lies & a Truth" : GAME_TITLES.ttal;
   const tutorial = session.settings.tutorial !== false ? getTutorial(session.gameType, session.hostMode, session.settings) : null;
   const showTutorial = inTutorial && session.state === "LOBBY" && tutorial;
+  // AI host: the bottom of the stage is kept clear for him and his bubble
+  const hostStage = isVirtual && (!["ttal", "wyr"].includes(session.gameType) || session.state !== "LOBBY");
   const start = () => {
     setActionError(null); // a stale error would end the tutorial at once
     if (tutorial) setInTutorial(true);
@@ -220,13 +231,19 @@ export function MainScreen({ code, isOwner }: { code: string; isOwner: boolean }
       ? "BUZZ_OPEN"
       : session.state;
   const reveals = ["SHOW_ANSWER", "REVEAL", "HOL_REVEAL"];
+  const questionPhase = !showTutorial && QUESTION_PHASES.has(session.state);
+  // a steal reopening the buzzers is the same question: no second pop
+  const pop = questionPhase && !(session.state === "BUZZ_OPEN" && session.payload.lastResult);
 
   return (
     <MotionConfig reducedMotion="user">
       <main className="stage pixel stage-backdrop relative flex min-h-screen flex-col overflow-hidden p-5 md:p-7">
         <PixelBackdrop scene={scene} />
         <FxLayer />
-        <ScreenTransition trigger={phaseKey} variant={reveals.includes(session.state) ? "iris" : "dissolve"} />
+        <ScreenTransition
+          trigger={phaseKey}
+          variant={questionPhase ? "none" : reveals.includes(session.state) ? "iris" : "dissolve"}
+        />
 
         <header className="relative z-10 flex items-start justify-between gap-4">
           <RoundStart roundKey={`${session.questionIndex}-${session.state === "LOBBY" || session.state === "GAME_OVER" ? session.state : "game"}`}>
@@ -293,17 +310,17 @@ export function MainScreen({ code, isOwner }: { code: string; isOwner: boolean }
             // AI host: keep the stage clear of the fixed caption bubble at the
             // bottom so it never covers content (reserved even between lines
             // to avoid layout jumps). Two caption lines + tail ≈ 10rem; three on TV ≈ 12rem.
-            (showTutorial || (isVirtual && (!["ttal", "wyr"].includes(session.gameType) || session.state !== "LOBBY"))) && "pb-40 lg:pb-48"
+            (showTutorial || hostStage) && "pb-40 lg:pb-48"
           )}
         >
           {/* initial={false}: the first screen appears at once (no fade in after the boot) */}
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={showTutorial ? "tutorial" : session.state}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
+              initial={pop ? { opacity: 1, scale: 0.85 } : { opacity: 0 }}
+              animate={pop ? { opacity: 1, scale: [0.85, 1.05, 1] } : { opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.16, ease: STEP4 }}
+              transition={{ duration: pop ? 0.24 : 0.16, ease: STEP4 }}
               className="flex w-full max-w-5xl flex-col items-center"
             >
               {showTutorial ? (
@@ -323,7 +340,8 @@ export function MainScreen({ code, isOwner }: { code: string; isOwner: boolean }
           </AnimatePresence>
         </div>
 
-        <CaptionBar caption={caption} onSkip={skip} />
+        {/* the host stands bottom-left between lines (the tutorial shows its own) */}
+        <CaptionBar caption={caption} onSkip={skip} moment={moment} host={isOwner && hostStage && !showTutorial} />
         {isOwner && isVirtual && (
           <HostControls
             style={hostStyle}
@@ -483,11 +501,8 @@ function EndGameButton({ code, onError }: { code: string; onError: (msg: string 
           aria-modal="true"
           aria-labelledby="end-game-title"
           className="fixed inset-0 z-[80] flex items-center justify-center p-6"
-          // 50% pixel checker over the game: a dither, not a translucent dim
-          style={{
-            background:
-              "repeating-conic-gradient(var(--p-ink-5) 0 25%, transparent 0 50%) 0 0 / calc(var(--px) * 2) calc(var(--px) * 2)",
-          }}
+          // plain dark dim over the game, same as the verdict pop-ups
+          style={{ background: "rgb(14 11 22 / 0.6)" }}
           onClick={(e) => e.target === e.currentTarget && !busy && setAsking(null)}
         >
           <Panel tape className="px-pop flex max-w-xl flex-col items-center gap-5 px-10 py-10 text-center md:px-16">
@@ -977,41 +992,23 @@ function BuzzOpenView({
   const session = state.session!;
   const payload = session.payload;
   const { autoSkip, autoSkipSeconds } = session.settings;
-  const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
-  const [held, setHeld] = useState(false);
   const skipFired = useRef(false);
 
   useEffect(() => {
     if (!autoSkip || !payload.buzzOpenedAt) return;
     skipFired.current = false;
     const timer = { openedAt: payload.buzzOpenedAt, seconds: autoSkipSeconds, usedMs: payload.buzzElapsedMs };
-    const tick = () => {
-      const left = Math.ceil(timerMsLeft(timer, Date.now()) / 1000);
-      setSecondsLeft(left);
-      // held behind the "Wrong!" pop-up: no tick sound until the clock resumes
-      setHeld(Date.now() < new Date(timer.openedAt).getTime());
+    const check = () => {
       // the owner's screen is the timekeeper; server validates state anyway
-      if (left === 0 && isOwner && !skipFired.current) {
+      if (timerMsLeft(timer, Date.now()) === 0 && isOwner && !skipFired.current) {
         skipFired.current = true;
         void act({ type: "SKIP_QUESTION" });
       }
     };
-    tick();
-    const interval = setInterval(tick, 250);
+    check();
+    const interval = setInterval(check, 250);
     return () => clearInterval(interval);
   }, [autoSkip, autoSkipSeconds, payload.buzzOpenedAt, payload.buzzElapsedMs, isOwner, act]);
-
-  // clock ticks once a second for the whole buzz window and stop the instant
-  // the timer ends (or someone buzzes and this view unmounts)
-  const ticking = secondsLeft !== null && secondsLeft > 0 && !held;
-  useEffect(() => {
-    if (!ticking) {
-      stopTicking();
-      return;
-    }
-    void startTicking();
-    return () => stopTicking();
-  }, [ticking]);
 
   const wrongResult = payload.lastResult && !payload.lastResult.correct;
   const wrongPlayer = wrongResult
@@ -1040,7 +1037,8 @@ function BuzzOpenView({
   return (
     <div ref={rootRef} className="flex w-full flex-col items-center gap-6">
       <QuestionBoard text={payload.question?.text ?? ""} label={`Question ${session.questionIndex + 1}`} />
-      <PhaseTimerBar state={state} />
+      {/* the clock ticks on the bar's own second edges, so sound and blocks match */}
+      <PhaseTimerBar state={state} tick />
 
       {wrongPlayer && (
         <StampPop key={payload.lastResult!.at} color="red" sfx="wrong">

@@ -20,7 +20,7 @@ import { FxLayer, fx, shake, hitStop, flash, afterimage, ScreenTransition, Pixel
 | `hitStop(ms=75, target=.pixel)` | Freezes CSS animations under target (`.px-hitstop`) and the particle engine, clamped to 90ms. Framer Motion tweens are not paused. |
 | `flash()` | Full-screen cream flash, 2 frames (~80ms). Throttled to < 3 Hz. Reduced motion: one faint static frame. |
 | `afterimage(el, ms=250)` | Ghost trail: drops stepped-fading clones of `el` every 50ms while it moves. |
-| `<ScreenTransition trigger={x} variant="dissolve" \| "iris" />` | When `trigger` changes the screen starts covered (before paint) and uncovers in 8 steps (~360ms). Put it once near the screen root with `trigger={session.state}`. |
+| `<ScreenTransition trigger={x} variant="dissolve" \| "iris" \| "none" />` | When `trigger` changes the screen starts covered (before paint) and uncovers in 8 steps (~360ms). Put it once near the screen root with `trigger={session.state}`. `"none"` skips the wipe: MainScreen uses it for every game's question phase, which pops in instead. |
 | `<PixelCounter value={n} />`, `useCountUp(n, {steps, stepMs})` | Stepped roll to the new value (8 steps x 60ms); changed digits drop in with `.px-digit`. |
 | `<Confetti count />` (`src/components/game/Confetti.tsx`) | Same props as before; now a steady pixel confetti rain via `confettiRain`. |
 

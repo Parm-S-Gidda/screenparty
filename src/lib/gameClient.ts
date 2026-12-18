@@ -49,7 +49,7 @@ export type HostLine = { text: string | null; audioUrl: string | null; key: stri
 export async function fetchHostLine(
   code: string,
   moment: string,
-  params: { phaseId: string; statementId?: string; voice?: boolean },
+  params: { phaseId: string; statementId?: string; beat?: number; voice?: boolean },
   signal?: AbortSignal
 ): Promise<HostLine> {
   const res = await fetch(`/api/rooms/${code}/host-line`, {

@@ -123,6 +123,10 @@ Only use a name, answer, score, streak or callback supported by **already visibl
 
 The line is moderated and fact-checked, then voiced through the versioned cache. The TV plays it only if the phase is unchanged and then sends a delivery receipt. The model is used only for jokes, callbacks and the game-over recap. Routine instructions and readings stay on templates.
 
+**On screen.** The host is Parm's pixel bust (`HostSprite`, sheet from `scripts/pixel/gen-host.mjs`) at the bottom left; the caption bubble comes from him, his face follows the moment (`hostMood`) and his mouth steps through the caption text.
+
+**Lobby banter.** In the lobby (not TTAL / WYR, whose lobbies use the bottom of the stage, and never during the tutorial) the TV asks for `lobby_waiting` with `beat` 1..`LOBBY_BEATS` (6): the first ~4s in, then every 25s. The lobby is one phase, so the beat is the request key's substep. Lines are templates only (`LOBBY_LINES` in `hostLines.ts`) with no names or room code, just the game name and the joined-player count, so each text is voiced once into the generic cache and shared across rooms.
+
 **Controls.**
 
 - `game_sessions.host_style` is `friendly`, `teasing` or `off`. It is set at setup and changeable from the TV.
@@ -149,6 +153,7 @@ Legacy v1 clips are reused only for generic lines, and only while the live confi
 | `ELEVENLABS_VOICE_ID` | — | live voice |
 | `ELEVENLABS_MODEL_ID` | — | live model |
 | `ELEVENLABS_STABILITY` | — | live voice setting |
+| `ELEVENLABS_SPEED` | — | live speaking rate, 0.7–1.2 (unset sends none, keys unchanged); part of the cache key |
 | `ELEVENLABS_SIMILARITY` | — | live voice setting |
 | `ELEVENLABS_OUTPUT_FORMAT` | — | live audio format |
 | `ELEVENLABS_VOICE_REVISION` | — | live cache revision for same-ID voice edits |

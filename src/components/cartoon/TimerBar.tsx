@@ -9,8 +9,9 @@
 // bar runs gapless (still one block per second)
 const DENSE = 40;
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { phaseTimer, timerMsLeft } from "@/lib/game/phaseTimer";
+import { playTick } from "@/lib/sfx";
 import type { RoomStateResponse } from "@/lib/game/types";
 import { cn } from "@/lib/utils";
 
@@ -18,21 +19,38 @@ export function TimerBar({
   openedAt,
   seconds,
   usedMs,
+  tick,
   className,
 }: {
   openedAt: string;
   seconds: number;
   usedMs?: number;
+  /** play a clock tick each time the number drops */
+  tick?: boolean;
   className?: string;
 }) {
   const [now, setNow] = useState(Date.now);
+  // wake on each whole-second edge (polling at most every 250ms while held
+  // or between edges), so the number, the block and the tick land together
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(id);
+    let id: ReturnType<typeof setTimeout>;
+    const loop = () => {
+      const t = Date.now();
+      setNow(t);
+      const toEdge = timerMsLeft({ openedAt, seconds, usedMs }, t) % 1000 || 1000;
+      id = setTimeout(loop, toEdge <= 250 ? toEdge + 5 : 250);
+    };
+    loop();
+    return () => clearTimeout(id);
   }, [openedAt, seconds, usedMs]);
 
   const msLeft = timerMsLeft({ openedAt, seconds, usedMs }, now);
   const left = Math.ceil(msLeft / 1000);
+  const shown = useRef(left);
+  useEffect(() => {
+    if (tick && left < shown.current && left > 0) playTick();
+    shown.current = left;
+  }, [left, tick]);
   const frac = Math.min(1, msLeft / (seconds * 1000));
   const segments = Math.max(1, Math.round(seconds));
   const on = Math.min(segments, left);
@@ -58,8 +76,13 @@ export function TimerBar({
         ))}
       </div>
       <span
-        className="font-score w-14 text-right text-2xl leading-none tabular-nums"
-        style={{ color: low ? "var(--p-tomato-2, var(--tomato))" : "var(--cream)" }}
+        className="font-score relative w-14 text-right text-2xl leading-none tabular-nums"
+        style={{
+          color: low ? "var(--p-tomato-2, var(--tomato))" : "var(--cream)",
+          // Press Start's figures sit 1/16 em above centre, and the bar's drop
+          // shadow pulls its middle down half an art px: nudge to match, whole px
+          top: "round(nearest, calc(0.0625em + var(--px, 0px) / 2), 1px)",
+        }}
       >
         {left}
       </span>
@@ -68,8 +91,8 @@ export function TimerBar({
 }
 
 // Drop-in for any game view: shows the current phase's timer, or nothing.
-export function PhaseTimerBar({ state, className }: { state: RoomStateResponse; className?: string }) {
+export function PhaseTimerBar({ state, tick, className }: { state: RoomStateResponse; tick?: boolean; className?: string }) {
   const timer = state.session ? phaseTimer(state.session) : null;
   if (!timer) return null;
-  return <TimerBar key={timer.openedAt} openedAt={timer.openedAt} seconds={timer.seconds} usedMs={timer.usedMs} className={className} />;
+  return <TimerBar key={timer.openedAt} openedAt={timer.openedAt} seconds={timer.seconds} usedMs={timer.usedMs} tick={tick} className={className} />;
 }

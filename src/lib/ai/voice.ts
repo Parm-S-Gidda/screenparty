@@ -35,6 +35,8 @@ export type VoiceConfig = {
   modelId: string;
   stability: number;
   similarity: number;
+  /** speaking rate, 0.7-1.2 (1 = provider default); unset sends none */
+  speed?: number;
   format: string;
   revision: string;
 };
@@ -51,6 +53,8 @@ export function liveVoiceConfig(env: Record<string, string | undefined> = proces
     // hallucinated extra syllables
     stability: num(env.ELEVENLABS_STABILITY, LEGACY.stability),
     similarity: num(env.ELEVENLABS_SIMILARITY, LEGACY.similarity),
+    // some voices (made for eleven_v3) read too fast on the live model
+    speed: env.ELEVENLABS_SPEED ? Math.min(1.2, Math.max(0.7, num(env.ELEVENLABS_SPEED, 1))) : undefined,
     format: env.ELEVENLABS_OUTPUT_FORMAT || LEGACY.format,
     // mock audio gets its own keys (and no legacy reuse) so a test run can
     // never leave a fake clip where a real game would pick it up
@@ -117,9 +121,12 @@ export function speechText(text: string): string {
 
 export type VoiceScope = "generic" | "personal";
 
+// speed joins the keys only when set, so clips made before it existed still match
+const speedPart = (cfg: VoiceConfig) => (cfg.speed === undefined ? [] : [cfg.speed]);
+
 export function settingsHash(cfg: VoiceConfig): string {
   return createHash("sha256")
-    .update(JSON.stringify([cfg.modelId, cfg.stability, cfg.similarity, cfg.format]))
+    .update(JSON.stringify([cfg.modelId, cfg.stability, cfg.similarity, cfg.format, ...speedPart(cfg)]))
     .digest("hex")
     .slice(0, 16);
 }
@@ -129,6 +136,7 @@ export function voiceCacheKey(cfg: VoiceConfig, spoken: string, scope: VoiceScop
     .update(JSON.stringify([
       2, cfg.provider, cfg.voiceId, cfg.modelId, cfg.stability, cfg.similarity, cfg.format,
       NORMALIZATION_VERSION, cfg.revision, scope, scope === "personal" ? sessionId ?? "" : "", spoken,
+      ...speedPart(cfg),
     ]))
     .digest("hex");
 }
@@ -140,7 +148,7 @@ export function voiceCacheKey(cfg: VoiceConfig, spoken: string, scope: VoiceScop
  */
 export function legacyCacheKey(cfg: VoiceConfig, spoken: string, scope: VoiceScope): string | null {
   const same =
-    scope === "generic" && !cfg.revision && cfg.modelId === LEGACY.modelId && cfg.stability === LEGACY.stability &&
+    scope === "generic" && !cfg.revision && cfg.speed === undefined && cfg.modelId === LEGACY.modelId && cfg.stability === LEGACY.stability &&
     cfg.similarity === LEGACY.similarity && cfg.format === LEGACY.format;
   return same ? createHash("sha256").update(`${cfg.voiceId}:${spoken}`).digest("hex") : null;
 }
@@ -176,7 +184,7 @@ async function synthesize(cfg: VoiceConfig, spoken: string, timeoutMs: number): 
         body: JSON.stringify({
           text: spoken,
           model_id: cfg.modelId,
-          voice_settings: { stability: cfg.stability, similarity_boost: cfg.similarity },
+          voice_settings: { stability: cfg.stability, similarity_boost: cfg.similarity, speed: cfg.speed },
         }),
         signal: AbortSignal.timeout(timeoutMs),
       }

@@ -34,7 +34,7 @@ After changing the sheets, bump `SHEET_VERSION` in `avatarSprites.ts`.
 - **Timer and counters:** the timer is a segmented bar with one block per second (it drops a block on every tick), turns tomato and blinks in the last 5s. It shows on the main screen only, not on phones. Scores roll digit by digit.
 - **Avatars:** pixel ghost-blob sprites with idle and random blinks, plus cheer, buzzed, sad, hurt, winner, spawn and despawn. They are drawn at whole multiples of 32px, at least 3x on the big screen.
 - **Lobby:** players spawn in with a smoke poof and despawn when they leave.
-- **Transitions:** phase changes use a stepped pixel dissolve or iris wipe. Verdict pop-ups (BUZZ!, Correct!, Wrong!, Time's up!) take over the whole main screen over a night dither: bounce in, hold about a second, then collapse before the answer reveal.
+- **Transitions:** phase changes use a stepped pixel dissolve or iris wipe, except a trivia question, which pops in with its timer (no wipe). Verdict pop-ups (BUZZ!, Correct!, Wrong!, Time's up!) take over the whole main screen over a plain dark dim: bounce in, hold about a second, then collapse before the answer reveal.
 - **Backdrops:** each game has its own place, scaled by a whole-number factor and kept calm behind the content column.
 
 ## Per game

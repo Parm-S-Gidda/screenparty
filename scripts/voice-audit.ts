@@ -283,8 +283,8 @@ async function liveReport() {
   const { count: legacyPayload } = await admin.from("ai_events").select("id", { count: "exact", head: true }).is("redacted_at", null).is("request_key", null).not("input_payload", "is", null);
 
   const e = process.env;
-  const live = { voiceId: mask(e.ELEVENLABS_VOICE_ID || "JBFqnCBsd6RMkjVDRZzb"), modelId: e.ELEVENLABS_MODEL_ID || "eleven_turbo_v2_5", stability: n(e.ELEVENLABS_STABILITY, 0.7), similarity: n(e.ELEVENLABS_SIMILARITY, 0.75), format: e.ELEVENLABS_OUTPUT_FORMAT || "mp3_44100_128", revision: e.ELEVENLABS_VOICE_REVISION || "" };
-  const legacyReuse = live.modelId === "eleven_turbo_v2_5" && live.stability === 0.7 && live.similarity === 0.75 && live.format === "mp3_44100_128" && !live.revision;
+  const live = { voiceId: mask(e.ELEVENLABS_VOICE_ID || "JBFqnCBsd6RMkjVDRZzb"), modelId: e.ELEVENLABS_MODEL_ID || "eleven_turbo_v2_5", stability: n(e.ELEVENLABS_STABILITY, 0.7), similarity: n(e.ELEVENLABS_SIMILARITY, 0.75), format: e.ELEVENLABS_OUTPUT_FORMAT || "mp3_44100_128", revision: e.ELEVENLABS_VOICE_REVISION || "", speed: e.ELEVENLABS_SPEED || "default" };
+  const legacyReuse = live.modelId === "eleven_turbo_v2_5" && live.stability === 0.7 && live.similarity === 0.75 && live.format === "mp3_44100_128" && !live.revision && !e.ELEVENLABS_SPEED;
   console.log(`\n== Live game speech (voice_clips + storage) ==`);
   console.log(`current live config:`, live, legacyReuse ? "· generic legacy clips of this voice are still reused" : "· legacy clips are NOT reused (different model/settings/revision)");
   console.table(groups);

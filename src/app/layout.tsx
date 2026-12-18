@@ -50,16 +50,16 @@ const pixelScoreFont = Press_Start_2P({
   subsets: ["latin"],
 });
 
-// Pixelify's "5" reads as S/8, so .pixel text takes its digits 0-9 from Press
-// Start 2P (OFL, the same latin subset next/font serves above), scaled to
-// Pixelify's figure height. ui.css puts it first in --font-pixel-text.
+// Pixelify's "5" reads as S/8, so .pixel text takes its digits 0-9 from
+// Silkscreen (OFL): same stroke weight as Pixelify, upright, ~cap height at
+// 95%. ui.css puts it first in --font-pixel-text.
 const pixelDigitsFont = localFont({
-  src: "./fonts/PressStart2P-latin.woff2",
+  src: "./fonts/Silkscreen-latin.woff2",
   variable: "--font-pixel-digits",
   weight: "400",
   declarations: [
     { prop: "unicode-range", value: "U+0030-0039" },
-    { prop: "size-adjust", value: "70%" },
+    { prop: "size-adjust", value: "95%" },
     { prop: "ascent-override", value: "100%" },
     { prop: "descent-override", value: "0%" },
   ],
